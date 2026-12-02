@@ -56,7 +56,7 @@ jobs:
       - name: التحقق من ملف التثبيت
         shell: pwsh
         run: |
-          $f = Get-Item installer/output/PlayHub Manager - Mini Max AI.exe
+          $f = Get-Item "installer/output/PlayHub Manager - Mini Max AI.exe"
           Write-Host "Installer: $($f.Name) $($f.Length) bytes"
           (Get-FileHash $f.FullName -Algorithm SHA256).Hash
 
