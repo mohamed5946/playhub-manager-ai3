@@ -1,0 +1,635 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/app_colors.dart';
+import '../../core/utils/money.dart';
+import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/glass_card.dart';
+import '../../core/widgets/section_header.dart';
+import '../../core/widgets/staggered_list.dart';
+import '../../data/models/diagnostics_entry.dart';
+import '../../data/models/invoice.dart';
+import '../../data/models/order_item.dart';
+import '../../data/models/payment_method.dart';
+import '../../data/models/session.dart';
+import '../../providers.dart';
+import '../auth/auth_controller.dart';
+import '../partitions/live_sessions_controller.dart';
+import 'invoice_receipt.dart';
+
+/// شاشة الدفع وإصدار الفاتورة — إنهاء الجلسة والفاتورة في عملية واحدة.
+class CheckoutScreen extends ConsumerStatefulWidget {
+  const CheckoutScreen({super.key, required this.sessionId});
+
+  final int sessionId;
+
+  @override
+  ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+  final TextEditingController _discount = TextEditingController();
+  final TextEditingController _additional = TextEditingController();
+  final TextEditingController _cash = TextEditingController();
+  final TextEditingController _electronic = TextEditingController();
+  final TextEditingController _discountReason = TextEditingController();
+
+  PaymentMethod _method = PaymentMethod.cash;
+
+  Session? _session;
+
+  List<OrderItem> _items = <OrderItem>[];
+
+  Invoice? _invoice;
+
+  String? _partitionName;
+
+  bool _loading = true;
+
+  bool _submitting = false;
+
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _discount.dispose();
+    _additional.dispose();
+    _cash.dispose();
+    _electronic.dispose();
+    _discountReason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final session =
+        await ref.read(sessionRepositoryProvider).findById(widget.sessionId);
+    final items = await ref
+        .read(orderRepositoryProvider)
+        .listForSession(widget.sessionId);
+    final partition = session == null
+        ? null
+        : await ref
+            .read(partitionRepositoryProvider)
+            .findById(session.partitionId);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _session = session;
+      _items = items;
+      _partitionName = partition?.name;
+      _loading = false;
+    });
+  }
+
+  int get _playAmount {
+    final session = _session;
+    if (session == null) {
+      return 0;
+    }
+    return ref.read(sessionRepositoryProvider).liveCharge(session).playAmount;
+  }
+
+  /// إجمالي الطلبات — السطور المحذوفة ناعمًا مستبعدة.
+  int get _ordersAmount => _items
+      .where((item) => !item.isRemoved)
+      .fold<int>(0, (sum, item) => sum + item.lineTotal);
+
+  int get _additionalAmount => Money.parsePiasters(_additional.text);
+
+  int get _discountAmount => Money.parsePiasters(_discount.text);
+
+  int get _total => Money.clampAtZero(
+        _playAmount + _ordersAmount + _additionalAmount - _discountAmount,
+      );
+
+  Future<void> _confirm() async {
+    final session = _session;
+    if (session == null) {
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      var cash = Money.parsePiasters(_cash.text);
+      var electronic = Money.parsePiasters(_electronic.text);
+      if (_method == PaymentMethod.cash) {
+        cash = _total;
+        electronic = 0;
+      } else if (_method == PaymentMethod.electronic) {
+        electronic = _total;
+        cash = 0;
+      } else {
+        if (cash + electronic != _total) {
+          setState(() {
+            _submitting = false;
+            _error = 'مجموع المدفوع نقديًا وإلكترونيًا يجب أن يساوي الإجمالي';
+          });
+          return;
+        }
+      }
+
+      final prefix =
+          (await ref.read(settingsRepositoryProvider).loadAppSettings())
+              .invoicePrefix;
+      final invoice =
+          await ref.read(sessionRepositoryProvider).endSessionAndInvoice(
+                sessionId: widget.sessionId,
+                discountAmount: _discountAmount,
+                additionalAmount: _additionalAmount,
+                discountReason: _discountReason.text.trim().isEmpty
+                    ? null
+                    : _discountReason.text.trim(),
+                paymentMethod: _method,
+                cashAmount: cash,
+                electronicAmount: electronic,
+                invoicePrefix: prefix,
+              );
+
+      await ref.read(auditServiceProvider).record(
+            action: 'إصدار فاتورة',
+            actor:
+                ref.read(authControllerProvider).valueOrNull?.user?.username ??
+                    '—',
+            entityType: 'invoice',
+            entityId: invoice.id,
+            details:
+                'رقم الفاتورة: ${invoice.invoiceNumber} — الإجمالي: ${Money.format(invoice.totalAmount)} — الدفع: ${_method.label}',
+          );
+      await ref.read(liveSessionsProvider.notifier).reload();
+
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _invoice = invoice;
+        _submitting = false;
+      });
+    } catch (error) {
+      await ref.read(diagnosticsServiceProvider).log(
+            level: DiagnosticsLevel.error,
+            category: 'checkout',
+            message: 'فشل إصدار الفاتورة',
+            details: error.toString(),
+          );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _submitting = false;
+        _error = 'تعذّر إصدار الفاتورة: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: AppBackground(child: Center(child: CircularProgressIndicator())),
+      );
+    }
+
+    if (_invoice != null) {
+      return _ReceiptView(
+        invoice: _invoice!,
+        items: _items.where((item) => !item.isRemoved).toList(),
+        onDone: () => Navigator.of(context).pop(),
+      );
+    }
+
+    final sections = <Widget>[
+      GlassCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          children: <Widget>[
+            _SummaryRow(
+              label: 'مبلغ اللعب',
+              value: _playAmount,
+            ),
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: 'الطلبات',
+              value: _ordersAmount,
+            ),
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: 'الإضافات',
+              value: _additionalAmount,
+            ),
+            const SizedBox(height: 8),
+            _SummaryRow(
+              label: 'الخصم',
+              value: -_discountAmount,
+              color: AppColors.warning,
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1),
+            ),
+            _SummaryRow(
+              label: 'الإجمالي المستحق',
+              value: _total,
+              large: true,
+              color: AppColors.accent,
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      const SectionHeader(title: 'الخصم والإضافات'),
+      GlassCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: AppTextField(
+                    controller: _discount,
+                    label: 'قيمة الخصم (ج.م)',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppTextField(
+                    controller: _additional,
+                    label: 'إضافات (ج.م)',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _discountReason,
+              label: 'سبب الخصم (اختياري)',
+              hint: 'تسجيله في سجل التدقيق',
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      const SectionHeader(title: 'طريقة الدفع'),
+      _PaymentSelector(
+        method: _method,
+        onChanged: (method) => setState(() {
+          _method = method;
+          _cash.clear();
+          _electronic.clear();
+        }),
+      ),
+      const SizedBox(height: 14),
+      _PaymentFields(
+        method: _method,
+        total: _total,
+        cashController: _cash,
+        electronicController: _electronic,
+        onChanged: () => setState(() {}),
+      ),
+      if (_error != null) ...<Widget>[
+        const SizedBox(height: 14),
+        Text(
+          _error!,
+          style: const TextStyle(color: AppColors.danger, fontSize: 13),
+        ),
+      ],
+      const SizedBox(height: 18),
+      FilledButton.icon(
+        onPressed: _submitting ? null : _confirm,
+        icon: _submitting
+            ? const SizedBox(
+                width: 17,
+                height: 17,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.check_circle_outline, size: 20),
+        label: Text(
+          'تأكيد وإنهاء الجلسة — ${Money.format(_total)}',
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'الوحدة: ${_partitionName ?? '—'}',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: AppColors.textDisabled,
+          fontSize: 12.5,
+        ),
+      ),
+    ];
+
+    return Scaffold(
+      body: AppBackground(
+        child: SafeArea(
+          child: Column(
+            children: <Widget>[
+              _header(context),
+              Expanded(
+                child: StaggeredListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  itemCount: sections.length,
+                  itemBuilder: (context, index) => sections[index],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+      child: Row(
+        children: <Widget>[
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.arrow_forward),
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text(
+              'الدفع وإصدار الفاتورة',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.color = AppColors.textPrimary,
+    this.large = false,
+  });
+
+  final String label;
+  final int value;
+  final Color color;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Text(
+          label,
+          style: TextStyle(
+            color: large ? AppColors.textPrimary : AppColors.textSecondary,
+            fontSize: large ? 15 : 13.5,
+            fontWeight: large ? FontWeight.w700 : FontWeight.w600,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          Money.format(value),
+          style: TextStyle(
+            color: color,
+            fontSize: large ? 22 : 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PaymentSelector extends StatelessWidget {
+  const _PaymentSelector({required this.method, required this.onChanged});
+
+  final PaymentMethod method;
+  final ValueChanged<PaymentMethod> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        for (final option in PaymentMethod.values)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: _MethodChip(
+                method: option,
+                selected: option == method,
+                onTap: () => onChanged(option),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MethodChip extends StatelessWidget {
+  const _MethodChip({
+    required this.method,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PaymentMethod method;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      borderColor: selected ? AppColors.accent : null,
+      glow: selected,
+      background: selected
+          ? AppColors.accent.withOpacity(0.08)
+          : AppColors.surface.withOpacity(0.86),
+      child: Column(
+        children: <Widget>[
+          Icon(
+            switch (method) {
+              PaymentMethod.cash => Icons.payments_outlined,
+              PaymentMethod.electronic => Icons.credit_card_outlined,
+              PaymentMethod.mixed => Icons.swap_horiz,
+            },
+            size: 20,
+            color: selected ? AppColors.accent : AppColors.textSecondary,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            method.label,
+            style: TextStyle(
+              color: selected ? AppColors.accent : AppColors.textSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentFields extends StatelessWidget {
+  const _PaymentFields({
+    required this.method,
+    required this.total,
+    required this.cashController,
+    required this.electronicController,
+    required this.onChanged,
+  });
+
+  final PaymentMethod method;
+  final int total;
+  final TextEditingController cashController;
+  final TextEditingController electronicController;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (method == PaymentMethod.mixed) {
+      return GlassCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: AppTextField(
+                controller: cashController,
+                label: 'نقدي (ج.م)',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppTextField(
+                controller: electronicController,
+                label: 'إلكتروني (ج.م)',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final label = method == PaymentMethod.cash
+        ? 'المدفوع نقديًا (ج.م)'
+        : 'المدفوع إلكترونيًا (ج.م)';
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: <Widget>[
+          AppTextField(
+            controller: method == PaymentMethod.cash
+                ? cashController
+                : electronicController,
+            label: label,
+            hint: Money.format(total),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => onChanged(),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'اترك الحقل فارغًا لتسجيل المبلغ المستحق كاملًا (${Money.format(total)}).',
+            style: const TextStyle(color: AppColors.textDisabled, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptView extends StatelessWidget {
+  const _ReceiptView({
+    required this.invoice,
+    required this.items,
+    required this.onDone,
+  });
+
+  final Invoice invoice;
+  final List<OrderItem> items;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: AppBackground(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+            child: Column(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.success.withOpacity(0.15),
+                    shape: BoxShape.circle,
+                    border:
+                        Border.all(color: AppColors.success.withOpacity(0.5)),
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 30,
+                    color: AppColors.success,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'تم إنهاء الجلسة وإصدار الفاتورة',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: InvoiceReceipt(
+                      invoice: invoice,
+                      items: items,
+                      shopName: 'PlayHub',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: onDone,
+                  child: const Text('رجوع إلى الجهاز'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

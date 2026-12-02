@@ -1,0 +1,322 @@
+name: Windows Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: بناء نسخة ويندوز
+    runs-on: windows-2022
+
+    steps:
+      - name: تحميل الكود
+        uses: actions/checkout@v4
+
+      - name: تثبيت Flutter 3.24.0
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+
+      - name: تحميل الاعتماديات
+        run: flutter pub get
+
+      - name: فحص التحليل الساكن
+        run: flutter analyze
+
+      - name: تشغيل الاختبارات
+        run: flutter test
+
+      - name: بناء نسخة ويندوز
+        run: flutter build windows --release
+
+      - name: تثبيت Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: بناء ملف التثبيت
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe" }
+          & $iscc installer\playhub_manager.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: التحقق من ملف التثبيت
+        shell: pwsh
+        run: |
+          $f = Get-Item "installer/output/PlayHub Manager - Mini Max AI.exe"
+          Write-Host "Installer: $($f.Name) $($f.Length) bytes"
+          (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+
+      - name: رفع ملفات البناء
+        uses: actions/upload-artifact@v4
+        with:
+          name: playhub-manager-windows
+          if-no-files-found: error
+          path: |
+            build/windows/x64/runner/Release/
+            installer/output/PlayHub Manager - Mini Max AI.exe
+
+      # Real screenshots from the running program (best effort: never fails the build).
+      # Setup is a 3-step wizard, driven by keyboard Tab navigation (fields have
+      # autofocus on step 0 / login; PasswordField has a visibility-toggle button
+      # in the Tab order after each password field). All clicks are relative to
+      # the measured client rect; a screenshot is saved after every stage so a
+      # missed click can be diagnosed and the coordinates corrected.
+      - name: Install, launch and screenshot (best effort)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force -Path screenshots | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Win32 {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
+            [DllImport("user32.dll")] public static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DEVMODE devMode);
+            [DllImport("user32.dll")] public static extern int ChangeDisplaySettings(ref DEVMODE devMode, int dwFlags);
+            public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+            public struct POINT { public int X; public int Y; }
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion; public short dmDriverVersion; public short dmSize; public short dmDriverExtra; public int dmFields;
+              public int dmPositionX; public int dmPositionY; public int dmDisplayOrientation; public int dmDisplayFixedOutput;
+              public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels; public int dmBitsPerPel; public int dmPelsWidth; public int dmPelsHeight; public int dmDisplayFlags; public int dmDisplayFrequency;
+              public int dmICMMethod; public int dmICMIntent; public int dmMediaType; public int dmDitherType; public int dmReserved1; public int dmReserved2; public int dmPanningWidth; public int dmPanningHeight;
+            }
+          }
+          "@
+          # --- Display: 1280x720 (best effort) ---
+          try {
+            $b0 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            Write-Host "Display before: $($b0.Width)x$($b0.Height)"
+            if ($b0.Width -ne 1280) {
+              Set-DisplayResolution -Width 1280 -Height 720 -Force -ErrorAction Stop
+              Start-Sleep -Seconds 2
+            }
+          } catch { Write-Host "Set-DisplayResolution FAILED: $_" }
+          try {
+            $b1 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            if ($b1.Width -ne 1280) {
+              Write-Host 'Trying ChangeDisplaySettings fallback...'
+              $dm = New-Object -TypeName 'Win32+DEVMODE'
+              $dm.dmSize = [System.Runtime.InteropServices.Marshal]::SizeOf($dm)
+              if ([Win32]::EnumDisplaySettings($null, -1, [ref]$dm)) {
+                $dm.dmPelsWidth = 1280; $dm.dmPelsHeight = 720; $dm.dmBitsPerPel = 32
+                $dm.dmFields = 0x40000 -bor 0x80000 -bor 0x100000
+                $rc = [Win32]::ChangeDisplaySettings([ref]$dm, 0)
+                Write-Host "ChangeDisplaySettings -> $rc (0=OK)"
+                Start-Sleep -Seconds 2
+              } else { Write-Host 'EnumDisplaySettings FAILED' }
+            }
+          } catch { Write-Host "Display change FAILED: $_" }
+          $b2 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host "Display after: $($b2.Width)x$($b2.Height)"
+          function Shot([string]$name) {
+            try {
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+              $bmp.Save("$PWD\screenshots\$name", [System.Drawing.Imaging.ImageFormat]::Png)
+              $g.Dispose(); $bmp.Dispose()
+              Write-Host "screenshot saved: $name ($($b.Width)x$($b.Height))"
+            } catch { Write-Host "screenshot FAILED ($name): $_" }
+          }
+          function ClickAt([int]$x, [int]$y) {
+            try {
+              Write-Host "Click $x,$y"
+              [Win32]::SetCursorPos($x, $y) | Out-Null
+              Start-Sleep -Milliseconds 150
+              [Win32]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 120
+              [Win32]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 350
+            } catch { Write-Host "Click FAILED ($x,$y): $_" }
+          }
+          function Wheel([int]$notches) {
+            try {
+              for ($i = 0; $i -lt $notches; $i++) {
+                [Win32]::mouse_event(0x0800, 0, 0, [uint32]4294847176, [UIntPtr]::Zero)
+                Start-Sleep -Milliseconds 250
+              }
+            } catch { Write-Host "Wheel FAILED: $_" }
+          }
+          function Keys([string]$s) {
+            try { [System.Windows.Forms.SendKeys]::SendWait($s); Start-Sleep -Milliseconds 400 } catch { Write-Host "SendKeys FAILED ($s): $_" }
+          }
+          function Activate([System.Diagnostics.Process]$pr) {
+            for ($i=0; $i -lt 20 -and $pr.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $pr.Refresh() }
+            if ($pr.MainWindowHandle -ne 0) {
+              [Win32]::ShowWindow($pr.MainWindowHandle, 9) | Out-Null
+              $r = [Win32]::SetForegroundWindow($pr.MainWindowHandle)
+              Write-Host "SetForegroundWindow: $r handle=$($pr.MainWindowHandle)"
+              Start-Sleep -Seconds 1
+              [Win32]::ShowWindow($pr.MainWindowHandle, 3) | Out-Null
+              Start-Sleep -Seconds 2
+            } else { Write-Host 'WARN: no MainWindowHandle' }
+          }
+          function ClientGeom([IntPtr]$h) {
+            if ($h -eq 0) { Write-Host 'ClientGeom: no handle, using fallback 1280x720'; return @{ cl=0; ct=0; cw=1280; ch=720; cx=640; cy=360 } }
+            $wr = New-Object -TypeName 'Win32+RECT'
+            $cr = New-Object -TypeName 'Win32+RECT'
+            $pt = New-Object -TypeName 'Win32+POINT'
+            $ok1 = [Win32]::GetWindowRect($h, [ref]$wr)
+            $ok2 = [Win32]::GetClientRect($h, [ref]$cr)
+            $pt.X = $cr.Left; $pt.Y = $cr.Top
+            $ok3 = [Win32]::ClientToScreen($h, [ref]$pt)
+            if (-not ($ok1 -and $ok2 -and $ok3)) { Write-Host "ClientGeom WARN ok=$ok1,$ok2,$ok3, using fallback"; return @{ cl=0; ct=0; cw=1280; ch=720; cx=640; cy=360 } }
+            $w = $cr.Right - $cr.Left; $hh = $cr.Bottom - $cr.Top
+            $cx = $pt.X + [int]($w / 2); $cy = $pt.Y + [int]($hh / 2)
+            Write-Host "window=($($wr.Left),$($wr.Top))-($($wr.Right),$($wr.Bottom)) client=($($pt.X),$($pt.Y)) ${w}x$hh center=($cx,$cy)"
+            return @{ cl=$pt.X; ct=$pt.Y; cw=$w; ch=$hh; cx=$cx; cy=$cy }
+          }
+          $setup = (Get-Item "$PWD\installer\output\PlayHub Manager - Mini Max AI.exe").FullName
+          Write-Host "Setup exe: $setup"
+          Write-Host 'Silent install...'
+          try { Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait } catch { Write-Host "Install FAILED: $_"; exit 0 }
+          $exe = 'C:\Program Files\PlayHub Manager\playhub_manager.exe'
+          Write-Host "Installed exe exists: $(Test-Path $exe)"
+          if (-not (Test-Path $exe)) { Write-Host 'INSTALL FAILED - exe not found'; exit 0 }
+          # Launch 1: first run -> 3-step Admin setup wizard.
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 12
+          Activate $proc
+          $g = ClientGeom $proc.MainWindowHandle
+          $cx = $g.cx; $cy = $g.cy; $cl = $g.cl; $ct = $g.ct; $cw = $g.cw; $ch = $g.ch
+          Shot '01-admin-setup.png'
+          # Step 0: admin password field is autofocused. Tab order: field, visibility toggle, confirm field, toggle, "التالي".
+          Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
+          Start-Sleep -Seconds 2
+          Shot '01c-step1.png'
+          # Step 1: Tab order: minus, plus, hourly-rate field, "السابق", "التالي".
+          Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '60'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
+          Start-Sleep -Seconds 2
+          Shot '01d-step2.png'
+          # Step 2: Tab order: username, owner password, toggle, confirm, toggle, "السابق", "إنهاء الإعداد".
+          Keys '{TAB}'; Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
+          Start-Sleep -Seconds 10
+          Shot '02-dashboard.png'
+          # Partitions tab: 2nd nav item from the right (RTL).
+          ClickAt ($cl + 793) ($ct + $ch - 50)
+          Start-Sleep -Seconds 3
+          Shot '03-partitions.png'
+          # Partition card 1 (first row, first column of the 3-col grid).
+          ClickAt ($cl + 224) ($ct + 208)
+          Start-Sleep -Seconds 3
+          Shot '04-partition-idle.png'
+          # "بدء جلسة" button (right side of the idle card).
+          ClickAt ($cl + $cw - 130) ($ct + 234)
+          Start-Sleep -Seconds 3
+          Shot '05-start-sheet.png'
+          # Fixed type tile (2nd tile in the start sheet).
+          ClickAt $cx ($ct + 179)
+          Start-Sleep -Seconds 2
+          # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
+          ClickAt ($cx + 320) ($ct + 388); Keys '1'
+          ClickAt ($cx - 320) ($ct + 388); Keys '30'
+          ClickAt $cx ($ct + 574)
+          Start-Sleep -Seconds 3
+          Shot '06-session-started.png'
+          # Wait for the 1-minute Fixed session to expire, then the banner shows.
+          Write-Host 'Waiting 75s for the Fixed session to expire...'
+          Start-Sleep -Seconds 75
+          Shot '07-expired-chip.png'
+          # Back to the partitions grid.
+          ClickAt ($cl + $cw - 28) ($ct + 28)
+          Start-Sleep -Seconds 2
+          Shot '08-partitions.png'
+          # Partition card 2 -> start a pay-as-you-go session.
+          ClickAt ($cl + 640) ($ct + 208)
+          Start-Sleep -Seconds 3
+          Shot '09-partition2-idle.png'
+          ClickAt ($cl + $cw - 130) ($ct + 234)
+          Start-Sleep -Seconds 3
+          Shot '10-start-sheet-payg.png'
+          ClickAt $cx ($ct + 460)
+          Start-Sleep -Seconds 3
+          Shot '11-payg-started.png'
+          # "إضافة من المنيو" (right half of the buttons row, RTL).
+          ClickAt ($cl + $cw - 330) ($ct + 536)
+          Start-Sleep -Seconds 3
+          Shot '12-menu.png'
+          # First product tile (شاي) in the menu sheet.
+          ClickAt $cx ($ct + 186)
+          Start-Sleep -Seconds 2
+          Shot '13-menu-added.png'
+          # Dismiss the menu sheet (click the scrim above it).
+          ClickAt $cx ($ct + 50)
+          Start-Sleep -Seconds 2
+          Shot '14-detail-with-item.png'
+          # "إنهاء" (left half of the buttons row) -> checkout screen.
+          ClickAt ($cl + 330) ($ct + 536)
+          Start-Sleep -Seconds 3
+          Shot '15-checkout.png'
+          # Scroll to the confirm button and tap it (best effort).
+          [Win32]::SetCursorPos($cx, ($ct + 300)) | Out-Null
+          Start-Sleep -Milliseconds 200
+          Wheel 4
+          Start-Sleep -Seconds 1
+          Shot '15b-checkout-scrolled.png'
+          ClickAt $cx ($ct + 560)
+          Start-Sleep -Seconds 4
+          Shot '16-invoice.png'
+          try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
+          Start-Sleep -Seconds 2
+          # Launch 2: relaunch -> login screen (proves the admin/owner row works after restart).
+          $proc2 = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 10
+          Activate $proc2
+          $g2 = ClientGeom $proc2.MainWindowHandle
+          $cx = $g2.cx; $cy = $g2.cy; $cl = $g2.cl; $ct = $g2.ct; $cw = $g2.cw; $ch = $g2.ch
+          Shot '17-login.png'
+          Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{ENTER}'
+          Start-Sleep -Seconds 6
+          Shot '18-dashboard-after-login.png'
+          try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
+          Get-ChildItem screenshots | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: PlayHubManager-AI3-Screenshots
+          path: screenshots/
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1-ai3
+          name: PlayHub Manager - Mini Max AI v1.0.1
+          prerelease: true
+          files: installer/output/PlayHub Manager - Mini Max AI.exe
+          body: |
+            PlayHub Manager v1.0.1 — Mini Max AI line with the Apple redesign
+            (Apple HIG dark palette, green neon gamepad logo, Liquid Glass)
+            and Western digits (0-9) for all numbers.
+            Installer is UNSIGNED — Windows SmartScreen will warn on first run; choose "Run anyway".
+            Installs to C:\Program Files\PlayHub Manager with a desktop icon.
