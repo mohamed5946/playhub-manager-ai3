@@ -229,6 +229,9 @@ void main() {
       effectiveRate: 6000,
       config: testPricing(),
     );
+    // مهلة 10ms حتى تستقر الجلسة في دقيقة واحدة — وإلا قد تحسب أول
+    // مزامنة 0 قرش والثانية 100 قرش فيفشل اختبار الثبات.
+    await Future.delayed(const Duration(milliseconds: 10));
 
     // محاكاة إعادة التشغيل: إعادة حساب المبالغ من الطوابع الزمنية المحفوظة.
     await sessions.syncLiveAmounts();

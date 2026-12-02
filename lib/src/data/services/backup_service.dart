@@ -139,10 +139,17 @@ class BackupService {
         temp.path,
         options: OpenDatabaseOptions(readOnly: true),
       );
-      final rows = await db.rawQuery('PRAGMA integrity_check');
-      await db.close();
-      final value = rows.isEmpty ? '' : rows.first.values.first.toString();
-      return value.toLowerCase() == 'ok';
+      try {
+        final rows = await db.rawQuery('PRAGMA integrity_check');
+        final value = rows.isEmpty ? '' : rows.first.values.first.toString();
+        return value.toLowerCase() == 'ok';
+      } catch (_) {
+        return false;
+      } finally {
+        // إغلاق القاعدة دائمًا قبل حذف الملف المؤقت — وإلا يبقى الملف
+        // مقفولًا على ويندوز ويفشل الحذف (يفشل اختبارا النسخة التالفة).
+        await db.close();
+      }
     } catch (_) {
       return false;
     } finally {
