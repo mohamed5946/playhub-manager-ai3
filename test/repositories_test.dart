@@ -203,6 +203,8 @@ void main() {
         effectiveRate: 6000,
         config: testPricing(),
       );
+      // مهلة 10ms حتى لا تبدأ الجلسة وتنتهي في نفس الميلي ثانية (0ms → 0 قرش)
+      await Future.delayed(const Duration(milliseconds: 10));
       await sessions.endSessionAndInvoice(
         sessionId: sessionId,
         discountAmount: 0,
