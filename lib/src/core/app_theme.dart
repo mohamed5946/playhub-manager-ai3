@@ -19,7 +19,6 @@ class AppTheme {
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.background,
       canvasColor: AppColors.background,
-      fontFamily: 'Segoe UI',
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primary,
         onPrimary: Colors.white,
@@ -31,7 +30,9 @@ class AppTheme {
         onError: Colors.white,
         outline: AppColors.outline,
       ),
-      textTheme: _textTheme(base.textTheme),
+      // copyWith has no fontFamily parameter on Flutter 3.24 — apply it
+      // to the text theme instead.
+      textTheme: _textTheme(base.textTheme).apply(fontFamily: 'Segoe UI'),
       cardTheme: CardTheme(
         color: AppColors.glassFill,
         elevation: 0,
