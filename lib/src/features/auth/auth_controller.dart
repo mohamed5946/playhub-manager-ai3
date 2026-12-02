@@ -1,0 +1,344 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/app_constants.dart';
+import '../../data/models/diagnostics_entry.dart';
+import '../../providers.dart';
+import 'auth_state.dart';
+
+/// نتيجة عملية دخول أو إعداد.
+class AuthResult {
+  const AuthResult({required this.success, this.message});
+
+  final bool success;
+  final String? message;
+}
+
+/// تحكم المصادقة: الدخول، تغيير كلمة المرور الإجباري، وفتح الإعدادات.
+class AuthController extends AsyncNotifier<AuthState> {
+  @override
+  Future<AuthState> build() async {
+    final exists =
+        await ref.watch(userRepositoryProvider).adminPasswordExists();
+    return AuthState(setupRequired: !exists);
+  }
+
+  /// الحالة الحالية مخزّنة داخل AsyncValue.
+  AuthState get _current => state.valueOrNull ?? const AuthState();
+
+  void _update(AuthState next) {
+    state = AsyncValue<AuthState>.data(next);
+  }
+
+  /// دخول موظف باسم مستخدم وكلمة مرور.
+  Future<AuthResult> signIn(String username, String password) async {
+    _update(_current.copyWith(busy: true, clearError: true));
+    final repository = ref.read(userRepositoryProvider);
+    final audit = ref.read(auditServiceProvider);
+    final diagnostics = ref.read(diagnosticsServiceProvider);
+    final trimmed = username.trim();
+
+    try {
+      final user = await repository.findByUsername(trimmed);
+      if (user == null) {
+        await audit.record(
+          action: 'محاولة دخول',
+          actor: trimmed.isEmpty ? '—' : trimmed,
+          details: 'اسم مستخدم غير موجود',
+        );
+        return _fail('بيانات غير صحيحة');
+      }
+
+      if (!user.isActive) {
+        await audit.record(
+          action: 'محاولة دخول',
+          actor: trimmed,
+          details: 'الحساب معطّل',
+        );
+        return _fail('هذا الحساب معطّل — راجع الأدمن');
+      }
+
+      if (user.isLocked) {
+        await audit.record(
+          action: 'محاولة دخول',
+          actor: trimmed,
+          details: 'الحساب مقفل',
+        );
+        return _fail('الحساب مقفل مؤقتًا بعد محاولات فاشلة متكررة');
+      }
+
+      final valid = await ref
+          .read(passwordServiceProvider)
+          .verify(password, user.passwordHash);
+
+      if (!valid) {
+        await repository.registerFailedAttempt(user.id);
+        await audit.record(
+          action: 'محاولة دخول فاشلة',
+          actor: trimmed,
+          entityType: 'user',
+          entityId: user.id,
+          details: 'كلمة مرور خاطئة',
+        );
+        await diagnostics.log(
+          level: DiagnosticsLevel.warning,
+          category: 'auth',
+          message: 'فشل التحقق من كلمة المرور',
+          details: 'الحساب: $trimmed',
+        );
+        return _fail('كلمة المرور غير صحيحة');
+      }
+
+      await repository.resetFailedAttempts(user.id);
+      await repository.setLastLogin(user.id);
+      await audit.record(
+        action: 'دخول',
+        actor: trimmed,
+        entityType: 'user',
+        entityId: user.id,
+        details: 'الدور: ${user.role.label}',
+      );
+
+      _update(
+        _current.copyWith(
+          user: user,
+          passwordChangeRequired: user.mustChangePassword,
+          busy: false,
+          clearError: true,
+        ),
+      );
+      return const AuthResult(success: true);
+    } catch (error) {
+      await diagnostics.log(
+        level: DiagnosticsLevel.error,
+        category: 'auth',
+        message: 'خطأ أثناء محاولة الدخول',
+        details: error.toString(),
+      );
+      return _fail('تعذّر إتمام الدخول — راجع السجل التشخيصي');
+    }
+  }
+
+  /// تغيير كلمة المرور الإجباري عند أول دخول.
+  Future<AuthResult> changePassword(
+    String newPassword,
+    String confirmation,
+  ) async {
+    final user = _current.user;
+    if (user == null) {
+      return const AuthResult(success: false, message: 'لا يوجد حساب نشط');
+    }
+    if (newPassword != confirmation) {
+      return const AuthResult(
+        success: false,
+        message: 'كلمتا المرور غير متطابقتين',
+      );
+    }
+    if (newPassword.length < AppConstants.minPasswordLength) {
+      return const AuthResult(
+        success: false,
+        message:
+            'كلمة المرور يجب ألا تقل عن ${AppConstants.minPasswordLength} أحرف',
+      );
+    }
+
+    _update(_current.copyWith(busy: true, clearError: true));
+    try {
+      final hash = await ref.read(passwordServiceProvider).hash(newPassword);
+      await ref
+          .read(userRepositoryProvider)
+          .setPasswordHash(user.id, hash, clearMustChange: true);
+      await ref.read(auditServiceProvider).record(
+            action: 'تغيير كلمة مرور موظف',
+            actor: user.username,
+            entityType: 'user',
+            entityId: user.id,
+            details: 'تم تغيير كلمة المرور بعد أول دخول',
+          );
+
+      final updated = await ref.read(userRepositoryProvider).findById(user.id);
+      _update(
+        _current.copyWith(
+          user: updated ?? user,
+          passwordChangeRequired: false,
+          busy: false,
+          clearError: true,
+        ),
+      );
+      return const AuthResult(success: true);
+    } catch (error) {
+      await ref.read(diagnosticsServiceProvider).log(
+            level: DiagnosticsLevel.error,
+            category: 'auth',
+            message: 'فشل تغيير كلمة المرور',
+            details: error.toString(),
+          );
+      return _fail('تعذّر حفظ كلمة المرور');
+    }
+  }
+
+  /// الإعداد الأول: باسورد الأدمن + عدد الـ Partitions + سعر الساعة + حساب المالك.
+  ///
+  /// كل الخطوات تُنفَّذ في معاملة واحدة داخل `SetupService` — لو اتقفل
+  /// التطبيق في النص ما تبقىش بيانات ناقصة.
+  Future<AuthResult> completeSetup({
+    required String adminPassword,
+    required String adminPasswordConfirmation,
+    required int partitionCount,
+    required int baseHourlyRate,
+    required String ownerUsername,
+    required String ownerPassword,
+    required String ownerPasswordConfirmation,
+  }) async {
+    _update(_current.copyWith(busy: true, clearError: true));
+
+    if (adminPassword != adminPasswordConfirmation) {
+      return _fail('كلمتا مرور الأدمن غير متطابقتين');
+    }
+    if (adminPassword.length < AppConstants.minPasswordLength) {
+      return const AuthResult(
+        success: false,
+        message:
+            'باسورد الأدمن يجب ألا يقل عن ${AppConstants.minPasswordLength} أحرف',
+      );
+    }
+    if (ownerPassword != ownerPasswordConfirmation) {
+      return _fail('كلمتا مرور المالك غير متطابقتين');
+    }
+    if (ownerPassword.length < AppConstants.minPasswordLength) {
+      return const AuthResult(
+        success: false,
+        message:
+            'باسورد المالك يجب ألا يقل عن ${AppConstants.minPasswordLength} أحرف',
+      );
+    }
+    if (ownerUsername.trim().isEmpty) {
+      return const AuthResult(success: false, message: 'اسم المستخدم مطلوب');
+    }
+    if (partitionCount < 1) {
+      return const AuthResult(
+        success: false,
+        message: 'عدد الـ Partitions يجب ألا يقل عن واحد',
+      );
+    }
+
+    try {
+      final setup = ref.read(setupServiceProvider);
+      final result = await setup.run(
+        adminPassword: adminPassword,
+        partitionCount: partitionCount,
+        baseHourlyRate: baseHourlyRate,
+        ownerUsername: ownerUsername.trim(),
+        ownerPassword: ownerPassword,
+      );
+      if (!result.success) {
+        return _fail(result.message ?? 'تعذّر إتمام الإعداد الأولي');
+      }
+
+      await ref.read(auditServiceProvider).record(
+            action: 'إعداد أولي',
+            actor: ownerUsername.trim(),
+            details:
+                'تم إنشاء باسورد الأدمن و$partitionCount Partition وربط سعر الساعة',
+          );
+
+      final owner =
+          await ref.read(userRepositoryProvider).findById(result.ownerId ?? 0);
+      _update(
+        _current.copyWith(
+          user: owner,
+          setupRequired: false,
+          passwordChangeRequired: false,
+          busy: false,
+          clearError: true,
+        ),
+      );
+      return const AuthResult(success: true);
+    } catch (error) {
+      await ref.read(diagnosticsServiceProvider).log(
+            level: DiagnosticsLevel.error,
+            category: 'auth',
+            message: 'فشل الإعداد الأولي',
+            details: error.toString(),
+          );
+      return _fail('تعذّر إتمام الإعداد الأولي — راجع السجل التشخيصي');
+    }
+  }
+
+  /// فتح الإعدادات بباسورد الأدمن.
+  Future<AuthResult> unlockSettings(String adminPassword) async {
+    final repository = ref.read(userRepositoryProvider);
+    final hash = await repository.adminPasswordHash();
+    if (hash == null) {
+      return const AuthResult(
+          success: false, message: 'لم يُنشأ باسورد الأدمن بعد');
+    }
+    final valid =
+        await ref.read(passwordServiceProvider).verify(adminPassword, hash);
+    if (!valid) {
+      await ref.read(auditServiceProvider).record(
+            action: 'محاولة فتح الإعدادات',
+            actor: _current.user?.username ?? '—',
+            details: 'باسورد الأدمن غير صحيح',
+          );
+      await ref.read(diagnosticsServiceProvider).log(
+            level: DiagnosticsLevel.warning,
+            category: 'security',
+            message: 'محاولة فتح الإعدادات بباسورد غير صحيح',
+          );
+      return const AuthResult(
+          success: false, message: 'باسورد الأدمن غير صحيح');
+    }
+    _update(_current.copyWith(settingsUnlocked: true, clearError: true));
+    await ref.read(auditServiceProvider).record(
+          action: 'فتح الإعدادات',
+          actor: _current.user?.username ?? 'الأدمن',
+          details: 'تم فتح الإعدادات بباسورد الأدمن',
+        );
+    return const AuthResult(success: true);
+  }
+
+  /// يتحقق من باسورد الأدمن — يُستخدم لموافقة الأدمن على عمليات حساسة
+  /// مثل حذف صنف من فاتورة جلسة قيد التشغيل بواسطة الكاشير.
+  Future<bool> verifyAdminPassword(String password) async {
+    final hash = await ref.read(userRepositoryProvider).adminPasswordHash();
+    if (hash == null) {
+      return false;
+    }
+    return ref.read(passwordServiceProvider).verify(password, hash);
+  }
+
+  /// قفل الإعدادات عند الخروج منها.
+  void lockSettings() {
+    if (!_current.settingsUnlocked) {
+      return;
+    }
+    _update(_current.copyWith(settingsUnlocked: false));
+  }
+
+  /// تسجيل الخروج.
+  Future<void> signOut() async {
+    final current = _current;
+    if (current.user != null) {
+      await ref.read(auditServiceProvider).record(
+            action: 'خروج',
+            actor: current.user!.username,
+            details: 'تسجيل خروج من النظام',
+          );
+    }
+    _update(const AuthState());
+  }
+
+  /// تغيير باسورد الأدمن من إعدادات الأدمن.
+  Future<void> resetAdminPassword(String newPassword) async {
+    final hash = await ref.read(passwordServiceProvider).hash(newPassword);
+    await ref.read(userRepositoryProvider).saveAdminPassword(hash);
+  }
+
+  AuthResult _fail(String message) {
+    _update(_current.copyWith(busy: false, error: message));
+    return AuthResult(success: false, message: message);
+  }
+}
+
+final authControllerProvider =
+    AsyncNotifierProvider<AuthController, AuthState>(AuthController.new);
