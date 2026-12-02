@@ -56,7 +56,7 @@ jobs:
       - name: التحقق من ملف التثبيت
         shell: pwsh
         run: |
-          $f = Get-Item installer/output/PlayHubManager-Setup-*.exe
+          $f = Get-Item installer/output/PlayHub Manager - Mini Max AI.exe
           Write-Host "Installer: $($f.Name) $($f.Length) bytes"
           (Get-FileHash $f.FullName -Algorithm SHA256).Hash
 
@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: error
           path: |
             build/windows/x64/runner/Release/
-            installer/output/PlayHubManager-Setup-*.exe
+            installer/output/PlayHub Manager - Mini Max AI.exe
 
       # Real screenshots from the running program (best effort: never fails the build).
       # Setup is a 3-step wizard, driven by keyboard Tab navigation (fields have
@@ -196,7 +196,7 @@ jobs:
             Write-Host "window=($($wr.Left),$($wr.Top))-($($wr.Right),$($wr.Bottom)) client=($($pt.X),$($pt.Y)) ${w}x$hh center=($cx,$cy)"
             return @{ cl=$pt.X; ct=$pt.Y; cw=$w; ch=$hh; cx=$cx; cy=$cy }
           }
-          $setup = (Get-Item "$PWD\installer\output\PlayHubManager-Setup-*.exe").FullName
+          $setup = (Get-Item "$PWD\installer\output\PlayHub Manager - Mini Max AI.exe").FullName
           Write-Host "Setup exe: $setup"
           Write-Host 'Silent install...'
           try { Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait } catch { Write-Host "Install FAILED: $_"; exit 0 }
@@ -311,11 +311,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.1-ai3
-          name: PlayHub Manager AI3 v1.0.1
+          name: PlayHub Manager - Mini Max AI v1.0.1
           prerelease: true
-          files: installer/output/PlayHubManager-Setup-*.exe
+          files: installer/output/PlayHub Manager - Mini Max AI.exe
           body: |
-            PlayHub Manager v1.0.1 — third-AI line with the Apple redesign
+            PlayHub Manager v1.0.1 — Mini Max AI line with the Apple redesign
             (Apple HIG dark palette, green neon gamepad logo, Liquid Glass)
             and Western digits (0-9) for all numbers.
             Installer is UNSIGNED — Windows SmartScreen will warn on first run; choose "Run anyway".
