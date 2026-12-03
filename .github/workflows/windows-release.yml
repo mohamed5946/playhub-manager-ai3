@@ -242,9 +242,11 @@ jobs:
           # only grows AFTER the tap, so bottom-anchored math is wrong here).
           ClickAt $cx ($ct + 353)
           Start-Sleep -Seconds 2
+          Shot '05b-fixed-selected.png'
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
           ClickAt ($cx + 320) ($ct + $ch - 208); Keys '1'
           ClickAt ($cx - 320) ($ct + $ch - 208); Keys '30'
+          Shot '05c-fixed-filled.png'
           ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
           Shot '06-session-started.png'
