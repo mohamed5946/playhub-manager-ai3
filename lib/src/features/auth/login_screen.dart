@@ -543,15 +543,19 @@ class _LoginCard extends StatelessWidget {
                   value: rememberMe,
                   onChanged: busy ? null : onRememberMeChanged,
                 ),
-                GestureDetector(
-                  onTap:
-                      busy ? null : () => onRememberMeChanged(!rememberMe),
-                  child: const Text(
-                    'تذكرني',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                Flexible(
+                  child: GestureDetector(
+                    onTap:
+                        busy ? null : () => onRememberMeChanged(!rememberMe),
+                    child: const Text(
+                      'تذكرني',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -559,6 +563,9 @@ class _LoginCard extends StatelessWidget {
                 if (!pinMode)
                   TextButton(
                     onPressed: busy ? null : onForgotPassword,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
                     child: const Text('نسيت كلمة المرور؟'),
                   ),
               ],
