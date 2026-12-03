@@ -239,11 +239,11 @@ jobs:
           Start-Sleep -Seconds 3
           Shot '05-start-sheet.png'
           # Fixed type tile (2nd tile in the start sheet; sheet is bottom-anchored).
-          ClickAt $cx ($ct + $ch - 308)
+          ClickAt $cx ($ct + $ch - 407)
           Start-Sleep -Seconds 2
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
-          ClickAt ($cx + 320) ($ct + $ch - 226); Keys '1'
-          ClickAt ($cx - 320) ($ct + $ch - 226); Keys '30'
+          ClickAt ($cx + 320) ($ct + $ch - 208); Keys '1'
+          ClickAt ($cx - 320) ($ct + $ch - 208); Keys '30'
           ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
           Shot '06-session-started.png'
@@ -269,7 +269,7 @@ jobs:
           Start-Sleep -Seconds 3
           Shot '11-payg-started.png'
           # "إضافة من المنيو" (right half of the buttons row, RTL).
-          ClickAt ($cl + $cw - 330) ($ct + 536)
+          ClickAt ($cl + $cw - 330) ($ct + 508)
           Start-Sleep -Seconds 3
           Shot '12-menu.png'
           # First product tile (شاي) in the menu sheet.
@@ -281,7 +281,7 @@ jobs:
           Start-Sleep -Seconds 2
           Shot '14-detail-with-item.png'
           # "إنهاء" (left half of the buttons row) -> checkout screen.
-          ClickAt ($cl + 330) ($ct + 536)
+          ClickAt ($cl + 330) ($ct + 508)
           Start-Sleep -Seconds 3
           Shot '15-checkout.png'
           # Scroll to the confirm button and tap it (best effort).
