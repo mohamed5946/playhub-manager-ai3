@@ -9,7 +9,6 @@ import '../../core/widgets/gamepad_painter.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../providers.dart';
 import 'auth_controller.dart';
-import 'change_password_screen.dart';
 
 /// صفحة الدخول — تصميم لوحة التصميم المعتمدة:
 /// يسار: شعار PlayHub + يد تحكم طافية على منصة مضيئة + 3 مزايا.
@@ -112,10 +111,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authControllerProvider);
-    if (authState.passwordChangeRequired) {
-      return const ChangePasswordScreen();
-    }
+    final authState = ref.watch(authControllerProvider).valueOrNull;
+    final busy = authState?.busy ?? false;
+    final errorMessage = authState?.error;
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
 
@@ -123,7 +121,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: Column(
         children: <Widget>[
           Expanded(
-            child: wide ? _wideLayout(authState) : _narrowLayout(authState),
+            child: wide
+                ? _wideLayout(busy, errorMessage)
+                : _narrowLayout(busy, errorMessage),
           ),
           _BottomBar(),
         ],
@@ -131,7 +131,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _wideLayout(AuthState authState) {
+  Widget _wideLayout(bool busy, String? errorMessage) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -144,7 +144,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 430),
-                child: _loginCard(authState),
+                child: _loginCard(busy, errorMessage),
               ),
             ),
           ),
@@ -153,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _narrowLayout(AuthState authState) {
+  Widget _narrowLayout(bool busy, String? errorMessage) {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: Column(
@@ -182,14 +182,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 20),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 430),
-            child: _loginCard(authState),
+            child: _loginCard(busy, errorMessage),
           ),
         ],
       ),
     );
   }
 
-  Widget _loginCard(AuthState authState) {
+  Widget _loginCard(bool busy, String? errorMessage) {
     return _LoginCard(
       usernameController: _usernameController,
       secretController: _secretController,
@@ -210,8 +210,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       },
       onForgotPassword: _showForgotPassword,
       onSubmit: _submit,
-      busy: authState.busy,
-      errorMessage: authState.errorMessage,
+      busy: busy,
+      errorMessage: errorMessage,
     );
   }
 }

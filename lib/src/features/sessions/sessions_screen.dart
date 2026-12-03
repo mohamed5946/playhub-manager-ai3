@@ -9,7 +9,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
-import '../../data/models/session.dart';
+import '../../data/models/session_type.dart';
 import '../partitions/live_partition_state.dart';
 import '../partitions/live_sessions_controller.dart';
 import '../partitions/partition_detail_screen.dart';

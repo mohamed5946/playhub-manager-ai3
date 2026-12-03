@@ -56,8 +56,11 @@ class TournamentsScreen extends ConsumerWidget {
                     icon: Icons.emoji_events_outlined,
                     title: 'لا توجد بطولات بعد',
                     message: 'أنشئ أول بطولة من زر + بالأعلى.',
-                    actionLabel: 'بطولة جديدة',
-                    onAction: () => _openCreateDialog(context, ref),
+                    action: FilledButton.icon(
+                      onPressed: () => _openCreateDialog(context, ref),
+                      icon: const Icon(Icons.add, size: 19),
+                      label: const Text('بطولة جديدة'),
+                    ),
                   );
                 }
                 return StaggeredListView(
