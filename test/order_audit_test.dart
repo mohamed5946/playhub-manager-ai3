@@ -126,14 +126,14 @@ void main() {
     await orders.softRemove(
       itemId,
       reason: 'أُضيف بالخطأ',
-      removedByUserId: 7,
+      removedByUserId: fixture.testerId,
     );
 
     expect(await orders.listActiveForSession(sessionId), isEmpty);
     final all = await orders.listForSession(sessionId);
     expect(all.length, 1);
     expect(all.first.isRemoved, isTrue);
-    expect(all.first.removedByUserId, 7);
+    expect(all.first.removedByUserId, fixture.testerId);
     expect(all.first.removedReason, 'أُضيف بالخطأ');
   });
 

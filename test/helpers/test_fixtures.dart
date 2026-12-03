@@ -49,12 +49,23 @@ class TestFixtures {
 
     // موظف اختبار واحد — كل الاختبارات التي تمرّر addedByUserId: 1
     // أو employeeId: 1 تعتمد على وجوده (FK إلى users).
-    testerId = await UserRepository(database).createUser(
-      username: 'tester',
-      displayName: 'موظف الاختبار',
-      role: UserRole.cashier,
-      passwordHash: 'test-only-hash',
+    // إنشاء إن لم يوجد: إنشاء TestFixtures ثانٍ في نفس الملف يشارك نفس
+    // قاعدة :memory: (singleInstance) فيفشل الإدخال المكرر بـ UNIQUE.
+    final existing = await database.database.query(
+      'users',
+      columns: <String>['id'],
+      where: 'username = ?',
+      whereArgs: <Object?>['tester'],
+      limit: 1,
     );
+    testerId = existing.isNotEmpty
+        ? existing.first['id'] as int
+        : await UserRepository(database).createUser(
+            username: 'tester',
+            displayName: 'موظف الاختبار',
+            role: UserRole.cashier,
+            passwordHash: 'test-only-hash',
+          );
   }
 
   Future<List<Partition>> partitions() =>

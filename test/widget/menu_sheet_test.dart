@@ -22,12 +22,23 @@ import 'package:playhub_manager/src/providers.dart';
 /// مستخدم مسجّل دخوله لاختبارات الشيت — الإضافة تطلب معرّف فاعل حقيقي
 /// (FK إلى users)، والتحكم الحقيقي بلا مستخدم في بيئة الاختبار.
 Future<User> _seedSignedInUser(AppDatabase database) async {
-  final id = await UserRepository(database).createUser(
-    username: 'tester',
-    displayName: 'موظف الاختبار',
-    role: UserRole.cashier,
-    passwordHash: 'test-only-hash',
+  // إنشاء إن لم يوجد: الاختبار السابق قد يترك قاعدته مفتوحة عند فشله
+  // فيشارك هذا الاختبار نفس قاعدة :memory: (singleInstance).
+  final existing = await database.database.query(
+    'users',
+    columns: <String>['id'],
+    where: 'username = ?',
+    whereArgs: <Object?>['tester'],
+    limit: 1,
   );
+  final id = existing.isNotEmpty
+      ? existing.first['id'] as int
+      : await UserRepository(database).createUser(
+          username: 'tester',
+          displayName: 'موظف الاختبار',
+          role: UserRole.cashier,
+          passwordHash: 'test-only-hash',
+        );
   return (await UserRepository(database).findById(id))!;
 }
 
@@ -48,6 +59,10 @@ void main() {
       (tester) async {
     final database = await AppDatabase.openInMemory();
     final signedIn = await _seedSignedInUser(database);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await database.close();
+    });
     final products = ProductRepository(database);
     await products.create(
       name: 'شاي',
@@ -95,6 +110,10 @@ void main() {
 
     await tester.tap(find.text('شاي'));
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('1 × شاي'), findsOneWidget);
     expect(find.textContaining('5.00'), findsWidgets);
@@ -107,6 +126,10 @@ void main() {
       (tester) async {
     final database = await AppDatabase.openInMemory();
     final signedIn = await _seedSignedInUser(database);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await database.close();
+    });
     final products = ProductRepository(database);
     await products.create(
       name: 'شاي',
