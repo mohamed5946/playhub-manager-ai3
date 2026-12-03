@@ -160,7 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         children: <Widget>[
           const _BrandHeaderCompact(),
           const SizedBox(height: 8),
-          SizedBox(
+          const SizedBox(
             width: 260,
             child: Stack(
               alignment: Alignment.bottomCenter,
@@ -259,8 +259,8 @@ class _BrandPanel extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(36, 40, 36, 28),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(36, 40, 36, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -607,7 +607,7 @@ class _BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Text(
+          const Text(
             'الإصدار ${AppConstants.appVersion}',
             style: const TextStyle(
               color: AppColors.textSecondary,

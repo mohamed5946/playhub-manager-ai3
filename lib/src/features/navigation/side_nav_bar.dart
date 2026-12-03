@@ -39,8 +39,8 @@ class SideNavBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 18, 16, 10),
             child: Row(
               children: <Widget>[
                 const AppLogo(size: 38),

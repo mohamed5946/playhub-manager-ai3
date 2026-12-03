@@ -505,7 +505,7 @@ class _TournamentDetailDialogState
                         await ref
                             .read(tournamentRepositoryProvider)
                             .delete(widget.tournament.id);
-                        if (mounted) {
+                        if (context.mounted) {
                           Navigator.of(context).pop();
                         }
                       },

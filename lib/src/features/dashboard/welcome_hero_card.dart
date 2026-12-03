@@ -140,7 +140,7 @@ class WelcomeHeroCard extends StatelessWidget {
                 ),
                 if (!compact) ...<Widget>[
                   const SizedBox(width: 16),
-                  Stack(
+                  const Stack(
                     alignment: Alignment.center,
                     children: <Widget>[
                       const CustomPaint(

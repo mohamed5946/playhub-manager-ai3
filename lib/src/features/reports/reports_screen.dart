@@ -225,7 +225,7 @@ class _BarChartPainter extends CustomPainter {
     final safeMax = maxValue == 0 ? 1 : maxValue;
     final slot = size.width / values.length;
     final barWidth = (slot * 0.55).clamp(6.0, 34.0);
-    final gradient = const LinearGradient(
+    const gradient = LinearGradient(
       begin: Alignment.bottomCenter,
       end: Alignment.topCenter,
       colors: <Color>[Color(0xFF4C83F6), Color(0xFF55C8D9)],

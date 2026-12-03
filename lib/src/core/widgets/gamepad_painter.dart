@@ -18,7 +18,7 @@ class GamepadPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final bodyGradient = LinearGradient(
+    const bodyGradient = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: <Color>[
@@ -269,12 +269,12 @@ class ConsolePainter extends CustomPainter {
     );
 
     // الجسم.
-    final gradient = LinearGradient(
+    const gradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: <Color>[
-        const Color(0xFF2A3F6B),
-        const Color(0xFF0D1730),
+        Color(0xFF2A3F6B),
+        Color(0xFF0D1730),
       ],
     );
     canvas.drawRRect(
