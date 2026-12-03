@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playhub_manager/src/data/models/payment_method.dart';
 import 'package:playhub_manager/src/data/models/session_type.dart';
 import 'package:playhub_manager/src/data/repositories/order_repository.dart';
+import 'package:playhub_manager/src/data/models/user_role.dart';
+import 'package:playhub_manager/src/data/repositories/user_repository.dart';
 import 'package:playhub_manager/src/data/repositories/product_repository.dart';
 import 'package:playhub_manager/src/data/repositories/session_repository.dart';
 import 'package:playhub_manager/src/data/services/pricing_service.dart';
@@ -56,13 +58,20 @@ void main() {
   test('الإضافة تسجّل من أضاف السطر', () async {
     final sessionId = await startSession();
     final product = await fixture.product();
+    // معرّف مستخدم حقيقي: FK إلى users يرفض رقمًا غير موجود.
+    final secondId = await UserRepository(fixture.database).createUser(
+      username: 'tester2',
+      displayName: 'موظف ثانٍ',
+      role: UserRole.cashier,
+      passwordHash: 'test-only-hash',
+    );
     await orders.addItem(
       sessionId: sessionId,
       product: product,
-      addedByUserId: 42,
+      addedByUserId: secondId,
     );
     final items = await orders.listActiveForSession(sessionId);
-    expect(items.first.addedByUserId, 42);
+    expect(items.first.addedByUserId, secondId);
   });
 
   test('لا بيع في جلسة منتهية أو لمنتج غير نشط', () async {

@@ -3,9 +3,11 @@ import 'package:playhub_manager/src/data/models/partition.dart';
 import 'package:playhub_manager/src/data/models/pricing_config.dart';
 import 'package:playhub_manager/src/data/models/product.dart';
 import 'package:playhub_manager/src/data/models/product_category.dart';
+import 'package:playhub_manager/src/data/models/user_role.dart';
 import 'package:playhub_manager/src/data/repositories/partition_repository.dart';
 import 'package:playhub_manager/src/data/repositories/product_repository.dart';
 import 'package:playhub_manager/src/data/repositories/settings_repository.dart';
+import 'package:playhub_manager/src/data/repositories/user_repository.dart';
 
 /// قاعدة بيانات في الذاكرة مع بيانات بداية جاهزة للاختبار.
 /// كل المبالغ بالأقروش.
@@ -13,6 +15,10 @@ class TestFixtures {
   TestFixtures._(this.database);
 
   final AppDatabase database;
+
+  /// معرّف موظف الاختبار المزروع في seed — أول مستخدم في القاعدة (id = 1).
+  /// قيود FK على added_by_user_id و employee_id تحتاجه موجودًا.
+  late final int testerId;
 
   static Future<TestFixtures> create({int partitions = 2}) async {
     final database = await AppDatabase.openInMemory();
@@ -39,6 +45,15 @@ class TestFixtures {
       name: 'شاي',
       category: ProductCategory.hotDrinks,
       salePrice: 500,
+    );
+
+    // موظف اختبار واحد — كل الاختبارات التي تمرّر addedByUserId: 1
+    // أو employeeId: 1 تعتمد على وجوده (FK إلى users).
+    testerId = await UserRepository(database).createUser(
+      username: 'tester',
+      displayName: 'موظف الاختبار',
+      role: UserRole.cashier,
+      passwordHash: 'test-only-hash',
     );
   }
 

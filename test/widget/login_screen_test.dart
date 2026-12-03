@@ -37,7 +37,7 @@ void main() {
     expect(find.text('تذكرني'), findsOneWidget);
     expect(find.text('نسيت كلمة المرور؟'), findsOneWidget);
     // الشريط السفلي: الإصدار.
-    expect(find.textContaining('1.0.3'), findsOneWidget);
+    expect(find.textContaining('1.0.4'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await database.close();

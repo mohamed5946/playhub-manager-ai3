@@ -147,11 +147,23 @@ class SessionRepository {
   /// إيقاف مؤقت للعدّاد — بلا أثر لو كانت الجلسة موقوفة أصلًا،
   /// فالضغطة الثانية لا تحرّك لحظة الإيقاف ولا تُحاسَب كوقت لعب (W-11).
   Future<void> pause(int sessionId, {DatabaseExecutor? executor}) async {
-    final session = await findById(sessionId);
-    if (session == null || session.status != SessionStatus.running) {
+    // القراءة من نفس المنفّذ: findById يقرأ عبر _db فيتجمّد داخل معاملة
+    // مفتوحة على نفس القاعدة (القارئ ينتظر المعاملة والمعاملة تنتظره).
+    final db = executor ?? _db;
+    final rows = await db.query(
+      'sessions',
+      where: 'id = ?',
+      whereArgs: <Object?>[sessionId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
       return;
     }
-    await (executor ?? _db).update(
+    final session = Session.fromMap(rows.first);
+    if (session.status != SessionStatus.running) {
+      return;
+    }
+    await db.update(
       'sessions',
       <String, Object?>{
         'status': SessionStatus.paused.name,
@@ -165,8 +177,19 @@ class SessionRepository {
 
   /// استكمال العدّاد بعد الإيقاف — بلا أثر لو لم تكن الجلسة موقوفة.
   Future<void> resume(int sessionId, {DatabaseExecutor? executor}) async {
-    final session = await findById(sessionId);
-    if (session == null || session.status != SessionStatus.paused) {
+    // نفس قاعدة pause: القراءة من المنفّذ الممرَّر لا من _db.
+    final db = executor ?? _db;
+    final rows = await db.query(
+      'sessions',
+      where: 'id = ?',
+      whereArgs: <Object?>[sessionId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return;
+    }
+    final session = Session.fromMap(rows.first);
+    if (session.status != SessionStatus.paused) {
       return;
     }
     final pausedAt = session.pausedAt;
@@ -174,7 +197,7 @@ class SessionRepository {
       return;
     }
     final pausedFor = DateTime.now().difference(pausedAt).inSeconds;
-    await (executor ?? _db).update(
+    await db.update(
       'sessions',
       <String, Object?>{
         'status': SessionStatus.running.name,

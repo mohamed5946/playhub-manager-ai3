@@ -6,6 +6,11 @@ import 'package:playhub_manager/src/data/db/sqlite_initializer.dart';
 import 'package:playhub_manager/src/data/models/pricing_config.dart';
 import 'package:playhub_manager/src/data/models/product_category.dart';
 import 'package:playhub_manager/src/data/models/session_type.dart';
+import 'package:playhub_manager/src/data/models/user.dart';
+import 'package:playhub_manager/src/data/models/user_role.dart';
+import 'package:playhub_manager/src/data/repositories/user_repository.dart';
+import 'package:playhub_manager/src/features/auth/auth_controller.dart';
+import 'package:playhub_manager/src/features/auth/auth_state.dart';
 import 'package:playhub_manager/src/data/repositories/order_repository.dart';
 import 'package:playhub_manager/src/data/repositories/partition_repository.dart';
 import 'package:playhub_manager/src/data/repositories/product_repository.dart';
@@ -14,12 +19,35 @@ import 'package:playhub_manager/src/data/services/pricing_service.dart';
 import 'package:playhub_manager/src/features/menu/menu_sheet.dart';
 import 'package:playhub_manager/src/providers.dart';
 
+/// مستخدم مسجّل دخوله لاختبارات الشيت — الإضافة تطلب معرّف فاعل حقيقي
+/// (FK إلى users)، والتحكم الحقيقي بلا مستخدم في بيئة الاختبار.
+Future<User> _seedSignedInUser(AppDatabase database) async {
+  final id = await UserRepository(database).createUser(
+    username: 'tester',
+    displayName: 'موظف الاختبار',
+    role: UserRole.cashier,
+    passwordHash: 'test-only-hash',
+  );
+  return (await UserRepository(database).findById(id))!;
+}
+
+/// تحكم مصادقة مزيّف يعيد مستخدمًا مسجّلًا دخوله فورًا.
+class _SignedInAuthController extends AuthController {
+  _SignedInAuthController(this.signedInUser);
+
+  final User signedInUser;
+
+  @override
+  Future<AuthState> build() async => AuthState(user: signedInUser);
+}
+
 void main() {
   SqliteInitializer.initialize(useIsolate: false);
 
   testWidgets('المنيو مقسّم بالتصنيفات ويضيف الصنف إلى فاتورة الجلسة',
       (tester) async {
     final database = await AppDatabase.openInMemory();
+    final signedIn = await _seedSignedInUser(database);
     final products = ProductRepository(database);
     await products.create(
       name: 'شاي',
@@ -50,6 +78,8 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           appDatabaseProvider.overrideWithValue(database),
+          authControllerProvider
+              .overrideWith(() => _SignedInAuthController(signedIn)),
         ],
         child: MaterialApp(
           home: Scaffold(body: MenuSheet(sessionId: sessionId)),
@@ -76,6 +106,7 @@ void main() {
   testWidgets('انتهاء المدة الثابتة يعرض شريحة التنبيه ويمنع إضافة الأصناف',
       (tester) async {
     final database = await AppDatabase.openInMemory();
+    final signedIn = await _seedSignedInUser(database);
     final products = ProductRepository(database);
     await products.create(
       name: 'شاي',
@@ -112,6 +143,8 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           appDatabaseProvider.overrideWithValue(database),
+          authControllerProvider
+              .overrideWith(() => _SignedInAuthController(signedIn)),
         ],
         child: MaterialApp(
           home: Scaffold(body: MenuSheet(sessionId: sessionId)),
@@ -127,7 +160,9 @@ void main() {
     expect(find.textContaining('انتهت المدة'), findsOneWidget);
 
     // الضغط على الصنف بعد انتهاء الوقت لا يضيفه إلى الطلب.
-    await tester.tap(find.text('شاي'));
+    // first: بطاقة الصنف نفسها؛ مضخّات الوقت الحقيقي في هذا الاختبار
+    // تجعل الباحث يطابق نص البطاقة مرتين لنفس البلاطة.
+    await tester.tap(find.text('شاي').first);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
