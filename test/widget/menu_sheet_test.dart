@@ -42,6 +42,16 @@ Future<User> _seedSignedInUser(AppDatabase database) async {
   return (await UserRepository(database).findById(id))!;
 }
 
+/// تحكم مصادقة مزيّف يعيد مستخدمًا مسجّلًا دخوله فورًا.
+class _SignedInAuthController extends AuthController {
+  _SignedInAuthController(this.signedInUser);
+
+  final User signedInUser;
+
+  @override
+  Future<AuthState> build() async => AuthState(user: signedInUser);
+}
+
 void main() {
   SqliteInitializer.initialize(useIsolate: false);
 
@@ -49,10 +59,6 @@ void main() {
       (tester) async {
     final database = await AppDatabase.openInMemory();
     final signedIn = await _seedSignedInUser(database);
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox());
-      await database.close();
-    });
     final products = ProductRepository(database);
     await products.create(
       name: 'شاي',
@@ -79,21 +85,29 @@ void main() {
       config: PricingConfig.empty,
     );
 
+    final container = ProviderContainer(
+      overrides: <Override>[
+        appDatabaseProvider.overrideWithValue(database),
+        authControllerProvider
+            .overrideWith(() => _SignedInAuthController(signedIn)),
+      ],
+    );
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          appDatabaseProvider.overrideWithValue(database),
-          // قيمة جاهزة فورًا: build() المزيّف غير المتزامن لم يكن
-          // ليكتمل قبل قراءة _add لـ valueOrNull فيعود الفاعل null.
-          authControllerProvider.overrideWithValue(
-            AsyncValue<AuthState>.data(AuthState(user: signedIn)),
-          ),
-        ],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           home: Scaffold(body: MenuSheet(sessionId: sessionId)),
         ),
       ),
     );
+    // انتظر اكتمال build() المزيّف قبل أي ضغطة — وإلا قرأ _add
+    // valueOrNull قبل اكتماله فيعود الفاعل null ولا تُضاف الأصناف.
+    await container.read(authControllerProvider.future);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+      await database.close();
+    });
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('مشروبات ساخنة'), findsOneWidget);
@@ -111,18 +125,12 @@ void main() {
     expect(find.text('1 × شاي'), findsOneWidget);
     expect(find.textContaining('5.00'), findsWidgets);
 
-    await tester.pumpWidget(const SizedBox());
-    await database.close();
   });
 
   testWidgets('انتهاء المدة الثابتة يعرض شريحة التنبيه ويمنع إضافة الأصناف',
       (tester) async {
     final database = await AppDatabase.openInMemory();
     final signedIn = await _seedSignedInUser(database);
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox());
-      await database.close();
-    });
     final products = ProductRepository(database);
     await products.create(
       name: 'شاي',
@@ -155,21 +163,29 @@ void main() {
       whereArgs: <Object?>[sessionId],
     );
 
+    final container = ProviderContainer(
+      overrides: <Override>[
+        appDatabaseProvider.overrideWithValue(database),
+        authControllerProvider
+            .overrideWith(() => _SignedInAuthController(signedIn)),
+      ],
+    );
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          appDatabaseProvider.overrideWithValue(database),
-          // قيمة جاهزة فورًا: build() المزيّف غير المتزامن لم يكن
-          // ليكتمل قبل قراءة _add لـ valueOrNull فيعود الفاعل null.
-          authControllerProvider.overrideWithValue(
-            AsyncValue<AuthState>.data(AuthState(user: signedIn)),
-          ),
-        ],
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           home: Scaffold(body: MenuSheet(sessionId: sessionId)),
         ),
       ),
     );
+    // انتظر اكتمال build() المزيّف قبل أي ضغطة — وإلا قرأ _add
+    // valueOrNull قبل اكتماله فيعود الفاعل null ولا تُضاف الأصناف.
+    await container.read(authControllerProvider.future);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+      await database.close();
+    });
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
@@ -191,7 +207,5 @@ void main() {
     final items = await OrderRepository(database).listForSession(sessionId);
     expect(items, isEmpty);
 
-    await tester.pumpWidget(const SizedBox());
-    await database.close();
   });
 }
