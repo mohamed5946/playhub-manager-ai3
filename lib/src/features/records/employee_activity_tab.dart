@@ -387,7 +387,7 @@ class _EntryRow extends ConsumerWidget {
         return;
       }
       final items = invoice.sessionId == null
-          ? const []
+          ? const <OrderItem>[]
           : await ref
               .read(orderRepositoryProvider)
               .listForSession(invoice.sessionId!);

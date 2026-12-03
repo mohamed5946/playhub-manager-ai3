@@ -70,6 +70,13 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
         return;
       }
     }
+    if (_step == 1) {
+      final rate = Money.parsePiasters(_hourlyRate.text);
+      if (rate == null || rate <= 0) {
+        setState(() => _error = 'سعر الساعة غير صالح — أدخل مبلغًا أكبر من صفر');
+        return;
+      }
+    }
     if (_step == 2) {
       if (_ownerUsername.text.trim().isEmpty) {
         setState(() => _error = 'اسم المستخدم مطلوب');
@@ -97,6 +104,11 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
   }
 
   Future<void> _finish() async {
+    final rate = Money.parsePiasters(_hourlyRate.text);
+    if (rate == null || rate <= 0) {
+      setState(() => _error = 'سعر الساعة غير صالح — أدخل مبلغًا أكبر من صفر');
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -106,7 +118,7 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
               adminPassword: _adminPassword.text,
               adminPasswordConfirmation: _adminConfirmation.text,
               partitionCount: _partitionCount,
-              baseHourlyRate: Money.parsePiasters(_hourlyRate.text),
+              baseHourlyRate: rate,
               ownerUsername: _ownerUsername.text,
               ownerPassword: _ownerPassword.text,
               ownerPasswordConfirmation: _ownerConfirmation.text,

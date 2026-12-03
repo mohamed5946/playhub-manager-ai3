@@ -179,7 +179,7 @@ void main() {
         config: testPricing(),
       );
       final orders = OrderRepository(fixture.database);
-      await orders.addItem(sessionId: sessionId, product: product);
+      await orders.addItem(sessionId: sessionId, product: product, addedByUserId: 1);
 
       expect(await products.hasSales(product.id), isTrue);
     });

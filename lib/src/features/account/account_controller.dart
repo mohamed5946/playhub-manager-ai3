@@ -47,7 +47,7 @@ class AccountController extends AsyncNotifier<AccountState> {
   /// يعيد false بهدوء عند إلغاء المُنتقي، ويرمي رسالة عربية عند
   /// تعذّر قراءة الصورة.
   Future<AccountResult> stagePhoto() async {
-    final file = await XFile.openFile(
+    final file = await openFile(
       acceptedTypeGroups: <XTypeGroup>[
         const XTypeGroup(label: 'صور', extensions: <String>[
           'jpg',

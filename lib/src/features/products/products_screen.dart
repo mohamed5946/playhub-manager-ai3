@@ -118,7 +118,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 const <OrderItem>[];
         final counts = <int, int>{};
         for (final item in sessionItems) {
-          counts.update(item.productId, (count) => count + item.quantity,
+          final productId = item.productId;
+          if (productId == null) {
+            continue;
+          }
+          counts.update(productId, (count) => count + item.quantity,
               ifAbsent: () => item.quantity);
         }
         return Column(

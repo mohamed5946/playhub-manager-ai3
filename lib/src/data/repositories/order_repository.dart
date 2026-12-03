@@ -46,10 +46,11 @@ class OrderRepository {
     required int addedByUserId,
     DatabaseExecutor? executor,
   }) async {
-    final db = executor ?? _db;
     final safeQuantity = quantity < 1 ? 1 : quantity;
-    return db.transaction((Transaction txn) async {
-      final sessionRows = await txn.query(
+    // معاملة خارجية جاهزة تُستخدم كما هي؛ وبدونها تُفتح معاملة جديدة.
+    // (DatabaseExecutor بلا transaction — الخطأ السابق كان هنا.)
+    Future<int> run(DatabaseExecutor db) async {
+      final sessionRows = await db.query(
         'sessions',
         columns: <String>['status'],
         where: 'id = ?',
@@ -67,7 +68,7 @@ class OrderRepository {
         throw StateError('المنتج غير متاح للبيع');
       }
 
-      final existing = await txn.query(
+      final existing = await db.query(
         'order_items',
         where: 'session_id = ? AND product_id = ? AND is_removed = 0',
         whereArgs: <Object?>[sessionId, product.id],
@@ -76,7 +77,7 @@ class OrderRepository {
       if (existing.isNotEmpty) {
         final item = OrderItem.fromMap(existing.first);
         final nextQuantity = item.quantity + safeQuantity;
-        await txn.update(
+        await db.update(
           'order_items',
           <String, Object?>{
             'quantity': nextQuantity,
@@ -89,7 +90,7 @@ class OrderRepository {
       }
 
       final lineTotal = product.salePrice * safeQuantity;
-      return txn.insert('order_items', <String, Object?>{
+      return db.insert('order_items', <String, Object?>{
         'session_id': sessionId,
         'product_id': product.id,
         'product_name': product.name,
@@ -101,7 +102,13 @@ class OrderRepository {
         'added_by_user_id': addedByUserId,
         'created_at': DateTime.now().toIso8601String(),
       });
-    });
+    }
+
+    final given = executor;
+    if (given != null) {
+      return run(given);
+    }
+    return _db.transaction((Transaction txn) => run(txn));
   }
 
   Future<void> updateQuantity(

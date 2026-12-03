@@ -236,7 +236,13 @@ class _CreateTournamentDialogState
       setState(() => _error = 'اسم اللعبة مطلوب');
       return;
     }
-    final fee = Money.parsePiasters(_fee.text);
+    final fee = _fee.text.trim().isEmpty
+        ? 0
+        : Money.parsePiasters(_fee.text);
+    if (fee == null || fee < 0) {
+      setState(() => _error = 'رسوم الدخول غير صالحة');
+      return;
+    }
     final max = int.tryParse(_max.text.trim()) ?? 0;
     if (max <= 0) {
       setState(() => _error = 'العدد الأقصى للمشاركين يجب أن يكون أكبر من صفر');

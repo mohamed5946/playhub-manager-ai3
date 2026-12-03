@@ -39,11 +39,11 @@ void main() {
     await fixture.close();
   });
 
-  DateTime get now => DateTime.now();
-  DateTime get dayStart =>
-      DateTime(now.year, now.month, now.day).subtract(const Duration(days: 1));
-  DateTime get dayEnd =>
-      DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+  DateTime now() => DateTime.now();
+  DateTime dayStart() => DateTime(now().year, now().month, now().day)
+      .subtract(const Duration(days: 1));
+  DateTime dayEnd() => DateTime(now().year, now().month, now().day)
+      .add(const Duration(days: 1));
 
   test('التسجيل يحمل معرّف الفاعل وقبل/بعد', () async {
     await audit.record(
@@ -62,8 +62,8 @@ void main() {
 
     final entries = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
     );
     expect(entries.length, 1);
     final entry = entries.first;
@@ -96,23 +96,23 @@ void main() {
 
     final ownerEntries = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
     );
     expect(ownerEntries.length, 1);
 
     final cashierEntries = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[cashierId],
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
     );
     expect(cashierEntries.length, 2);
 
     expect(
       await repository.countByActorAndPeriod(
         actorUserIds: <int>[cashierId],
-        from: dayStart,
-        to: dayEnd,
+        from: dayStart(),
+        to: dayEnd(),
       ),
       2,
     );
@@ -127,15 +127,15 @@ void main() {
     );
 
     final all = await repository.queryByActorAndPeriod(
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
     );
     expect(all.length, 2);
 
     final onlyOwner = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
     );
     expect(onlyOwner.length, 1);
     expect(onlyOwner.first.action, 'حدث جديد');
@@ -146,8 +146,8 @@ void main() {
 
     final past = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: dayStart.subtract(const Duration(days: 30)),
-      to: dayStart,
+      from: dayStart().subtract(const Duration(days: 30)),
+      to: dayStart(),
     );
     expect(past, isEmpty);
 
@@ -166,16 +166,16 @@ void main() {
     }
     final first = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
       limit: 100,
       offset: 0,
     );
     expect(first.length, 100);
     final rest = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: dayStart,
-      to: dayEnd,
+      from: dayStart(),
+      to: dayEnd(),
       limit: 100,
       offset: 100,
     );
@@ -183,8 +183,8 @@ void main() {
     expect(
       await repository.countByActorAndPeriod(
         actorUserIds: <int>[ownerId],
-        from: dayStart,
-        to: dayEnd,
+        from: dayStart(),
+        to: dayEnd(),
       ),
       105,
     );

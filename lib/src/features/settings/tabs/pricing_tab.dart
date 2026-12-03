@@ -84,29 +84,41 @@ class _PricingTabState extends ConsumerState<PricingTab> {
     final multiplier = _parseRatio(_vipMultiplier.text);
     final groupPercent = _parseRatio(_groupPercent.text);
     // القيم غير الصالحة تُرفض برسالة بدل الحفظ الصامت بالقيمة القديمة (W-12).
-    String? error;
-    if (baseRate == null || baseRate <= 0) {
-      error = 'السعر الأساسي غير صالح — أدخل مبلغًا أكبر من صفر';
-    } else if (minMinutes == null || minMinutes < 0) {
-      error = 'أقل مدة غير صالحة';
-    } else if (minAmount == null || minAmount < 0) {
-      error = 'الحد الأدنى للمبلغ غير صالح';
-    } else if (multiplier <= 0) {
-      error = 'معامل VIP يجب أن يكون أكبر من صفر';
-    } else if (groupAmount == null || groupAmount < 0) {
-      error = 'المبلغ الإضافي الجماعي غير صالح';
-    } else if (groupPercent < 0) {
-      error = 'النسبة الجماعية غير صالحة';
-    } else if (groupRate == null || groupRate < 0) {
-      error = 'سعر الساعة الجماعي غير صالح';
-    }
-    if (error != null) {
+    // كل فحص يرجع مباشرة حتى تُرفع القيمة المفحوصة إلى غير-nullable.
+    void fail(String message) {
       if (mounted) {
         setState(() {
-          _error = error;
+          _error = message;
           _message = null;
         });
       }
+    }
+    if (baseRate == null || baseRate <= 0) {
+      fail('السعر الأساسي غير صالح — أدخل مبلغًا أكبر من صفر');
+      return;
+    }
+    if (minMinutes == null || minMinutes < 0) {
+      fail('أقل مدة غير صالحة');
+      return;
+    }
+    if (minAmount == null || minAmount < 0) {
+      fail('الحد الأدنى للمبلغ غير صالح');
+      return;
+    }
+    if (multiplier <= 0) {
+      fail('معامل VIP يجب أن يكون أكبر من صفر');
+      return;
+    }
+    if (groupAmount == null || groupAmount < 0) {
+      fail('المبلغ الإضافي الجماعي غير صالح');
+      return;
+    }
+    if (groupPercent < 0) {
+      fail('النسبة الجماعية غير صالحة');
+      return;
+    }
+    if (groupRate == null || groupRate < 0) {
+      fail('سعر الساعة الجماعي غير صالح');
       return;
     }
     await ref.read(settingsRepositoryProvider).savePricing(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// حقل نص موحّد مع تسمية وخطأ.
 class AppTextField extends StatelessWidget {
@@ -15,6 +16,7 @@ class AppTextField extends StatelessWidget {
     this.suffix,
     this.autofocus = false,
     this.enabled = true,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -28,12 +30,14 @@ class AppTextField extends StatelessWidget {
   final Widget? suffix;
   final bool autofocus;
   final bool enabled;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
       enabled: enabled,
+      inputFormatters: inputFormatters,
       validator: validator,
       keyboardType: keyboardType,
       maxLines: maxLines,
