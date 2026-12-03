@@ -9,6 +9,7 @@ import 'package:playhub_manager/src/data/models/session_type.dart';
 import 'package:playhub_manager/src/data/models/user.dart';
 import 'package:playhub_manager/src/data/models/user_role.dart';
 import 'package:playhub_manager/src/data/repositories/user_repository.dart';
+import 'package:playhub_manager/src/features/auth/auth_controller.dart';
 import 'package:playhub_manager/src/features/auth/auth_state.dart';
 import 'package:playhub_manager/src/data/repositories/order_repository.dart';
 import 'package:playhub_manager/src/data/repositories/partition_repository.dart';
