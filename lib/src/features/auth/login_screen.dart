@@ -164,7 +164,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             width: 260,
             child: Stack(
               alignment: Alignment.bottomCenter,
-              children: const <Widget>[
+              children: <Widget>[
                 Padding(
                   padding: EdgeInsets.only(bottom: 6),
                   child: GlowPlatform(width: 260, height: 56),
@@ -266,11 +266,11 @@ class _BrandPanel extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    const AppLogo(size: 52),
-                    const SizedBox(width: 12),
+                    AppLogo(size: 52),
+                    SizedBox(width: 12),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const <Widget>[
+                      children: <Widget>[
                         Text(
                           'PlayHub',
                           style: TextStyle(
@@ -293,8 +293,8 @@ class _BrandPanel extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                const Text(
+                SizedBox(height: 10),
+                Text(
                   'إدارة صالة الألعاب — كل الأقسام في مكان واحد',
                   style: TextStyle(
                     color: AppColors.textSecondary,
@@ -302,11 +302,11 @@ class _BrandPanel extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const Spacer(),
+                Spacer(),
                 Center(
                   child: Stack(
                     alignment: Alignment.bottomCenter,
-                    children: const <Widget>[
+                    children: <Widget>[
                       Padding(
                         padding: EdgeInsets.only(bottom: 4),
                         child: GlowPlatform(width: 360, height: 96),
@@ -321,11 +321,11 @@ class _BrandPanel extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Spacer(),
+                Spacer(),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: const <Widget>[
+                  children: <Widget>[
                     _FeatureChip(
                       icon: Icons.bar_chart_outlined,
                       label: 'تقارير وتحليلات متقدمة',
@@ -609,7 +609,7 @@ class _BottomBar extends StatelessWidget {
         children: <Widget>[
           const Text(
             'الإصدار ${AppConstants.appVersion}',
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w600,

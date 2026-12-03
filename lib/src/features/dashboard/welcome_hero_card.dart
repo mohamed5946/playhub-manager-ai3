@@ -143,7 +143,7 @@ class WelcomeHeroCard extends StatelessWidget {
                   const Stack(
                     alignment: Alignment.center,
                     children: <Widget>[
-                      const CustomPaint(
+                      CustomPaint(
                         size: Size(96, 150),
                         painter: ConsolePainter(),
                       ),
@@ -152,8 +152,8 @@ class WelcomeHeroCard extends StatelessWidget {
                         right: 0,
                         child: FloatingWidget(
                           amplitude: 5,
-                          duration: const Duration(milliseconds: 2400),
-                          child: const CustomPaint(
+                          duration: Duration(milliseconds: 2400),
+                          child: CustomPaint(
                             size: Size(150, 94),
                             painter: GamepadPainter(),
                           ),

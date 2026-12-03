@@ -43,13 +43,13 @@ class SideNavBar extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16, 18, 16, 10),
             child: Row(
               children: <Widget>[
-                const AppLogo(size: 38),
-                const SizedBox(width: 10),
+                AppLogo(size: 38),
+                SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'PlayHub',
                         style: TextStyle(
                           color: AppColors.textPrimary,
@@ -60,7 +60,7 @@ class SideNavBar extends StatelessWidget {
                       ),
                       Text(
                         'Manager v${AppConstants.appVersion}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,

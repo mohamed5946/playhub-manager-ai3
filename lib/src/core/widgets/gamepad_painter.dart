@@ -22,9 +22,9 @@ class GamepadPainter extends CustomPainter {
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: <Color>[
-        const Color(0xFF2A3F6B),
-        const Color(0xFF16233F),
-        const Color(0xFF0D1730),
+        Color(0xFF2A3F6B),
+        Color(0xFF16233F),
+        Color(0xFF0D1730),
       ],
     );
 

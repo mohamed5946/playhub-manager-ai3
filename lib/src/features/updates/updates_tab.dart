@@ -127,7 +127,7 @@ class _UpdatesTabState extends State<UpdatesTab> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text(
+                          Text(
                             'تحديثات البرنامج',
                             style: TextStyle(
                               color: AppColors.textPrimary,
@@ -137,7 +137,7 @@ class _UpdatesTabState extends State<UpdatesTab> {
                           ),
                           Text(
                             'الإصدار الحالي: ${AppConstants.appVersion}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 13,
                             ),
