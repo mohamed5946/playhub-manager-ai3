@@ -75,7 +75,6 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
     final expectedProfit = stats.todayRevenue +
         live.fold<int>(0, (sum, item) => sum + item.totalAmount);
 
