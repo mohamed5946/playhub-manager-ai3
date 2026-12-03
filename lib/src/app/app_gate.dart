@@ -56,7 +56,7 @@ class _AppGateState extends ConsumerState<AppGate> {
       );
       final previous =
           rows.isEmpty ? '' : (rows.first['value'] as String? ?? '');
-      final current = AppConstants.appVersion;
+      const current = AppConstants.appVersion;
       if (previous.isEmpty) {
         await database.insert(
           'app_meta',

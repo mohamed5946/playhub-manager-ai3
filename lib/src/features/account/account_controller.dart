@@ -180,7 +180,7 @@ class AccountController extends AsyncNotifier<AccountState> {
       if (pin.length < AppConstants.minPinLength ||
           pin.length > AppConstants.maxPinLength ||
           int.tryParse(pin) == null) {
-        return AccountResult(
+        return const AccountResult(
           success: false,
           message:
               'رقم الموظف من ${AppConstants.minPinLength} إلى ${AppConstants.maxPinLength} أرقام',

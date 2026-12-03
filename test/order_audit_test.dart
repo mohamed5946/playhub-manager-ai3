@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playhub_manager/src/data/models/payment_method.dart';
-import 'package:playhub_manager/src/data/models/product_category.dart';
 import 'package:playhub_manager/src/data/models/session_type.dart';
 import 'package:playhub_manager/src/data/repositories/order_repository.dart';
 import 'package:playhub_manager/src/data/repositories/product_repository.dart';

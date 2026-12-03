@@ -65,7 +65,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authControllerProvider).valueOrNull?.user;
     final destinations = _visibleDestinations();
     final index = _index.clamp(0, destinations.length - 1);
 
@@ -82,7 +81,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           Expanded(
             child: Column(
               children: <Widget>[
-                TopBar(),
+                const TopBar(),
                 Expanded(
                   child: IndexedStack(
                     index: index,

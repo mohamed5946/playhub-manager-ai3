@@ -495,7 +495,7 @@ class _OrderList extends ConsumerWidget {
       BuildContext context, WidgetRef ref, OrderItem item) async {
     final request = await showDialog<DeletionRequest>(
       context: context,
-      builder: (_) => DeletionReasonDialog(
+      builder: (_) => const DeletionReasonDialog(
         title: 'حذف الصنف من الطلب',
         description:
             'الصنف ينزل من إجمالي الفاتورة ويبقى في سجل الجلسة مع سبب الحذف.',

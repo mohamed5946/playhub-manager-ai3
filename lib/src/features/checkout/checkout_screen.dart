@@ -13,7 +13,6 @@ import '../../data/models/invoice.dart';
 import '../../data/models/order_item.dart';
 import '../../data/models/payment_method.dart';
 import '../../data/models/session.dart';
-import '../../data/models/user_role.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
 import '../partitions/live_sessions_controller.dart';
