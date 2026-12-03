@@ -238,8 +238,9 @@ jobs:
           ClickAt $cx ($ct + 243)
           Start-Sleep -Seconds 3
           Shot '05-start-sheet.png'
-          # Fixed type tile (2nd tile in the start sheet; sheet is bottom-anchored).
-          ClickAt $cx ($ct + $ch - 407)
+          # Fixed type tile — click it at its PAYG-mode position (the sheet
+          # only grows AFTER the tap, so bottom-anchored math is wrong here).
+          ClickAt $cx ($ct + 353)
           Start-Sleep -Seconds 2
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
           ClickAt ($cx + 320) ($ct + $ch - 208); Keys '1'
@@ -290,7 +291,7 @@ jobs:
           Wheel 4
           Start-Sleep -Seconds 1
           Shot '15b-checkout-scrolled.png'
-          ClickAt $cx ($ct + 560)
+          ClickAt $cx ($ct + 583)
           Start-Sleep -Seconds 4
           Shot '16-invoice.png'
           try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
