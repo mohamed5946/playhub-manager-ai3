@@ -234,17 +234,17 @@ jobs:
           ClickAt ($cl + 224) ($ct + 208)
           Start-Sleep -Seconds 3
           Shot '04-partition-idle.png'
-          # "بدء جلسة" button (right side of the idle card).
-          ClickAt ($cl + $cw - 130) ($ct + 234)
+          # "بدء جلسة" button (centered in the idle card, not right-aligned).
+          ClickAt $cx ($ct + 243)
           Start-Sleep -Seconds 3
           Shot '05-start-sheet.png'
-          # Fixed type tile (2nd tile in the start sheet).
-          ClickAt $cx ($ct + 179)
+          # Fixed type tile (2nd tile in the start sheet; sheet is bottom-anchored).
+          ClickAt $cx ($ct + $ch - 308)
           Start-Sleep -Seconds 2
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
-          ClickAt ($cx + 320) ($ct + 388); Keys '1'
-          ClickAt ($cx - 320) ($ct + 388); Keys '30'
-          ClickAt $cx ($ct + 574)
+          ClickAt ($cx + 320) ($ct + $ch - 226); Keys '1'
+          ClickAt ($cx - 320) ($ct + $ch - 226); Keys '30'
+          ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
           Shot '06-session-started.png'
           # Wait for the 1-minute Fixed session to expire, then the banner shows.
@@ -259,10 +259,13 @@ jobs:
           ClickAt ($cl + 640) ($ct + 208)
           Start-Sleep -Seconds 3
           Shot '09-partition2-idle.png'
-          ClickAt ($cl + $cw - 130) ($ct + 234)
+          # "بدء جلسة" button (centered in the idle card, not right-aligned).
+          ClickAt $cx ($ct + 243)
           Start-Sleep -Seconds 3
           Shot '10-start-sheet-payg.png'
-          ClickAt $cx ($ct + 460)
+          # Pay-as-you-go is selected by default: go straight to "ابدأ الجلسة"
+          # (bottom-anchored button of the start sheet).
+          ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
           Shot '11-payg-started.png'
           # "إضافة من المنيو" (right half of the buttons row, RTL).
