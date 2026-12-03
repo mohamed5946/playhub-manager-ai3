@@ -346,8 +346,10 @@ jobs:
           ClickAt ($cl + $cw - 112) ($ct + 99 + 7*48)
           Start-Sleep -Seconds 3
           Shot '26-records.png'
+          # التبويبات RTL: تبويب النشاط (الثالث) هو الأيسر — 0.5×tabW لا 2.5×.
+          # صف التبويبات عند $ct+127 (مقاس من لقطة v1.0.4: المركز y=158).
           $tabW = [int](($cw - 224 - 40) / 3)
-          ClickAt ($cl + 20 + [int](2.5 * $tabW)) ($ct + 80)
+          ClickAt ($cl + 20 + [int](0.5 * $tabW)) ($ct + 127)
           Start-Sleep -Seconds 3
           Shot '27-activity-review.png'
           ClickAt ($cl + $cw - 112) ($ct + 99 + 8*48)
