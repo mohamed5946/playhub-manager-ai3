@@ -59,6 +59,8 @@ void main() {
       (tester) async {
     final database = await pumpLogin(tester);
 
+    await tester.ensureVisible(find.text('دخول برقم الموظف PIN'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('دخول برقم الموظف PIN'));
     await tester.pump(const Duration(milliseconds: 300));
 
