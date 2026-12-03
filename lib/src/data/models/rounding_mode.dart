@@ -1,8 +1,8 @@
-/// سياسة تقريب مدةSession في الفاتورة.
+/// سياسة تقريب مدةSession في الفاتورة — التقريب دائمًا لفوق.
 enum RoundingMode {
   exact('بالدقيقة', 1),
-  nearest5('لأقرب 5 دقائق', 5),
-  nearest15('لأقرب 15 دقيقة', 15);
+  nearest5('لأعلى 5 دقائق', 5),
+  nearest15('لأعلى 15 دقيقة', 15);
 
   const RoundingMode(this.label, this.stepMinutes);
 

@@ -144,9 +144,15 @@ class _PartitionRow extends ConsumerWidget {
           action: 'تعطيل Partition',
           actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
               '—',
+          actorUserId:
+              ref.read(authControllerProvider).valueOrNull?.user?.id,
           entityType: 'partition',
           entityId: partition.id,
           details: partition.name,
+          beforeJson: <String, Object?>{'status': partition.status.name},
+          afterJson: const <String, Object?>{
+            'status': 'disabled',
+          },
         );
     await ref.read(liveSessionsProvider.notifier).reload();
     ref.invalidate(partitionListProvider);
@@ -229,9 +235,16 @@ class _PartitionRow extends ConsumerWidget {
                             ?.user
                             ?.username ??
                         '—',
+                    actorUserId: ref
+                        .read(authControllerProvider)
+                        .valueOrNull
+                        ?.user
+                        ?.id,
                     entityType: 'partition',
                     entityId: partition.id,
                     details: partition.name,
+                    beforeJson: <String, Object?>{'status': status.name},
+                    afterJson: <String, Object?>{'status': next.name},
                   );
               await ref.read(liveSessionsProvider.notifier).reload();
               ref.invalidate(partitionListProvider);

@@ -104,14 +104,19 @@ class _OccupancyBarChartState extends State<OccupancyBarChart>
             ),
           ),
           const SizedBox(height: 8),
+          // تسمية واحدة كل عمودين — كل تسمية بعرض عمودين فلا تلتف أبدًا.
           Row(
             children: <Widget>[
-              for (var i = 0; i < buckets.length; i++) ...<Widget>[
+              for (var i = 0; i < 6; i++) ...<Widget>[
                 if (i > 0) const SizedBox(width: 5),
                 Expanded(
+                  flex: 2,
                   child: Text(
-                    _hourLabel(i),
+                    _hourLabel(i * 2),
                     textAlign: TextAlign.center,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.visible,
                     style: const TextStyle(
                       color: AppColors.textDisabled,
                       fontSize: 10,

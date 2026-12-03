@@ -82,7 +82,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           Expanded(
             child: Column(
               children: <Widget>[
-                TopBar(userName: user?.displayName ?? user?.username ?? ''),
+                TopBar(),
                 Expanded(
                   child: IndexedStack(
                     index: index,

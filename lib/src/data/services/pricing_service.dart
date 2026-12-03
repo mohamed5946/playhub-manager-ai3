@@ -104,10 +104,11 @@ class PricingService {
         billed = minutes.ceil();
         break;
       case RoundingMode.nearest5:
-        billed = (minutes / 5).round() * 5;
+        // التقريب دائمًا لفوق إلى أقرب خطوة (W-07): 6 دقائق ← 10، لا 5.
+        billed = (minutes / 5).ceil() * 5;
         break;
       case RoundingMode.nearest15:
-        billed = (minutes / 15).round() * 15;
+        billed = (minutes / 15).ceil() * 15;
         break;
     }
     if (billed < minMinutes) {
@@ -125,8 +126,9 @@ class PricingService {
 
     int amount;
     if (fixedMinutes != null && fixedAmount != null) {
-      // سعر الجلسة الثابتة محدّد مسبقًا ولا يتأثر بمدى الاستخدام.
-      amount = fixedAmount;
+      // سعر الجلسة الثابتة محدّد مسبقًا ولا يتأثر بمدى الاستخدام،
+      // لكنه لا ينزل أبدًا تحت الحد الأدنى (W-07).
+      amount = fixedAmount < minAmount ? minAmount : fixedAmount;
     } else {
       amount = Money.ceilDiv(billed * effectiveHourlyRate, 60);
       if (amount < minAmount) {

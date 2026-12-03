@@ -72,6 +72,10 @@ class SessionRepository {
   }
 
   /// يبدأ جلسة جديدة على وحدة متاحة.
+  ///
+  /// [executor]: عند تمريره تُنفَّذ الكتابة داخله (ليجمع المتصل بدء
+  /// الجلسة وسجل التدقيق في معاملة واحدة — AC13)؛ بدونه تُفتح معاملة
+  /// خاصة كما قبل.
   Future<int> startSession({
     required int partitionId,
     required int? employeeId,
@@ -82,10 +86,11 @@ class SessionRepository {
     int? fixedMinutes,
     int? fixedAmount,
     String? customerName,
+    DatabaseExecutor? executor,
   }) async {
     final now = DateTime.now().toIso8601String();
-    return _db.transaction((Transaction txn) async {
-      final active = await txn.query(
+    Future<int> run(DatabaseExecutor db) async {
+      final active = await db.query(
         'sessions',
         columns: <String>['id'],
         where: "partition_id = ? AND status IN ('running','paused')",
@@ -96,7 +101,7 @@ class SessionRepository {
         throw StateError('لا يُسمح بجلسة نشطة ثانية على الجهاز نفسه');
       }
 
-      final sessionId = await txn.insert('sessions', <String, Object?>{
+      final sessionId = await db.insert('sessions', <String, Object?>{
         'partition_id': partitionId,
         'employee_id': employeeId,
         'session_type': sessionType.name,
@@ -119,7 +124,7 @@ class SessionRepository {
         'updated_at': now,
       });
 
-      await txn.update(
+      await db.update(
         'partitions',
         <String, Object?>{
           'status': PartitionStatus.running.name,
@@ -130,12 +135,23 @@ class SessionRepository {
       );
 
       return sessionId;
-    });
+    }
+
+    final given = executor;
+    if (given != null) {
+      return run(given);
+    }
+    return _db.transaction((Transaction txn) => run(txn));
   }
 
-  /// إيقاف مؤقت للعدّاد.
-  Future<void> pause(int sessionId) async {
-    await _db.update(
+  /// إيقاف مؤقت للعدّاد — بلا أثر لو كانت الجلسة موقوفة أصلًا،
+  /// فالضغطة الثانية لا تحرّك لحظة الإيقاف ولا تُحاسَب كوقت لعب (W-11).
+  Future<void> pause(int sessionId, {DatabaseExecutor? executor}) async {
+    final session = await findById(sessionId);
+    if (session == null || session.status != SessionStatus.running) {
+      return;
+    }
+    await (executor ?? _db).update(
       'sessions',
       <String, Object?>{
         'status': SessionStatus.paused.name,
@@ -147,10 +163,10 @@ class SessionRepository {
     );
   }
 
-  /// استكمال العدّاد بعد الإيقاف.
-  Future<void> resume(int sessionId) async {
+  /// استكمال العدّاد بعد الإيقاف — بلا أثر لو لم تكن الجلسة موقوفة.
+  Future<void> resume(int sessionId, {DatabaseExecutor? executor}) async {
     final session = await findById(sessionId);
-    if (session == null) {
+    if (session == null || session.status != SessionStatus.paused) {
       return;
     }
     final pausedAt = session.pausedAt;
@@ -158,7 +174,7 @@ class SessionRepository {
       return;
     }
     final pausedFor = DateTime.now().difference(pausedAt).inSeconds;
-    await _db.update(
+    await (executor ?? _db).update(
       'sessions',
       <String, Object?>{
         'status': SessionStatus.running.name,
@@ -212,6 +228,11 @@ class SessionRepository {
   ///
   /// ينهي الجلسة ويحرّر وحدتها ويصدر الفاتورة داخل معاملة واحدة:
   /// إما أن تنجح كلها أو لا تتغيّر البيانات.
+  ///
+  /// الفاتورة المجمّدة (W-01): شاشة الدفع تحسب الفاتورة لحظة فتحها
+  /// وتعرضها للموظف، ثم تمرّر [asOf] و[frozenPlayAmount] و[frozenExtrasTotal]
+  /// هنا، فيُحاسَب العميل على ما وافق عليه بالضبط — لا على مبلغ أُعيد
+  /// حسابه لحظة التأكيد. بدونها يُعاد الحساب لحظة التأكيد.
   Future<Invoice> endSessionAndInvoice({
     required int sessionId,
     required int discountAmount,
@@ -223,9 +244,14 @@ class SessionRepository {
     required String invoicePrefix,
     int? employeeId,
     String? customerName,
+    DateTime? asOf,
+    int? frozenPlayAmount,
+    int? frozenExtrasTotal,
+    int? tenderedAmount,
+    DatabaseExecutor? executor,
   }) async {
-    return _db.transaction((Transaction txn) async {
-      final rows = await txn.query(
+    Future<Invoice> run(DatabaseExecutor db) async {
+      final rows = await db.query(
         'sessions',
         where: 'id = ?',
         whereArgs: <Object?>[sessionId],
@@ -235,41 +261,46 @@ class SessionRepository {
         throw StateError('الجلسة غير موجودة');
       }
       final session = Session.fromMap(rows.first);
+      if (session.status == SessionStatus.ended) {
+        throw StateError('الجلسة منتهية بالفعل — لا يمكن إنهاؤها مرتين');
+      }
 
-      final charge = liveCharge(session);
+      final charge = liveCharge(session, now: asOf ?? DateTime.now());
+      final playAmount = frozenPlayAmount ?? charge.playAmount;
 
       // السطور المحذوفة ناعمًا لا تدخل الإجمالي ولا الفاتورة.
-      final extrasRows = await txn.rawQuery(
+      final extrasRows = await db.rawQuery(
         'SELECT COALESCE(SUM(line_total), 0) AS total FROM order_items '
         'WHERE session_id = ? AND is_removed = 0',
         <Object?>[sessionId],
       );
-      final extrasTotal = (extrasRows.first['total'] as num?)?.toInt() ?? 0;
+      final liveExtrasTotal =
+          (extrasRows.first['total'] as num?)?.toInt() ?? 0;
+      final extrasTotal = frozenExtrasTotal ?? liveExtrasTotal;
 
-      final maximumDiscount =
-          charge.playAmount + extrasTotal + additionalAmount;
+      final maximumDiscount = playAmount + extrasTotal + additionalAmount;
       var discount = Money.clampAtZero(discountAmount);
       if (discount > maximumDiscount) {
         discount = maximumDiscount;
       }
 
       final total = Money.clampAtZero(
-        charge.playAmount + extrasTotal + additionalAmount - discount,
+        playAmount + extrasTotal + additionalAmount - discount,
       );
       final now = DateTime.now();
 
-      final maxRows = await txn.rawQuery(
+      final maxRows = await db.rawQuery(
         'SELECT COALESCE(MAX(id), 0) AS max_id FROM invoices',
       );
       final nextNumber = ((maxRows.first['max_id'] as num?)?.toInt() ?? 0) + 1;
       final invoiceNumber =
           '$invoicePrefix-${nextNumber.toString().padLeft(5, '0')}';
 
-      final invoiceId = await txn.insert('invoices', <String, Object?>{
+      final invoiceId = await db.insert('invoices', <String, Object?>{
         'invoice_number': invoiceNumber,
         'session_id': sessionId,
         'employee_id': employeeId ?? session.employeeId,
-        'play_amount': charge.playAmount,
+        'play_amount': playAmount,
         'extras_amount': extrasTotal,
         'additional_amount': additionalAmount,
         'discount_amount': discount,
@@ -277,18 +308,19 @@ class SessionRepository {
         'payment_method': paymentMethod.name,
         'cash_amount': cashAmount,
         'electronic_amount': electronicAmount,
+        'tendered_amount': tenderedAmount,
         'discount_reason': discountReason,
         'customer_name': customerName ?? session.customerName,
         'created_at': now.toIso8601String(),
       });
 
-      await txn.update(
+      await db.update(
         'sessions',
         <String, Object?>{
           'status': SessionStatus.ended.name,
           'ended_at': now.toIso8601String(),
           'paused_at': null,
-          'play_amount': charge.playAmount,
+          'play_amount': playAmount,
           'extras_amount': extrasTotal,
           'discount_amount': discount,
           'total_amount': total,
@@ -300,7 +332,7 @@ class SessionRepository {
       );
 
       // تحرير الوحدة بمعرّف الـ Partition نفسه — لا بمعرّف الجلسة.
-      await txn.update(
+      await db.update(
         'partitions',
         <String, Object?>{
           'status': PartitionStatus.available.name,
@@ -310,14 +342,20 @@ class SessionRepository {
         whereArgs: <Object?>[session.partitionId],
       );
 
-      final invoiceRows = await txn.query(
+      final invoiceRows = await db.query(
         'invoices',
         where: 'id = ?',
         whereArgs: <Object?>[invoiceId],
         limit: 1,
       );
       return Invoice.fromMap(invoiceRows.first);
-    });
+    }
+
+    final given = executor;
+    if (given != null) {
+      return run(given);
+    }
+    return _db.transaction((Transaction txn) => run(txn));
   }
 
   /// الفاتورة المرتبطة بجلسة.

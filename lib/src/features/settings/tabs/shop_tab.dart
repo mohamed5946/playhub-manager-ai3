@@ -55,22 +55,33 @@ class _ShopTabState extends ConsumerState<ShopTab> {
   Future<void> _save() async {
     final settings =
         await ref.read(settingsRepositoryProvider).loadAppSettings();
+    final newName =
+        _name.text.trim().isEmpty ? settings.shopName : _name.text.trim();
+    final newPrefix = _prefix.text.trim().isEmpty
+        ? settings.invoicePrefix
+        : _prefix.text.trim();
     await ref
         .read(settingsRepositoryProvider)
         .saveAppSettings(settings.copyWith(
-          shopName:
-              _name.text.trim().isEmpty ? settings.shopName : _name.text.trim(),
-          invoicePrefix: _prefix.text.trim().isEmpty
-              ? settings.invoicePrefix
-              : _prefix.text.trim(),
+          shopName: newName,
+          invoicePrefix: newPrefix,
         ));
     await ref.read(auditServiceProvider).record(
           action: 'تعديل بيانات المحل',
           actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
               '—',
+          actorUserId:
+              ref.read(authControllerProvider).valueOrNull?.user?.id,
           entityType: 'shop',
-          details:
-              '${_name.text.trim()} — بادئة الفاتورة: ${_prefix.text.trim()}',
+          details: '$newName — بادئة الفاتورة: $newPrefix',
+          beforeJson: <String, Object?>{
+            'shop_name': settings.shopName,
+            'invoice_prefix': settings.invoicePrefix,
+          },
+          afterJson: <String, Object?>{
+            'shop_name': newName,
+            'invoice_prefix': newPrefix,
+          },
         );
     if (mounted) {
       setState(() => _message = 'تم حفظ بيانات المحل');

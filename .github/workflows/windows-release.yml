@@ -58,7 +58,12 @@ jobs:
         run: |
           $f = Get-Item "installer/output/PlayHub Manager - Mini Max AI.exe"
           Write-Host "Installer: $($f.Name) $($f.Length) bytes"
-          (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+          $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+          Write-Host $hash
+          # ملف البصمة المنشور مع الإصدار — المحدّث داخل البرنامج يقرأه
+          # ويتحقق من المثبّت المنزّل قب�� تشغيله (W-18).
+          "$hash  $($f.Name)" | Out-File -Encoding ascii "installer/output/PlayHub Manager - Mini Max AI.exe.sha256"
+          Get-Content "installer/output/PlayHub Manager - Mini Max AI.exe.sha256"
 
       - name: رفع ملفات البناء
         uses: actions/upload-artifact@v4
@@ -311,6 +316,16 @@ jobs:
           Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{ENTER}'
           Start-Sleep -Seconds 6
           Shot '18-dashboard-after-login.png'
+          # Account page: top-bar user chip (left end of the top bar,
+          # content area starts at $cl; logout button ~48px, chip ~110px).
+          ClickAt ($cl + 103) ($ct + 31)
+          Start-Sleep -Seconds 3
+          Shot '25-account.png'
+          # Back to the dashboard: account page is a pushed Scaffold,
+          # its back button is top-right (RTL first child).
+          ClickAt ($cl + $cw - 42) ($ct + 36)
+          Start-Sleep -Seconds 2
+          Shot '18b-dashboard-again.png'
           # New sidebar screens (right sidebar item index in brackets).
           ClickAt ($cl + $cw - 112) ($ct + 99 + 2*48)
           Start-Sleep -Seconds 2
@@ -327,6 +342,14 @@ jobs:
           ClickAt ($cl + $cw - 112) ($ct + 99 + 6*48)
           Start-Sleep -Seconds 2
           Shot '23-reports.png'
+          # Records (item 7): 3rd tab is employee activity review.
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 7*48)
+          Start-Sleep -Seconds 3
+          Shot '26-records.png'
+          $tabW = [int](($cw - 224 - 40) / 3)
+          ClickAt ($cl + 20 + [int](2.5 * $tabW)) ($ct + 80)
+          Start-Sleep -Seconds 3
+          Shot '27-activity-review.png'
           ClickAt ($cl + $cw - 112) ($ct + 99 + 8*48)
           Start-Sleep -Seconds 2
           Shot '24-settings-locked.png'
@@ -342,20 +365,34 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.3
-          name: PlayHub Manager - Mini Max AI v1.0.3
+          tag_name: v1.0.4
+          name: PlayHub Manager - Mini Max AI v1.0.4
           prerelease: true
-          files: installer/output/PlayHub Manager - Mini Max AI.exe
+          files: |
+            installer/output/PlayHub Manager - Mini Max AI.exe
+            installer/output/PlayHub Manager - Mini Max AI.exe.sha256
           body: |
-            PlayHub Manager v1.0.3 — exact reproduction of the approved
-            reference images: login page rebuilt from the real gaming-cafe
-            photo (brand panel left, login card right, controller floating
-            gently), dashboard rebuilt from the mockup (PS5 hero photo,
-            4 colorful stat cards with real figures and day-over-day change,
-            device-status donut, occupancy bar chart, recent operations),
-            partition cards rebuilt from the device-card sample, real
-            PlayHub logo (white background removed).
-            Same features as v1.0.2: dark navy #0B1220, Primary Blue #4C83F6,
+            PlayHub Manager v1.0.4 — account page + shift/audit + all 21 P0
+            critical fixes from the design review.
+            Account page: tap your avatar (top bar or dashboard hero) to
+            change photo, name and password. Shift/audit: every session,
+            order, edit and checkout is attributed to the on-shift operator
+            with date and time; employee activity review (Records tab) filters
+            by employee and period (day/week/month/year) with before/after
+            on every edit.
+            Login: the gaming-cafe scene is now one continuous full-bleed
+            background with the login card as a floating frosted-glass slice
+            on top; the controller keeps floating gently.
+            Money: all amounts in piasters, ceil-to-step rounding, frozen
+            bill at checkout open, tendered/change-due on cash payments,
+            no free-price extras field — charges come only from priced
+            menu items. Employees can delete a wrongly-added item with a
+            mandatory reason + audit; admin approval is reserved for
+            post-checkout corrections.
+            Updater: the installer is verified by size + SHA-256 (published
+            .sha256 asset) before launch, never downloads during active
+            sessions, and every check/download/install is audited.
+            Same base as v1.0.3: dark navy #0B1220, Primary Blue #4C83F6,
             Cyan #55C8D9, Cairo font, right sidebar navigation, POS product
             grid, live sessions, invoices, tournaments and reports screens,
             in-app updater, and PIN login for employees.

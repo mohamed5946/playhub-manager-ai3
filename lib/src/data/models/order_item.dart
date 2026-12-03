@@ -12,6 +12,8 @@ class OrderItem {
     required this.createdAt,
     this.productId,
     this.removedReason,
+    this.addedByUserId,
+    this.removedByUserId,
   });
 
   final int id;
@@ -33,6 +35,10 @@ class OrderItem {
 
   final String? removedReason;
 
+  /// من أضاف السطر / من حذفه — null للسطور القديمة (قبل v4).
+  final int? addedByUserId;
+  final int? removedByUserId;
+
   final DateTime createdAt;
 
   factory OrderItem.fromMap(Map<String, Object?> map) => OrderItem(
@@ -46,6 +52,8 @@ class OrderItem {
         lineTotal: map['line_total'] as int,
         isRemoved: (map['is_removed'] as int? ?? 0) == 1,
         removedReason: map['removed_reason'] as String?,
+        addedByUserId: map['added_by_user_id'] as int?,
+        removedByUserId: map['removed_by_user_id'] as int?,
         createdAt: DateTime.parse(map['created_at'] as String),
       );
 
@@ -60,6 +68,8 @@ class OrderItem {
         'line_total': lineTotal,
         'is_removed': isRemoved ? 1 : 0,
         'removed_reason': removedReason,
+        'added_by_user_id': addedByUserId,
+        'removed_by_user_id': removedByUserId,
         'created_at': createdAt.toIso8601String(),
       };
 }

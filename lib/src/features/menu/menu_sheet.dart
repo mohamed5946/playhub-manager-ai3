@@ -62,20 +62,51 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
     return false;
   }
 
-  /// الموظف يحتاج موافقة الأدمن على الحذف أثناء التشغيل.
-  bool get _requiresApproval {
-    final role = ref.read(authControllerProvider).valueOrNull?.user?.role;
-    return !(role?.canManageSettings ?? false);
-  }
-
   Future<void> _add(Product product) async {
     if (_timeEnded) {
       _showMessage('انتهت المدة المحددة للجلسة — لا يمكن إضافة أصناف جديدة.');
       return;
     }
-    await ref
-        .read(orderRepositoryProvider)
-        .addItem(sessionId: widget.sessionId, product: product);
+    final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
+    if (actorId == null) {
+      _showMessage('لا يوجد مستخدم نشط');
+      return;
+    }
+    final before = _items
+        .where((item) => item.productId == product.id && !item.isRemoved)
+        .firstOrNull;
+    final orderRepository = ref.read(orderRepositoryProvider);
+    final database = ref.read(appDatabaseProvider).database;
+    await database.transaction((txn) async {
+      final itemId = await orderRepository.addItem(
+        sessionId: widget.sessionId,
+        product: product,
+        quantity: 1,
+        addedByUserId: actorId,
+        executor: txn,
+      );
+      // القيم بعد الإضافة محسوبة حسابيًا — نفس منطق الدمج في addItem.
+      final afterQuantity = (before?.quantity ?? 0) + 1;
+      await ref.read(auditServiceProvider).record(
+            action: 'إضافة عنصر طلب',
+            actorUserId: actorId,
+            entityType: 'order_item',
+            entityId: itemId,
+            details:
+                'الجلسة: ${widget.sessionId} — ${product.name} × $afterQuantity',
+            beforeJson: before == null
+                ? null
+                : <String, Object?>{
+                    'quantity': before.quantity,
+                    'line_total_piasters': before.lineTotal,
+                  },
+            afterJson: <String, Object?>{
+              'quantity': afterQuantity,
+              'line_total_piasters': product.salePrice * afterQuantity,
+            },
+            executor: txn,
+          );
+    });
     await _loadItems();
     await ref.read(liveSessionsProvider.notifier).reload();
   }
@@ -86,12 +117,38 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
       await _remove(item);
       return;
     }
-    await ref.read(orderRepositoryProvider).updateQuantity(item.id, next);
+    final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
+    final database = ref.read(appDatabaseProvider).database;
+    await database.transaction((txn) async {
+      await ref.read(orderRepositoryProvider).updateQuantity(
+            item.id,
+            next,
+            executor: txn,
+          );
+      await ref.read(auditServiceProvider).record(
+            action: 'تعديل كمية عنصر',
+            actorUserId: actorId,
+            entityType: 'order_item',
+            entityId: item.id,
+            details:
+                'الجلسة: ${widget.sessionId} — ${item.productName}: ${item.quantity} ← $next',
+            beforeJson: <String, Object?>{
+              'quantity': item.quantity,
+              'line_total_piasters': item.lineTotal,
+            },
+            afterJson: <String, Object?>{
+              'quantity': next,
+              'line_total_piasters': item.unitPrice * next,
+            },
+            executor: txn,
+          );
+    });
     await _loadItems();
     await ref.read(liveSessionsProvider.notifier).reload();
   }
 
-  /// حذف ناعم لسطر الطلب: سبب إلزامي + موافقة الأدمن للكاشير.
+  /// حذف ناعم لسطر الطلب: سبب إلزامي + تدقيق (W-40) — بلا موافقة أدمن
+  /// قبل نهاية الجلسة؛ موافقة الأدمن محفوظة لتصحيحات ما بعد الدفع فقط.
   Future<void> _remove(OrderItem item) async {
     final request = await showDialog<DeletionRequest>(
       context: context,
@@ -99,26 +156,41 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
         title: 'حذف الصنف من الطلب',
         description:
             'الصنف ينزل من إجمالي الفاتورة ويبقى في سجل الجلسة مع سبب الحذف.',
-        requireAdminApproval: _requiresApproval,
+        requireAdminApproval: false,
         confirmLabel: 'حذف الصنف',
       ),
     );
     if (request == null) {
       return;
     }
-    await ref
-        .read(orderRepositoryProvider)
-        .softRemove(item.id, reason: request.reason);
-    await ref.read(auditServiceProvider).record(
-          action: 'حذف صنف من طلب',
-          actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
-              '—',
-          entityType: 'order_item',
-          entityId: item.id,
-          details:
-              '${item.quantity} × ${item.productName} — السبب: ${request.reason}'
-              '${request.adminApproved ? ' — بموافقة الأدمن' : ''}',
-        );
+    final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
+    if (actorId == null) {
+      _showMessage('لا يوجد مستخدم نشط');
+      return;
+    }
+    final database = ref.read(appDatabaseProvider).database;
+    await database.transaction((txn) async {
+      await ref.read(orderRepositoryProvider).softRemove(
+            item.id,
+            reason: request.reason,
+            removedByUserId: actorId,
+            executor: txn,
+          );
+      await ref.read(auditServiceProvider).record(
+            action: 'حذف صنف من طلب',
+            actorUserId: actorId,
+            entityType: 'order_item',
+            entityId: item.id,
+            details:
+                'الجلسة: ${widget.sessionId} — ${item.quantity} × ${item.productName} — السبب: ${request.reason}',
+            beforeJson: <String, Object?>{
+              'quantity': item.quantity,
+              'line_total_piasters': item.lineTotal,
+            },
+            afterJson: const <String, Object?>{'status': 'removed'},
+            executor: txn,
+          );
+    });
     await _loadItems();
     await ref.read(liveSessionsProvider.notifier).reload();
   }

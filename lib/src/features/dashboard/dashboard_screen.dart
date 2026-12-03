@@ -9,6 +9,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
+import '../account/account_screen.dart';
 import '../auth/auth_controller.dart';
 import '../partitions/live_partition_state.dart';
 import '../partitions/live_sessions_controller.dart';
@@ -50,6 +51,7 @@ class DashboardScreen extends ConsumerWidget {
             live: live.valueOrNull ?? const <LivePartitionState>[],
             userName: user?.displayName ?? user?.username ?? '',
             roleLabel: user?.role.label ?? '',
+            photoPath: user?.photoPath,
             onShowDevices: onShowDevices ?? () {},
           ),
         ),
@@ -65,6 +67,7 @@ class _Body extends StatelessWidget {
     required this.userName,
     required this.roleLabel,
     required this.onShowDevices,
+    this.photoPath,
   });
 
   final DashboardStats stats;
@@ -72,6 +75,7 @@ class _Body extends StatelessWidget {
   final String userName;
   final String roleLabel;
   final VoidCallback onShowDevices;
+  final String? photoPath;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +88,12 @@ class _Body extends StatelessWidget {
         roleLabel: roleLabel,
         dateText: _today(),
         onShowDevices: onShowDevices,
+        photoPath: photoPath,
+        onAvatarTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AccountScreen(),
+          ),
+        ),
       ),
       const SizedBox(height: 18),
       StatCardsRow(stats: stats, expectedProfit: expectedProfit),

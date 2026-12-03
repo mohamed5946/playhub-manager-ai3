@@ -18,6 +18,7 @@ class Invoice {
     this.employeeId,
     this.discountReason,
     this.customerName,
+    this.tenderedAmount,
   });
 
   final int id;
@@ -48,6 +49,20 @@ class Invoice {
   /// المدفوع إلكترونيًا بالأقروش.
   final int electronicAmount;
 
+  /// المبلغ المقدَّم نقدًا بالأقروش — لحساب الباقي للعميل.
+  /// NULL للفواتير القديمة وللدفع غير النقدي.
+  final int? tenderedAmount;
+
+  /// الباقي للعميل بالأقروش (0 لو لا يوجد).
+  int get changeDue {
+    final tendered = tenderedAmount;
+    if (tendered == null) {
+      return 0;
+    }
+    final change = tendered - totalAmount;
+    return change > 0 ? change : 0;
+  }
+
   final String? discountReason;
   final String? customerName;
   final DateTime createdAt;
@@ -66,6 +81,7 @@ class Invoice {
             PaymentMethod.fromName(map['payment_method'] as String? ?? 'cash'),
         cashAmount: map['cash_amount'] as int,
         electronicAmount: map['electronic_amount'] as int,
+        tenderedAmount: map['tendered_amount'] as int?,
         discountReason: map['discount_reason'] as String?,
         customerName: map['customer_name'] as String?,
         createdAt: DateTime.parse(map['created_at'] as String),
@@ -84,6 +100,7 @@ class Invoice {
         'payment_method': paymentMethod.name,
         'cash_amount': cashAmount,
         'electronic_amount': electronicAmount,
+        'tendered_amount': tenderedAmount,
         'discount_reason': discountReason,
         'customer_name': customerName,
         'created_at': createdAt.toIso8601String(),

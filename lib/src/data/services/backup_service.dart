@@ -44,14 +44,17 @@ class BackupService {
   final DiagnosticsService _diagnostics;
 
   /// المسار الافتراضي لمجلد النسخ الاحتياطية.
+  ///
+  /// مجلد فرعي باسم إصدار البرنامج (مثال: backups/1.0.4) — نسخ كل إصدار
+  /// في مجلدها، فلا تختلط نسخة إصدار بقاعدة إصدار آخر عند الاستعادة،
+  /// وحذف القديم (prune) يعمل داخل مجلد الإصدار الحالي فقط.
   Future<String> defaultBackupFolder() async {
     final configured =
         (await _settingsRepository.loadAppSettings()).backupFolderPath;
-    if (configured.isNotEmpty) {
-      return configured;
-    }
-    final directory = await _appDatabaseFileDirectory();
-    return p.join(directory, AppConstants.backupFolderName);
+    final base = configured.isNotEmpty
+        ? configured
+        : p.join(await _appDatabaseFileDirectory(), AppConstants.backupFolderName);
+    return p.join(base, AppConstants.appVersion);
   }
 
   Future<String> _appDatabaseFileDirectory() async {

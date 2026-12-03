@@ -13,12 +13,17 @@ import '../../data/models/invoice.dart';
 import '../../data/models/order_item.dart';
 import '../../data/models/payment_method.dart';
 import '../../data/models/session.dart';
+import '../../data/models/user_role.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
 import '../partitions/live_sessions_controller.dart';
 import 'invoice_receipt.dart';
 
 /// شاشة الدفع وإصدار الفاتورة — إنهاء الجلسة والفاتورة في عملية واحدة.
+///
+/// الفاتورة مجمّدة لحظة فتح الشاشة: مبلغ اللعب والطلبات لا يتحركان
+/// أثناء الدفع، ولو طال فتح الشاشة (W-06). لا يوجد حقل «إضافات» حر —
+/// أي مبلغ إضافي يأتي من صنف مسعّر في المنيو فقط (W-03).
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key, required this.sessionId});
 
@@ -30,7 +35,6 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final TextEditingController _discount = TextEditingController();
-  final TextEditingController _additional = TextEditingController();
   final TextEditingController _cash = TextEditingController();
   final TextEditingController _electronic = TextEditingController();
   final TextEditingController _discountReason = TextEditingController();
@@ -44,6 +48,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Invoice? _invoice;
 
   String? _partitionName;
+  String _shopName = 'PlayHub';
+
+  /// الفاتورة المجمّدة لحظة فتح الشاشة.
+  int? _frozenPlayAmount;
+  int? _frozenExtrasTotal;
 
   bool _loading = true;
 
@@ -60,7 +69,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _discount.dispose();
-    _additional.dispose();
     _cash.dispose();
     _electronic.dispose();
     _discountReason.dispose();
@@ -72,100 +80,203 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         await ref.read(sessionRepositoryProvider).findById(widget.sessionId);
     final items = await ref
         .read(orderRepositoryProvider)
-        .listForSession(widget.sessionId);
+        .listActiveForSession(widget.sessionId);
     final partition = session == null
         ? null
         : await ref
             .read(partitionRepositoryProvider)
             .findById(session.partitionId);
+    final shopName = (await ref
+            .read(settingsRepositoryProvider)
+            .loadAppSettings())
+        .shopName;
     if (!mounted) {
       return;
     }
+    final playAmount = session == null
+        ? 0
+        : ref.read(sessionRepositoryProvider).liveCharge(session).playAmount;
+    final extrasTotal =
+        items.fold<int>(0, (sum, item) => sum + item.lineTotal);
     setState(() {
       _session = session;
       _items = items;
       _partitionName = partition?.name;
+      _shopName = shopName;
+      _frozenPlayAmount = playAmount;
+      _frozenExtrasTotal = extrasTotal;
       _loading = false;
     });
   }
 
-  int get _playAmount {
-    final session = _session;
-    if (session == null) {
+  /// مبلغ اللعب المجمّد لحظة فتح الشاشة.
+  int get _playAmount => _frozenPlayAmount ?? 0;
+
+  /// إجمالي الطلبات المجمّد لحظة فتح الشاشة.
+  int get _ordersAmount => _frozenExtrasTotal ?? 0;
+
+  /// الخصم — null لو الحقل فارغ أو غير صالح.
+  int? get _discountAmount => Money.parsePiasters(_discount.text);
+
+  int get _total => Money.clampAtZero(_playAmount + _ordersAmount - (_discountAmount ?? 0));
+
+  /// الخصم للمالك والمدير فقط.
+  bool get _canDiscount =>
+      ref.read(authControllerProvider).valueOrNull?.user?.role.canDiscount ??
+      false;
+
+  /// المبلغ المقدَّم نقدًا (كاش فقط) — null لو الحقل فارغ أو غير صالح.
+  int? get _tendered => Money.parsePiasters(_cash.text);
+
+  /// الباقي للعميل عند الدفع النقدي.
+  int get _changeDue {
+    if (_method != PaymentMethod.cash) {
       return 0;
     }
-    return ref.read(sessionRepositoryProvider).liveCharge(session).playAmount;
+    final tendered = _tendered;
+    if (tendered == null) {
+      return 0;
+    }
+    final change = tendered - _total;
+    return change > 0 ? change : 0;
   }
-
-  /// إجمالي الطلبات — السطور المحذوفة ناعمًا مستبعدة.
-  int get _ordersAmount => _items
-      .where((item) => !item.isRemoved)
-      .fold<int>(0, (sum, item) => sum + item.lineTotal);
-
-  int get _additionalAmount => Money.parsePiasters(_additional.text);
-
-  int get _discountAmount => Money.parsePiasters(_discount.text);
-
-  int get _total => Money.clampAtZero(
-        _playAmount + _ordersAmount + _additionalAmount - _discountAmount,
-      );
 
   Future<void> _confirm() async {
     final session = _session;
     if (session == null) {
       return;
     }
+
+    // التحقق من الخصم قبل أي كتابة.
+    final discount = _discountAmount;
+    if (_discount.text.trim().isNotEmpty && discount == null) {
+      setState(() => _error = 'قيمة الخصم غير صالحة');
+      return;
+    }
+    final discountAmount = discount ?? 0;
+    if (discountAmount < 0) {
+      setState(() => _error = 'قيمة الخصم غير صالحة');
+      return;
+    }
+    if (discountAmount > 0 && !_canDiscount) {
+      setState(() => _error = 'الخصم متاح للمالك والمدير فقط');
+      return;
+    }
+    if (discountAmount > _playAmount + _ordersAmount) {
+      setState(() => _error = 'الخصم أكبر من إجمالي الفاتورة');
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
     });
 
     try {
-      var cash = Money.parsePiasters(_cash.text);
-      var electronic = Money.parsePiasters(_electronic.text);
+      var cash = 0;
+      var electronic = 0;
+      int? tendered;
       if (_method == PaymentMethod.cash) {
+        // الحقل الفارغ = دفع الإجمالي بالضبط بلا باقي؛
+        // قيمة غير صالحة تُرفض بدل افتراض الدفع الكامل (W-12).
+        if (_cash.text.trim().isNotEmpty && _tendered == null) {
+          setState(() {
+            _submitting = false;
+            _error = 'المبلغ المدفوع غير صالح';
+          });
+          return;
+        }
+        tendered = _tendered ?? _total;
+        if (tendered < _total) {
+          setState(() {
+            _submitting = false;
+            _error = 'المبلغ المدفوع أقل من الإجمالي (${Money.format(_total)})';
+          });
+          return;
+        }
         cash = _total;
         electronic = 0;
       } else if (_method == PaymentMethod.electronic) {
+        final electronicValue = Money.parsePiasters(_electronic.text);
+        if (_electronic.text.trim().isNotEmpty &&
+            electronicValue != _total) {
+          setState(() {
+            _submitting = false;
+            _error = 'المبلغ الإلكتروني يجب أن يساوي الإجمالي (${Money.format(_total)})';
+          });
+          return;
+        }
         electronic = _total;
         cash = 0;
       } else {
-        if (cash + electronic != _total) {
+        final cashValue = Money.parsePiasters(_cash.text);
+        final electronicValue = Money.parsePiasters(_electronic.text);
+        if (cashValue == null || electronicValue == null) {
+          setState(() {
+            _submitting = false;
+            _error = 'أدخل المبلغ النقدي والإلكتروني';
+          });
+          return;
+        }
+        if (cashValue + electronicValue != _total) {
           setState(() {
             _submitting = false;
             _error = 'مجموع المدفوع نقديًا وإلكترونيًا يجب أن يساوي الإجمالي';
           });
           return;
         }
+        cash = cashValue;
+        electronic = electronicValue;
       }
 
       final prefix =
           (await ref.read(settingsRepositoryProvider).loadAppSettings())
               .invoicePrefix;
-      final invoice =
-          await ref.read(sessionRepositoryProvider).endSessionAndInvoice(
-                sessionId: widget.sessionId,
-                discountAmount: _discountAmount,
-                additionalAmount: _additionalAmount,
-                discountReason: _discountReason.text.trim().isEmpty
-                    ? null
-                    : _discountReason.text.trim(),
-                paymentMethod: _method,
-                cashAmount: cash,
-                electronicAmount: electronic,
-                invoicePrefix: prefix,
-              );
-
-      await ref.read(auditServiceProvider).record(
-            action: 'إصدار فاتورة',
-            actor:
-                ref.read(authControllerProvider).valueOrNull?.user?.username ??
-                    '—',
-            entityType: 'invoice',
-            entityId: invoice.id,
-            details:
-                'رقم الفاتورة: ${invoice.invoiceNumber} — الإجمالي: ${Money.format(invoice.totalAmount)} — الدفع: ${_method.label}',
-          );
+      final employeeId =
+          ref.read(authControllerProvider).valueOrNull?.user?.id;
+      final database = ref.read(appDatabaseProvider).database;
+      final invoice = await database.transaction((txn) async {
+        final created =
+            await ref.read(sessionRepositoryProvider).endSessionAndInvoice(
+                  sessionId: widget.sessionId,
+                  discountAmount: discountAmount,
+                  additionalAmount: 0,
+                  discountReason: _discountReason.text.trim().isEmpty
+                      ? null
+                      : _discountReason.text.trim(),
+                  paymentMethod: _method,
+                  cashAmount: cash,
+                  electronicAmount: electronic,
+                  tenderedAmount: tendered,
+                  invoicePrefix: prefix,
+                  employeeId: employeeId,
+                  frozenPlayAmount: _frozenPlayAmount,
+                  frozenExtrasTotal: _frozenExtrasTotal,
+                  executor: txn,
+                );
+        await ref.read(auditServiceProvider).record(
+              action: 'إصدار فاتورة',
+              actorUserId: employeeId,
+              entityType: 'invoice',
+              entityId: created.id,
+              details:
+                  'رقم الفاتورة: ${created.invoiceNumber} — الإجمالي: ${Money.format(created.totalAmount)} — الدفع: ${_method.label}'
+                  '${discountAmount > 0 ? ' — الخصم: ${Money.format(discountAmount)}' : ''}'
+                  '${tendered != null && tendered > created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — الباقي: ${Money.format(tendered - created.totalAmount)}' : ''}',
+              beforeJson: <String, Object?>{
+                'status': 'running',
+                'play_amount_piasters': _frozenPlayAmount,
+                'extras_amount_piasters': _frozenExtrasTotal,
+              },
+              afterJson: <String, Object?>{
+                'status': 'ended',
+                'total_amount_piasters': created.totalAmount,
+                'discount_piasters': created.discountAmount,
+              },
+              executor: txn,
+            );
+        return created;
+      });
       await ref.read(liveSessionsProvider.notifier).reload();
 
       if (!mounted) {
@@ -203,7 +314,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (_invoice != null) {
       return _ReceiptView(
         invoice: _invoice!,
-        items: _items.where((item) => !item.isRemoved).toList(),
+        items: _items,
+        shopName: _shopName,
         onDone: () => Navigator.of(context).pop(),
       );
     }
@@ -222,17 +334,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               label: 'الطلبات',
               value: _ordersAmount,
             ),
-            const SizedBox(height: 8),
-            _SummaryRow(
-              label: 'الإضافات',
-              value: _additionalAmount,
-            ),
-            const SizedBox(height: 8),
-            _SummaryRow(
-              label: 'الخصم',
-              value: -_discountAmount,
-              color: AppColors.warning,
-            ),
+            if ((_discountAmount ?? 0) > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              _SummaryRow(
+                label: 'الخصم',
+                value: -(_discountAmount ?? 0),
+                color: AppColors.warning,
+              ),
+            ],
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Divider(height: 1),
@@ -243,44 +352,49 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               large: true,
               color: AppColors.accent,
             ),
+            const SizedBox(height: 6),
+            const Text(
+              'الفاتورة مجمّدة لحظة فتح الشاشة — مبلغ اللعب والطلبات لا يتحركان أثناء الدفع.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textDisabled,
+                fontSize: 11.5,
+              ),
+            ),
           ],
         ),
       ),
       const SizedBox(height: 16),
-      const SectionHeader(title: 'الخصم والإضافات'),
+      const SectionHeader(title: 'الخصم'),
       GlassCard(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: AppTextField(
-                    controller: _discount,
-                    label: 'قيمة الخصم (EGP)',
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AppTextField(
-                    controller: _additional,
-                    label: 'إضافات (EGP)',
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
+            AppTextField(
+              controller: _discount,
+              label: 'قيمة الخصم (EGP)',
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              enabled: _canDiscount,
+              onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 12),
             AppTextField(
               controller: _discountReason,
               label: 'سبب الخصم (اختياري)',
               hint: 'تسجيله في سجل التدقيق',
+              enabled: _canDiscount,
             ),
+            if (!_canDiscount) ...<Widget>[
+              const SizedBox(height: 8),
+              const Text(
+                'الخصم متاح للمالك والمدير فقط.',
+                style: TextStyle(
+                  color: AppColors.textDisabled,
+                  fontSize: 12,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -302,6 +416,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         electronicController: _electronic,
         onChanged: () => setState(() {}),
       ),
+      if (_method == PaymentMethod.cash && _changeDue > 0) ...<Widget>[
+        const SizedBox(height: 12),
+        _SummaryRow(
+          label: 'الباقي للعميل',
+          value: _changeDue,
+          color: AppColors.success,
+        ),
+      ],
       if (_error != null) ...<Widget>[
         const SizedBox(height: 14),
         Text(
@@ -539,25 +661,23 @@ class _PaymentFields extends StatelessWidget {
       );
     }
 
-    final label = method == PaymentMethod.cash
-        ? 'المدفوع نقديًا (EGP)'
-        : 'المدفوع إلكترونيًا (EGP)';
+    final isCash = method == PaymentMethod.cash;
     return GlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: <Widget>[
           AppTextField(
-            controller: method == PaymentMethod.cash
-                ? cashController
-                : electronicController,
-            label: label,
+            controller: isCash ? cashController : electronicController,
+            label: isCash ? 'المبلغ المقدَّم نقديًا (EGP)' : 'المدفوع إلكترونيًا (EGP)',
             hint: Money.format(total),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => onChanged(),
           ),
           const SizedBox(height: 8),
           Text(
-            'اترك الحقل فارغًا لتسجيل المبلغ المستحق كاملًا (${Money.format(total)}).',
+            isCash
+                ? 'اترك الحقل فارغًا لتسجيل الإجمالي بالضبط (${Money.format(total)}) — لو العميل دفع أكثر، يظهر الباقي للعميل تحت.'
+                : 'اترك الحقل فارغًا لتسجيل المبلغ المستحق كاملًا (${Money.format(total)}).',
             style: const TextStyle(color: AppColors.textDisabled, fontSize: 12),
           ),
         ],
@@ -570,11 +690,13 @@ class _ReceiptView extends StatelessWidget {
   const _ReceiptView({
     required this.invoice,
     required this.items,
+    required this.shopName,
     required this.onDone,
   });
 
   final Invoice invoice;
   final List<OrderItem> items;
+  final String shopName;
   final VoidCallback onDone;
 
   @override
@@ -616,7 +738,7 @@ class _ReceiptView extends StatelessWidget {
                     child: InvoiceReceipt(
                       invoice: invoice,
                       items: items,
-                      shopName: 'PlayHub',
+                      shopName: shopName,
                     ),
                   ),
                 ),

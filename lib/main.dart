@@ -9,6 +9,7 @@ import 'src/data/db/app_database.dart';
 import 'src/data/models/diagnostics_entry.dart';
 import 'src/data/repositories/session_repository.dart';
 import 'src/data/services/diagnostics_service.dart';
+import 'src/features/account/photo_storage.dart';
 import 'src/data/services/pricing_service.dart';
 import 'src/providers.dart';
 
@@ -27,6 +28,9 @@ Future<void> main() async {
       filePath: databasePath,
       diagnostics: diagnostics,
     );
+
+    // حذف ملفات الصور المؤقتة اليتيمة من تشغيل سابق منقطع.
+    await PhotoStorage.cleanupOrphans();
 
     // استرجاع الجلسات النشطة بعد إعادة تشغيل البرنامج بنفس المبالغ.
     final sessions = SessionRepository(

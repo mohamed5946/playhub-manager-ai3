@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,13 +11,13 @@ import '../../core/widgets/gradient_button.dart';
 import '../../providers.dart';
 import 'auth_controller.dart';
 
-/// صفحة الدخول — طبق الأصل من الصورة المرجعية 41367_4:
-/// اللوحة اليسرى: صورة مقهى الألعاب الحقيقية (الدراع على المنصة المضيئة)
-/// تطفو بهدوء وباستمرار. اللوحة اليمنى: بطاقة الدخول (اسم مستخدم، كلمة
-/// مرور، دخول، نسيت كلمة المرور؟، تذكرني checkbox، دخول برقم الموظف PIN).
-/// أسفل: شريط بالإصدار والتاريخ والوقت الحي.
-/// ملحوظة RTL: أول عنصر في الـ Row يظهر يمينًا، لذلك بطاقة الدخول أولًا
-/// ثم لوحة العلامة — فتظهر اللوحة يسارًا كما في الصورة المرجعية.
+/// صفحة الدخول — خلفية واحدة متصلة (full-bleed):
+/// مشهد مقهى الألعاب (الدراع على المنصة المضيئة، login_bg_wide.jpg)
+/// يمتد على الصفحة كلها، وبطاقة الدخول شريحة زجاجية (frosted glass)
+/// تطفو فوقه يمينًا — لا شاشة مقسومة لنصفين.
+/// أسفل: شريط بالإصدار والتاريخ والوقت الحي. بطاقة الدخول: اسم مستخدم،
+/// كلمة مرور، دخول، نسيت كلمة المرور، تذكرني checkbox، دخول برقم الموظف.
+/// ملحوظة RTL: أول عنصر في الـ Row يظهر يمينًا.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -91,6 +92,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  // إجراء استعادة كلمة مرور المالك (W-25) — موثّق هنا لأنه لا يوجد
+  // استرجاع من داخل البرنامج عن قصد (أي زر استرجاع داخل البرنامج
+  // سيكون ثغرة: أي شخص يصل للجهاز يستطيع تجاوز كلمة مرور المالك).
+  //
+  // 1. حساب موظف: المالك يعيد تعيين كلمة المرور من الإعدادات ← الموظفون.
+  // 2. حساب المالك نفسه: تُستعاد نسخة احتياطية من قبل آخر تغيير لكلمة
+  //    المرور — النسخة تحمل كلمة المرور القديمة، فيدخل بها المالك ثم
+  //    يغيّرها فورًا (الاستعادة مسجّلة في سجل التدقيق).
+  // 3. لو لا توجد نسخة: الحل الوحيد إعادة ضبط البرنامج (حذف قاعدة
+  //    البيانات وإعادة الإعداد الأولي) — كل السجلات تُفقد. لهذا تطلب
+  //    صفحة الإعداد الأولي من المالك الاحتفاظ بكلمة المرور في مكان آمن.
   void _showForgotPassword() {
     showDialog<void>(
       context: context,
@@ -98,8 +110,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         title: const Text('نسيت كلمة المرور؟'),
         content: const Text(
           'كلمات المرور لا تُسترجع من داخل البرنامج.\n\n'
-          'اطلب من المالك إعادة تعيين كلمة مرورك من الإعدادات ← الموظفون، '
-          'أو من صفحة الإعداد الأولي إذا كان هذا حساب الأدمن.',
+          'لو حسابك حساب موظف: اطلب من المالك إعادة تعيين كلمة مرورك '
+          'من الإعدادات ← الموظفون.\n\n'
+          'لو نسيت كلمة مرور المالك نفسه: استعد نسخة احتياطية من قبل '
+          'آخر تغيير لكلمة المرور (النسخة تحمل كلمة المرور القديمة). '
+          'ولو لا توجد نسخة، الحل الوحيد إعادة ضبط البرنامج من جديد '
+          'وفقدان كل السجلات.',
         ),
         actions: <Widget>[
           TextButton(
@@ -123,9 +139,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: Column(
         children: <Widget>[
           Expanded(
-            child: wide
-                ? _wideLayout(busy, errorMessage)
-                : _narrowLayout(busy, errorMessage),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                // الخلفية: مشهد واحد متصل على الصفحة كلها.
+                const _FloatingBackground(),
+                // تدرّج خفيف لقراءة البطاقة — اليمين أغمق قليلًا حيث
+                // البطاقة، واليسار أغمق حيث عمق المشهد.
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerRight,
+                      end: Alignment.centerLeft,
+                      colors: <Color>[
+                        Color(0x33050A14),
+                        Color(0x00050A14),
+                        Color(0x40050A14),
+                      ],
+                      stops: <double>[0.0, 0.55, 1.0],
+                    ),
+                  ),
+                ),
+                if (wide)
+                  _wideLayout(busy, errorMessage)
+                else
+                  _narrowLayout(busy, errorMessage),
+              ],
+            ),
           ),
           const _BottomBar(),
         ],
@@ -133,6 +173,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  /// العرض الواسع: البطاقة تطفو يمينًا (أول عنصر في الـ Row في RTL)،
+  /// وباقي الصفحة مشهد مفتوح.
   Widget _wideLayout(bool busy, String? errorMessage) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,80 +192,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
-        const Expanded(flex: 5, child: _BrandPanel()),
+        const Expanded(flex: 5, child: SizedBox.shrink()),
       ],
     );
   }
 
+  /// العرض الضيق: البطاقة متمركزة فوق المشهد.
   Widget _narrowLayout(bool busy, String? errorMessage) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Column(
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: const _FloatingBrandImage(height: 300),
-          ),
-          const SizedBox(height: 20),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: _loginCard(busy, errorMessage),
-          ),
-        ],
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: _loginCard(busy, errorMessage),
+        ),
       ),
     );
   }
 
+  /// البطاقة شريحة زجاجية تطفو فوق الخلفية: ضبابية + شفافية + ظل.
   Widget _loginCard(bool busy, String? errorMessage) {
-    return _LoginCard(
-      usernameController: _usernameController,
-      secretController: _secretController,
-      passwordFocus: _passwordFocus,
-      submitFocus: _submitFocus,
-      rememberMe: _rememberMe,
-      onRememberMeChanged: (value) =>
-          setState(() => _rememberMe = value ?? false),
-      obscureSecret: _obscureSecret,
-      onToggleObscure: () => setState(() => _obscureSecret = !_obscureSecret),
-      pinMode: _pinMode,
-      onTogglePinMode: () {
-        setState(() {
-          _pinMode = !_pinMode;
-          _secretController.clear();
-          _obscureSecret = true;
-        });
-      },
-      onForgotPassword: _showForgotPassword,
-      onSubmit: _submit,
-      busy: busy,
-      errorMessage: errorMessage,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: _LoginCard(
+          usernameController: _usernameController,
+          secretController: _secretController,
+          passwordFocus: _passwordFocus,
+          submitFocus: _submitFocus,
+          rememberMe: _rememberMe,
+          onRememberMeChanged: (value) =>
+              setState(() => _rememberMe = value ?? false),
+          obscureSecret: _obscureSecret,
+          onToggleObscure: () =>
+              setState(() => _obscureSecret = !_obscureSecret),
+          pinMode: _pinMode,
+          onTogglePinMode: () {
+            setState(() {
+              _pinMode = !_pinMode;
+              _secretController.clear();
+              _obscureSecret = true;
+            });
+          },
+          onForgotPassword: _showForgotPassword,
+          onSubmit: _submit,
+          busy: busy,
+          errorMessage: errorMessage,
+        ),
+      ),
     );
   }
 }
 
-/// اللوحة اليسرى في العرض الواسع — صورة مقهى الألعاب الحقيقية
-/// (الدراع على المنصة المضيئة) تملأ اللوحة بالكامل وتطفو بهدوء.
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _FloatingBrandImage();
-  }
-}
-
-/// صورة العلامة مع حركة طفو بطيئة وناعمة بلا أي تقطيع:
+/// خلفية الدخول — مشهد واحد متصل (login_bg_wide.jpg، 1920×1080)
+/// يغطي الصفحة كلها مع حركة طفو بطيئة وناعمة بلا أي تقطيع:
 /// إزاحة رأسية جيبية ±7 بكسل مع تكبير 1.07 حتى لا تظهر حواف الصورة أبدًا.
-class _FloatingBrandImage extends StatefulWidget {
-  const _FloatingBrandImage({this.height});
-
-  final double? height;
+/// المحاذاة للأسفل حتى تبقى شرائط الصورة السفلية ظاهرة دائمًا (لا قصّ).
+class _FloatingBackground extends StatefulWidget {
+  const _FloatingBackground();
 
   @override
-  State<_FloatingBrandImage> createState() => _FloatingBrandImageState();
+  State<_FloatingBackground> createState() => _FloatingBackgroundState();
 }
 
-class _FloatingBrandImageState extends State<_FloatingBrandImage>
+class _FloatingBackgroundState extends State<_FloatingBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
@@ -245,8 +278,9 @@ class _FloatingBrandImageState extends State<_FloatingBrandImage>
   @override
   Widget build(BuildContext context) {
     final image = Image.asset(
-      'assets/images/login_brand.jpg',
+      'assets/images/login_bg_wide.jpg',
       fit: BoxFit.cover,
+      alignment: Alignment.bottomCenter,
       width: double.infinity,
       height: double.infinity,
     );
@@ -261,12 +295,7 @@ class _FloatingBrandImageState extends State<_FloatingBrandImage>
       },
       child: image,
     );
-    final clipped = ClipRect(child: floating);
-    final height = widget.height;
-    if (height == null) {
-      return clipped;
-    }
-    return SizedBox(height: height, child: clipped);
+    return ClipRect(child: floating);
   }
 }
 
@@ -309,12 +338,17 @@ class _LoginCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.surface.withOpacity(0.78),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primary.withOpacity(0.45)),
+        border: Border.all(color: Colors.white.withOpacity(0.28)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.25),
+            color: Colors.black.withOpacity(0.35),
+            blurRadius: 32,
+            offset: const Offset(0, 10),
+          ),
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.18),
             blurRadius: 26,
             offset: const Offset(0, 6),
           ),

@@ -46,6 +46,8 @@ class AppColors {
   /// لون حالة الجهاز كما يظهر في البطاقات وفي شبكة الأجهزة.
   static Color forStatus(String status) {
     switch (status) {
+      case 'available':
+        return success;
       case 'running':
         return success;
       case 'paused':

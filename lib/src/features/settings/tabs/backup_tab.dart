@@ -28,7 +28,11 @@ class _BackupTabState extends ConsumerState<BackupTab> {
 
   bool _busy = false;
 
+  bool _autoBackup = true;
+
   String? _message;
+
+  String? _error;
 
   @override
   void dispose() {
@@ -40,15 +44,48 @@ class _BackupTabState extends ConsumerState<BackupTab> {
   Future<void> _save() async {
     final settings =
         await ref.read(settingsRepositoryProvider).loadAppSettings();
+    final retention = int.tryParse(_retention.text.trim());
+    if (retention == null || retention < 1) {
+      if (mounted) {
+        setState(() {
+          _error = 'عدد النسخ المحتفظ بها غير صالح — أدخل رقمًا 1 أو أكثر';
+          _message = null;
+        });
+      }
+      return;
+    }
     await ref
         .read(settingsRepositoryProvider)
         .saveAppSettings(settings.copyWith(
           backupFolderPath: _folder.text.trim(),
-          backupRetentionCount: int.tryParse(_retention.text.trim()) ??
-              settings.backupRetentionCount,
+          backupRetentionCount: retention,
+          autoBackupEnabled: _autoBackup,
         ));
+    await ref.read(auditServiceProvider).record(
+          action: 'تعديل إعدادات النسخ الاحتياطي',
+          actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
+              '—',
+          actorUserId:
+              ref.read(authControllerProvider).valueOrNull?.user?.id,
+          entityType: 'backup',
+          details:
+              'تلقائي يومي: ${_autoBackup ? 'مفعّل' : 'متوقف'} — الاحتفاظ: $retention نسخة',
+          beforeJson: <String, Object?>{
+            'auto_backup_enabled': settings.autoBackupEnabled,
+            'backup_retention_count': settings.backupRetentionCount,
+            'backup_folder_path': settings.backupFolderPath,
+          },
+          afterJson: <String, Object?>{
+            'auto_backup_enabled': _autoBackup,
+            'backup_retention_count': retention,
+            'backup_folder_path': _folder.text.trim(),
+          },
+        );
     if (mounted) {
-      setState(() => _message = 'تم حفظ إعدادات النسخ الاحتياطي');
+      setState(() {
+        _message = 'تم حفظ إعدادات النسخ الاحتياطي';
+        _error = null;
+      });
     }
   }
 
@@ -139,6 +176,7 @@ class _BackupTabState extends ConsumerState<BackupTab> {
             _loaded = true;
             _folder.text = data.backupFolderPath;
             _retention.text = data.backupRetentionCount.toString();
+            _autoBackup = data.autoBackupEnabled;
           }
           final sections = <Widget>[
             GlassCard(
@@ -179,6 +217,30 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     controller: _retention,
                     label: 'عدد النسخ المحتفظ بها',
                     keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 6),
+                  CheckboxListTile(
+                    value: _autoBackup,
+                    onChanged: (value) => setState(
+                      () => _autoBackup = value ?? false,
+                    ),
+                    title: const Text(
+                      'نسخة تلقائية يومية',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'نسخة واحدة كل يوم عند فتح البرنامج، والقديم يُحذف تلقائيًا بعد العدد المحدد.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -252,6 +314,14 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                 style: const TextStyle(color: AppColors.accent, fontSize: 12.5),
               ),
             ],
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
+              ),
+            ],
             const SizedBox(height: 18),
             const SectionHeader(title: 'كيف يعمل النسخ الاحتياطي'),
             const _BackupNotes(),
@@ -281,6 +351,7 @@ class _BackupNotes extends StatelessWidget {
     const List<String> notes = <String>[
       'نسخة يدوية بضغطة، ونسخة تلقائية يومية.',
       'كل نسخة يتم التحقق من سلامتها قبل حفظها.',
+      'النسخ تُحفظ في مجلد فرعي باسم إصدار البرنامج (مثال: backups/1.0.4).',
       'النسخ القديمة تتجاوز العدد المحدد تُحذف تلقائيًا.',
       'ملف النسخة هو وسيلة نقل البيانات الوحيدة عند تغيير الجهاز.',
     ];

@@ -396,6 +396,17 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
           label: 'كلمة مرور المالك',
         ),
         const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        const Text(
+          'احتفظ بكلمة مرور المالك في مكان آمن — لا تُسترجع من داخل البرنامج، '
+          'ولو نُسيت فالحل الوحيد استعادة نسخة احتياطية قديمة أو إعادة ضبط البرنامج.',
+          style: TextStyle(
+            color: AppColors.warning,
+            fontSize: 12.5,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 14),
         PasswordField(
           controller: _ownerConfirmation,
           label: 'تأكيد كلمة مرور المالك',

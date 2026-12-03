@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../core/app_colors.dart';
+import '../core/app_constants.dart';
 import '../core/widgets/app_background.dart';
 import '../core/widgets/app_logo.dart';
+import '../data/services/audit_service.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/force_password_change_screen.dart';
 import '../features/auth/first_run_setup_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/updates/update_service.dart';
 import '../providers.dart';
 import 'home_shell.dart';
 
@@ -23,9 +27,63 @@ class _AppGateState extends ConsumerState<AppGate> {
   @override
   void initState() {
     super.initState();
+    // الفاعل الحالي لسجل التدقيق — يُقرأ حيًا عند كل تسجيل،
+    // فيبقى صحيحًا بعد تبديل المستخدم دون إعادة تشغيل.
+    AuditService.setActorResolver(() {
+      final user = ref.read(authControllerProvider).valueOrNull?.user;
+      if (user == null) {
+        return null;
+      }
+      return (id: user.id, username: user.username);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(backupServiceProvider).runAutomaticDailyBackup();
+      _recordInstalledIfUpgraded();
     });
+  }
+
+  /// يسجّل «تثبيت تحديث» عند أول تشغيل لإصدار أحدث (W-21).
+  /// الإصدار المثبَّت يُحفظ في app_meta — أول تشغيل يُختم بلا تدقيق.
+  Future<void> _recordInstalledIfUpgraded() async {
+    try {
+      final database = ref.read(appDatabaseProvider).database;
+      final rows = await database.query(
+        'app_meta',
+        columns: <String>['value'],
+        where: 'key = ?',
+        whereArgs: const <Object?>['installed_version'],
+        limit: 1,
+      );
+      final previous =
+          rows.isEmpty ? '' : (rows.first['value'] as String? ?? '');
+      final current = AppConstants.appVersion;
+      if (previous.isEmpty) {
+        await database.insert(
+          'app_meta',
+          <String, Object?>{'key': 'installed_version', 'value': current},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        return;
+      }
+      if (previous == current) {
+        return;
+      }
+      await UpdateService(
+        audit: ref.read(auditServiceProvider),
+        diagnostics: ref.read(diagnosticsServiceProvider),
+      ).recordInstalledIfUpgraded(
+        previousVersion: previous,
+        currentVersion: current,
+      );
+      await database.update(
+        'app_meta',
+        <String, Object?>{'value': current},
+        where: 'key = ?',
+        whereArgs: const <Object?>['installed_version'],
+      );
+    } catch (_) {
+      // التدقيق أفضل جهد — لا يوقف التشغيل أبدًا.
+    }
   }
 
   @override
