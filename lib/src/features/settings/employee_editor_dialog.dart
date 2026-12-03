@@ -27,10 +27,15 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
   late final TextEditingController _displayName =
       TextEditingController(text: widget.existing?.displayName ?? '');
   final TextEditingController _password = TextEditingController();
+  final TextEditingController _pin = TextEditingController();
 
   late UserRole _role = widget.existing?.role ?? UserRole.cashier;
 
   bool _resetPassword = false;
+  bool _clearPin = false;
+
+  /// معرّف الحساب المنشأ حديثًا — لتثبيت الـ PIN عليه بعد الإنشاء.
+  int? _lastCreatedId;
 
   String? _error;
 
@@ -41,6 +46,7 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
     _username.dispose();
     _displayName.dispose();
     _password.dispose();
+    _pin.dispose();
     super.dispose();
   }
 
@@ -54,6 +60,15 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
         _password.text.length < AppConstants.minPasswordLength) {
       setState(() => _error =
           'كلمة المرور يجب ألا تقل عن ${AppConstants.minPasswordLength} أحرف');
+      return;
+    }
+    final pinText = _pin.text.trim();
+    if (pinText.isNotEmpty &&
+        (pinText.length < AppConstants.minPinLength ||
+            pinText.length > AppConstants.maxPinLength ||
+            int.tryParse(pinText) == null)) {
+      setState(() => _error =
+          'رقم الموظف (PIN) يجب أن يكون من ${AppConstants.minPinLength} إلى ${AppConstants.maxPinLength} أرقام');
       return;
     }
     setState(() {
@@ -78,6 +93,7 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
         passwordHash: hash,
         mustChangePassword: true,
       );
+      _lastCreatedId = id;
       await audit.record(
         action: 'إنشاء حساب موظف',
         actor: actor,
@@ -113,6 +129,33 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
           entityType: 'user',
           entityId: widget.existing!.id,
           details: 'تم إجبار تغيير كلمة المرور عند الدخول التالي',
+        );
+      }
+    }
+
+    // رقم الموظف (PIN) — يُعيَّن أو يُمسح من هنا فقط (الأدمن).
+    final targetId = isNew
+        ? _lastCreatedId
+        : widget.existing!.id;
+    if (targetId != null) {
+      if (_clearPin) {
+        await repository.clearPinHash(targetId);
+        await audit.record(
+          action: 'إلغاء رقم موظف (PIN)',
+          actor: actor,
+          entityType: 'user',
+          entityId: targetId,
+          details: _username.text.trim(),
+        );
+      } else if (pinText.isNotEmpty) {
+        final pinHash = await passwordService.hash(pinText);
+        await repository.setPinHash(targetId, pinHash);
+        await audit.record(
+          action: 'تعيين رقم موظف (PIN)',
+          actor: actor,
+          entityType: 'user',
+          entityId: targetId,
+          details: _username.text.trim(),
         );
       }
     }
@@ -184,30 +227,77 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
                 hint: 'سلّمها للموظف شفهيًا',
               )
             else
-              SwitchListTile(
-                value: _resetPassword,
-                onChanged: (value) => setState(() => _resetPassword = value),
-                contentPadding: EdgeInsets.zero,
-                activeColor: AppColors.accent,
-                title: const Text(
-                  'إعادة تعيين كلمة المرور',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Checkbox(
+                    value: _resetPassword,
+                    onChanged: (value) =>
+                        setState(() => _resetPassword = value ?? false),
                   ),
-                ),
-                subtitle: const Text(
-                  'يفرض تغيير كلمة المرور عند الدخول التالي',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(
+                        () => _resetPassword = !_resetPassword,
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'إعادة تعيين كلمة المرور',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'يفرض تغيير كلمة المرور عند الدخول التالي',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             if (_resetPassword) ...<Widget>[
               const SizedBox(height: 12),
               PasswordField(
                 controller: _password,
                 label: 'كلمة المرور الجديدة',
+              ),
+            ],
+            const SizedBox(height: 14),
+            AppTextField(
+              controller: _pin,
+              label: 'رقم الموظف (PIN) — اختياري',
+              hint: 'من 4 إلى 6 أرقام للدخول السريع',
+              icon: Icons.pin_outlined,
+              keyboardType: TextInputType.number,
+            ),
+            if (!isNew && widget.existing!.pinHash != null) ...<Widget>[
+              const SizedBox(height: 6),
+              Row(
+                children: <Widget>[
+                  Checkbox(
+                    value: _clearPin,
+                    onChanged: (value) =>
+                        setState(() => _clearPin = value ?? false),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'إلغاء رقم الموظف الحالي',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
             if (_error != null) ...<Widget>[

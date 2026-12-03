@@ -123,7 +123,7 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
                   Expanded(
                     child: AppTextField(
                       controller: _fixedAmount,
-                      label: 'سعر المدة (ج.م)',
+                      label: 'سعر المدة (EGP)',
                       hint: '30',
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),

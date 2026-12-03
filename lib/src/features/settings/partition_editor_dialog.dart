@@ -178,7 +178,7 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
                 Expanded(
                   child: AppTextField(
                     controller: _rate,
-                    label: 'سعر الساعة (ج.م)',
+                    label: 'سعر الساعة (EGP)',
                     hint: 'فارغ = السعر العام',
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),

@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 class Money {
   Money._();
 
-  static const String symbol = 'ج.م';
+  static const String symbol = 'EGP';
 
   /// عدد الأقروش في الجنيه المصري الواحد.
   static const int piastersPerPound = 100;
@@ -15,11 +15,11 @@ class Money {
   static final NumberFormat _withDecimals = NumberFormat('#,##0.00', 'en_US');
   static final NumberFormat _whole = NumberFormat('#,##0', 'en_US');
 
-  /// 12550 قروش ← "125.50 ج.م"
+  /// 12550 قروش ← "125.50 EGP"
   static String format(int piasters) =>
       '${_withDecimals.format(toEgp(piasters))} $symbol';
 
-  /// 12550 قروش ← "126 ج.م" — للبطاقات الضيقة.
+  /// 12550 قروش ← "126 EGP" — للبطاقات الضيقة.
   static String formatWhole(int piasters) =>
       '${_whole.format(toEgp(piasters).round())} $symbol';
 
@@ -29,7 +29,7 @@ class Money {
   /// الأقروش ← جنيه كعدد عشري — للعرض فقط.
   static double toEgp(int piasters) => piasters / piastersPerPound;
 
-  /// نص بالجنيه ← أقروش، بتقريب لفوق (5.455 ج.م ← 546 قرش).
+  /// نص بالجنيه ← أقروش، بتقريب لفوق (5.455 EGP ← 546 قرش).
   static int parsePiasters(String text) {
     final cleaned =
         text.replaceAll(RegExp(r'[^0-9.,]'), '').replaceAll(',', '.').trim();

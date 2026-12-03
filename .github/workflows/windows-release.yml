@@ -72,9 +72,13 @@ jobs:
       # Real screenshots from the running program (best effort: never fails the build).
       # Setup is a 3-step wizard, driven by keyboard Tab navigation (fields have
       # autofocus on step 0 / login; PasswordField has a visibility-toggle button
-      # in the Tab order after each password field). All clicks are relative to
-      # the measured client rect; a screenshot is saved after every stage so a
-      # missed click can be diagnosed and the coordinates corrected.
+      # in the Tab order after each password field). Navigation is a RIGHT sidebar
+      # (224px wide): item i center is at x = client-right - 112,
+      # y = client-top + 99 + i*48. Order: 0 dashboard, 1 partitions, 2 sessions,
+      # 3 invoices, 4 products, 5 tournaments, 6 reports, 7 records, 8 settings.
+      # All clicks are relative to the measured client rect; a screenshot is saved
+      # after every stage so a missed click can be diagnosed and the coordinates
+      # corrected.
       - name: Install, launch and screenshot (best effort)
         if: always()
         continue-on-error: true
@@ -222,8 +226,8 @@ jobs:
           Keys '{TAB}'; Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
           Start-Sleep -Seconds 10
           Shot '02-dashboard.png'
-          # Partitions tab: 2nd nav item from the right (RTL).
-          ClickAt ($cl + 793) ($ct + $ch - 50)
+          # Partitions: sidebar item 1 (right sidebar, 224px wide).
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 1*48)
           Start-Sleep -Seconds 3
           Shot '03-partitions.png'
           # Partition card 1 (first row, first column of the 3-col grid).
@@ -298,6 +302,25 @@ jobs:
           Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{ENTER}'
           Start-Sleep -Seconds 6
           Shot '18-dashboard-after-login.png'
+          # New sidebar screens (right sidebar item index in brackets).
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 2*48)
+          Start-Sleep -Seconds 2
+          Shot '19-sessions.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 3*48)
+          Start-Sleep -Seconds 2
+          Shot '20-invoices.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 4*48)
+          Start-Sleep -Seconds 2
+          Shot '21-products-pos.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 5*48)
+          Start-Sleep -Seconds 2
+          Shot '22-tournaments.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 6*48)
+          Start-Sleep -Seconds 2
+          Shot '23-reports.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 8*48)
+          Start-Sleep -Seconds 2
+          Shot '24-settings-locked.png'
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
           Get-ChildItem screenshots | Select-Object Name, Length | Format-Table | Out-String | Write-Host
       - uses: actions/upload-artifact@v4
@@ -310,13 +333,17 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1-ai3
-          name: PlayHub Manager - Mini Max AI v1.0.1
+          tag_name: v1.0.2
+          name: PlayHub Manager - Mini Max AI v1.0.2
           prerelease: true
           files: installer/output/PlayHub Manager - Mini Max AI.exe
           body: |
-            PlayHub Manager v1.0.1 — Mini Max AI line with the Apple redesign
-            (Apple HIG dark palette, green neon gamepad logo, Liquid Glass)
-            and Western digits (0-9) for all numbers.
+            PlayHub Manager v1.0.2 — Mini Max AI line, redesigned to the approved
+            reference boards: dark navy #0B1220, Primary Blue #4C83F6, Cyan #55C8D9,
+            Cairo font, right sidebar navigation, dashboard welcome card with the
+            logged-in user's name, new login page with a floating gamepad, POS
+            product grid, live sessions, invoices, tournaments and reports screens,
+            in-app updater, and PIN login for employees.
+            Western digits (0-9) for all numbers.
             Installer is UNSIGNED — Windows SmartScreen will warn on first run; choose "Run anyway".
             Installs to C:\Program Files\PlayHub Manager with a desktop icon.

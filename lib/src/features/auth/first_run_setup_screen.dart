@@ -372,7 +372,7 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
         const SizedBox(height: 16),
         AppTextField(
           controller: _hourlyRate,
-          label: 'سعر ساعة اللعب الفردي (ج.م)',
+          label: 'سعر ساعة اللعب الفردي (EGP)',
           hint: 'مثال: 30',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),

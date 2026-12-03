@@ -368,6 +368,33 @@ CREATE TABLE invoices (
   'PRAGMA legacy_alter_table = OFF',
 ];
 
+/// الإصدار الثالث: رقم موظف (PIN) للدخول السريع + جداول البطولات.
+final List<String> _schemaV3 = <String>[
+  'ALTER TABLE users ADD COLUMN pin_hash TEXT',
+  '''
+CREATE TABLE IF NOT EXISTS tournaments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  game TEXT NOT NULL,
+  entry_fee INTEGER NOT NULL DEFAULT 0,
+  max_participants INTEGER NOT NULL DEFAULT 16,
+  start_at TEXT,
+  status TEXT NOT NULL DEFAULT 'upcoming',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)''',
+  '''
+CREATE TABLE IF NOT EXISTS tournament_participants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  player_name TEXT NOT NULL,
+  paid INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+)''',
+  'CREATE INDEX IF NOT EXISTS idx_tournament_participants_tournament '
+      'ON tournament_participants(tournament_id)',
+];
+
 /// مسار الترحيل: كل إصدار جديد يضيف ما ينقصه دون المساس بالبيانات الموجودة.
 final List<Migration> appMigrations = <Migration>[
   const Migration(
@@ -381,6 +408,12 @@ final List<Migration> appMigrations = <Migration>[
     description:
         'تحويل كل المبالغ إلى أقروش (INTEGER) بدل الجنيه العشري، وإضافة أعمدة الحذف الناعم للمنتجات وسطور الطلبات.',
     statements: _schemaV2,
+  ),
+  Migration(
+    version: 3,
+    description:
+        'رقم موظف (PIN) مشفّر للدخول السريع + جداول البطولات والمشاركين.',
+    statements: _schemaV3,
   ),
 ];
 

@@ -10,19 +10,25 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../core/widgets/stat_tile.dart';
+import '../auth/auth_controller.dart';
 import '../partitions/live_partition_state.dart';
 import '../partitions/live_sessions_controller.dart';
 import '../partitions/partition_detail_screen.dart';
 import 'dashboard_controller.dart';
+import 'welcome_hero_card.dart';
 
 /// لوحة التحكم — إيراد النهاردة والجلسات الشغالة والأجهزة المتاحة ونسبة الإشغال.
 class DashboardScreen extends ConsumerWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({super.key, this.onShowDevices});
+
+  /// يُستدعى من زر "عرض الأجهزة" في بطاقة الترحيب — يبدّل تبويب الهيكل.
+  final VoidCallback? onShowDevices;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(dashboardProvider);
     final live = ref.watch(liveSessionsProvider);
+    final user = ref.watch(authControllerProvider).valueOrNull?.user;
 
     return AppBackground(
       child: RefreshIndicator(
@@ -35,8 +41,12 @@ class DashboardScreen extends ConsumerWidget {
             message: error.toString(),
           ),
           data: (data) => _Body(
-              stats: data,
-              live: live.valueOrNull ?? const <LivePartitionState>[]),
+            stats: data,
+            live: live.valueOrNull ?? const <LivePartitionState>[],
+            userName: user?.displayName ?? user?.username ?? '',
+            roleLabel: user?.role.label ?? '',
+            onShowDevices: onShowDevices ?? () {},
+          ),
         ),
       ),
     );
@@ -44,10 +54,19 @@ class DashboardScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.stats, required this.live});
+  const _Body({
+    required this.stats,
+    required this.live,
+    required this.userName,
+    required this.roleLabel,
+    required this.onShowDevices,
+  });
 
   final DashboardStats stats;
   final List<LivePartitionState> live;
+  final String userName;
+  final String roleLabel;
+  final VoidCallback onShowDevices;
 
   @override
   Widget build(BuildContext context) {
@@ -55,26 +74,11 @@ class _Body extends StatelessWidget {
     final columns = width >= 1200 ? 4 : (width >= 760 ? 2 : 1);
 
     final sections = <Widget>[
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text(
-            'لوحة التحكم',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _today(),
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
-          ),
-        ],
+      WelcomeHeroCard(
+        userName: userName,
+        roleLabel: roleLabel,
+        dateText: _today(),
+        onShowDevices: onShowDevices,
       ),
       const SizedBox(height: 18),
       GridView.count(

@@ -118,6 +118,99 @@ class AuthController extends AsyncNotifier<AuthState> {
     }
   }
 
+  /// دخول موظف برقم الموظف (PIN) — نفس قيود الدخول بكلمة المرور
+  /// (الحساب الموقوف والمقفل ومحاولات الفشل المسجّلة).
+  Future<AuthResult> signInWithPin(String username, String pin) async {
+    _update(_current.copyWith(busy: true, clearError: true));
+    final repository = ref.read(userRepositoryProvider);
+    final audit = ref.read(auditServiceProvider);
+    final diagnostics = ref.read(diagnosticsServiceProvider);
+    final trimmed = username.trim();
+
+    try {
+      final user = await repository.findByUsername(trimmed);
+      if (user == null) {
+        await audit.record(
+          action: 'محاولة دخول برقم الموظف',
+          actor: trimmed.isEmpty ? '—' : trimmed,
+          details: 'اسم مستخدم غير موجود',
+        );
+        return _fail('بيانات غير صحيحة');
+      }
+
+      if (!user.isActive) {
+        await audit.record(
+          action: 'محاولة دخول برقم الموظف',
+          actor: trimmed,
+          details: 'الحساب معطّل',
+        );
+        return _fail('هذا الحساب معطّل — راجع الأدمن');
+      }
+
+      if (user.isLocked) {
+        await audit.record(
+          action: 'محاولة دخول برقم الموظف',
+          actor: trimmed,
+          details: 'الحساب مقفل',
+        );
+        return _fail('الحساب مقفل مؤقتًا بعد محاولات فاشلة متكررة');
+      }
+
+      final stored = user.pinHash;
+      if (stored == null) {
+        return _fail('لم يُعيَّن رقم موظف (PIN) لهذا الحساب — راجع الأدمن');
+      }
+
+      final valid = await ref.read(passwordServiceProvider).verify(pin, stored);
+
+      if (!valid) {
+        await repository.registerFailedAttempt(user.id);
+        await audit.record(
+          action: 'محاولة دخول برقم موظف فاشلة',
+          actor: trimmed,
+          entityType: 'user',
+          entityId: user.id,
+          details: 'رقم موظف خاطئ',
+        );
+        await diagnostics.log(
+          level: DiagnosticsLevel.warning,
+          category: 'auth',
+          message: 'فشل التحقق من رقم الموظف',
+          details: 'الحساب: $trimmed',
+        );
+        return _fail('رقم الموظف غير صحيح');
+      }
+
+      await repository.resetFailedAttempts(user.id);
+      await repository.setLastLogin(user.id);
+      await audit.record(
+        action: 'دخول برقم الموظف',
+        actor: trimmed,
+        entityType: 'user',
+        entityId: user.id,
+        details: 'الدور: ${user.role.label}',
+      );
+
+      _update(
+        _current.copyWith(
+          user: user,
+          passwordChangeRequired: user.mustChangePassword,
+          busy: false,
+          clearError: true,
+        ),
+      );
+      return const AuthResult(success: true);
+    } catch (error) {
+      await diagnostics.log(
+        level: DiagnosticsLevel.error,
+        category: 'auth',
+        message: 'خطأ أثناء محاولة الدخول برقم الموظف',
+        details: error.toString(),
+      );
+      return _fail('تعذّر إتمام الدخول — راجع السجل التشخيصي');
+    }
+  }
+
   /// تغيير كلمة المرور الإجباري عند أول دخول.
   Future<AuthResult> changePassword(
     String newPassword,

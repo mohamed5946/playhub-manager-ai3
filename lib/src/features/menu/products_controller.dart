@@ -48,7 +48,7 @@ class ProductsController extends AsyncNotifier<List<Product>> {
         actor: _actor,
         entityType: 'product',
         entityId: id,
-        details: '$name — ${category.label} — ${salePrice ~/ 100} ج.م',
+        details: '$name — ${category.label} — ${salePrice ~/ 100} EGP',
       );
     } else {
       await repository.update(
@@ -64,7 +64,7 @@ class ProductsController extends AsyncNotifier<List<Product>> {
         actor: _actor,
         entityType: 'product',
         entityId: existing.id,
-        details: '$name — ${category.label} — ${salePrice ~/ 100} ج.م',
+        details: '$name — ${category.label} — ${salePrice ~/ 100} EGP',
       );
     }
     await reload();
