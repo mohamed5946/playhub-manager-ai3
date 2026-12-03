@@ -60,7 +60,8 @@ void main() {
     final database = await pumpLogin(tester);
 
     await tester.ensureVisible(find.text('دخول برقم الموظف PIN'));
-    await tester.pumpAndSettle();
+    // لا نستخدم pumpAndSettle هنا: حركة اليد العائمة متكررة بلا نهاية.
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('دخول برقم الموظف PIN'));
     await tester.pump(const Duration(milliseconds: 300));
 
