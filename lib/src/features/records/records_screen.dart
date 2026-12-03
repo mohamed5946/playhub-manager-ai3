@@ -10,8 +10,9 @@ import '../../data/models/audit_entry.dart';
 import '../../data/models/diagnostics_entry.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
+import 'employee_activity_tab.dart';
 
-/// سجل التدقيق والسجل التشخيصي داخل البرنامج.
+/// سجل التدقيق والسجل التشخيصي داخل البرنامج + مراجعة نشاط الموظفين.
 class RecordsScreen extends ConsumerWidget {
   const RecordsScreen({super.key});
 
@@ -25,8 +26,12 @@ class RecordsScreen extends ConsumerWidget {
             .canManageSettings ??
         false;
 
+    // المالك: 3 تبويبات (تشخيصي، تدقيق خام، نشاط).
+    // المدير والكاشير: تبويبان (تشخيصي، نشاط — الكاشير لنفسه فقط، D1).
+    final tabCount = isOwner ? 3 : 2;
+
     return DefaultTabController(
-      length: isOwner ? 2 : 1,
+      length: tabCount,
       child: AppBackground(
         child: Column(
           children: <Widget>[
@@ -52,6 +57,7 @@ class RecordsScreen extends ConsumerWidget {
               tabs: <Widget>[
                 const Tab(text: 'السجل التشخيصي'),
                 if (isOwner) const Tab(text: 'سجل التدقيق'),
+                const Tab(text: 'نشاط الموظفين'),
               ],
             ),
             Expanded(
@@ -59,6 +65,7 @@ class RecordsScreen extends ConsumerWidget {
                 children: <Widget>[
                   const _DiagnosticsList(),
                   if (isOwner) const _AuditList(),
+                  const EmployeeActivityTab(),
                 ],
               ),
             ),

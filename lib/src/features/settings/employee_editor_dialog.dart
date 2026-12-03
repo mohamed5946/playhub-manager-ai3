@@ -81,6 +81,8 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
     final passwordService = ref.read(passwordServiceProvider);
     final actor =
         ref.read(authControllerProvider).valueOrNull?.user?.username ?? '—';
+    final actorId =
+        ref.read(authControllerProvider).valueOrNull?.user?.id;
 
     if (isNew) {
       final hash = await passwordService.hash(_password.text);
@@ -97,9 +99,15 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
       await audit.record(
         action: 'إنشاء حساب موظف',
         actor: actor,
+        actorUserId: actorId,
         entityType: 'user',
         entityId: id,
         details: '${_username.text.trim()} — ${_role.label} — باسورد افتراضي',
+        afterJson: <String, Object?>{
+          'username': _username.text.trim(),
+          'role': _role.name,
+          'display_name': _displayName.text.trim(),
+        },
       );
     } else {
       await repository.updateUser(
@@ -112,23 +120,36 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
       await audit.record(
         action: 'تعديل حساب موظف',
         actor: actor,
+        actorUserId: actorId,
         entityType: 'user',
         entityId: widget.existing!.id,
         details: '${_username.text.trim()} — ${_role.label}',
+        beforeJson: <String, Object?>{
+          'display_name': widget.existing!.displayName,
+          'role': widget.existing!.role.name,
+        },
+        afterJson: <String, Object?>{
+          'display_name': _displayName.text.trim().isEmpty
+              ? widget.existing!.username
+              : _displayName.text.trim(),
+          'role': _role.name,
+        },
       );
       if (_resetPassword) {
         final hash = await passwordService.hash(_password.text);
         await repository.setPasswordHash(
           widget.existing!.id,
           hash,
-          clearMustChange: true,
+          mustChangePassword: true,
         );
         await audit.record(
           action: 'إعادة تعيين كلمة مرور موظف',
           actor: actor,
+          actorUserId: actorId,
           entityType: 'user',
           entityId: widget.existing!.id,
           details: 'تم إجبار تغيير كلمة المرور عند الدخول التالي',
+          afterJson: const <String, Object?>{'must_change_password': true},
         );
       }
     }
@@ -143,9 +164,11 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
         await audit.record(
           action: 'إلغاء رقم موظف (PIN)',
           actor: actor,
+          actorUserId: actorId,
           entityType: 'user',
           entityId: targetId,
           details: _username.text.trim(),
+          afterJson: const <String, Object?>{'pin_set': false},
         );
       } else if (pinText.isNotEmpty) {
         final pinHash = await passwordService.hash(pinText);
@@ -153,9 +176,11 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
         await audit.record(
           action: 'تعيين رقم موظف (PIN)',
           actor: actor,
+          actorUserId: actorId,
           entityType: 'user',
           entityId: targetId,
           details: _username.text.trim(),
+          afterJson: const <String, Object?>{'pin_set': true},
         );
       }
     }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/money.dart';
 import '../../data/db/seed_data.dart';
 import '../../data/models/product.dart';
 import '../../data/models/product_category.dart';
@@ -46,9 +47,16 @@ class ProductsController extends AsyncNotifier<List<Product>> {
       await audit.record(
         action: 'إضافة منتج',
         actor: _actor,
+        actorUserId: _actorId,
         entityType: 'product',
         entityId: id,
-        details: '$name — ${category.label} — ${salePrice ~/ 100} EGP',
+        details: '$name — ${category.label} — ${Money.format(salePrice)}',
+        afterJson: <String, Object?>{
+          'name': name,
+          'category': category.name,
+          'sale_price_piasters': salePrice,
+          'purchase_price_piasters': purchasePrice,
+        },
       );
     } else {
       await repository.update(
@@ -62,9 +70,22 @@ class ProductsController extends AsyncNotifier<List<Product>> {
       await audit.record(
         action: 'تعديل منتج',
         actor: _actor,
+        actorUserId: _actorId,
         entityType: 'product',
         entityId: existing.id,
-        details: '$name — ${category.label} — ${salePrice ~/ 100} EGP',
+        details: '$name — ${category.label} — ${Money.format(salePrice)}',
+        beforeJson: <String, Object?>{
+          'name': existing.name,
+          'category': existing.category.name,
+          'sale_price_piasters': existing.salePrice,
+          'purchase_price_piasters': existing.purchasePrice,
+        },
+        afterJson: <String, Object?>{
+          'name': name,
+          'category': category.name,
+          'sale_price_piasters': salePrice,
+          'purchase_price_piasters': purchasePrice,
+        },
       );
     }
     await reload();
@@ -76,9 +97,12 @@ class ProductsController extends AsyncNotifier<List<Product>> {
     await ref.read(auditServiceProvider).record(
           action: isActive ? 'إعادة تفعيل منتج' : 'إيقاف منتج',
           actor: _actor,
+          actorUserId: _actorId,
           entityType: 'product',
           entityId: product.id,
           details: product.name,
+          beforeJson: <String, Object?>{'is_active': product.isActive},
+          afterJson: <String, Object?>{'is_active': isActive},
         );
     await reload();
   }
@@ -98,10 +122,13 @@ class ProductsController extends AsyncNotifier<List<Product>> {
     await ref.read(auditServiceProvider).record(
           action: 'حذف منتج',
           actor: _actor,
+          actorUserId: _actorId,
           entityType: 'product',
           entityId: product.id,
           details: '${product.name} — السبب: $reason'
               '${adminApproved ? ' — بموافقة الأدمن' : ''}',
+          beforeJson: const <String, Object?>{'is_removed': false},
+          afterJson: const <String, Object?>{'is_removed': true},
         );
     await reload();
   }
@@ -112,9 +139,12 @@ class ProductsController extends AsyncNotifier<List<Product>> {
     await ref.read(auditServiceProvider).record(
           action: 'إعادة منتج محذوف',
           actor: _actor,
+          actorUserId: _actorId,
           entityType: 'product',
           entityId: product.id,
           details: product.name,
+          beforeJson: const <String, Object?>{'is_removed': true},
+          afterJson: const <String, Object?>{'is_removed': false},
         );
     await reload();
   }
@@ -138,6 +168,7 @@ class ProductsController extends AsyncNotifier<List<Product>> {
     await ref.read(auditServiceProvider).record(
           action: 'تعبئة قائمة البداية',
           actor: _actor,
+          actorUserId: _actorId,
           entityType: 'product',
           details: 'أصناف مضافة: $count',
         );
@@ -147,6 +178,9 @@ class ProductsController extends AsyncNotifier<List<Product>> {
 
   String get _actor =>
       ref.read(authControllerProvider).valueOrNull?.user?.username ?? '—';
+
+  int? get _actorId =>
+      ref.read(authControllerProvider).valueOrNull?.user?.id;
 }
 
 final productsProvider =

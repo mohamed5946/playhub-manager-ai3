@@ -415,6 +415,41 @@ final List<Migration> appMigrations = <Migration>[
         'رقم موظف (PIN) مشفّر للدخول السريع + جداول البطولات والمشاركين.',
     statements: _schemaV3,
   ),
+  const Migration(
+    version: 4,
+    description:
+        'صفحة الحساب والتدقيق: صورة المستخدم، معرّف الفاعل وقبل/بعد في سجل التدقيق مع منع التعديل/الحذف بمشغّلات، ومن أضاف/حذف سطور الطلبات.',
+    statements: _schemaV4,
+  ),
+  const Migration(
+    version: 5,
+    description:
+        'المبلغ المقدَّم نقدًا في الفاتورة (tendered) لحساب الباقي للعميل.',
+    statements: _schemaV5,
+  ),
+];
+
+/// ترحيل v4 — إضافي فقط، لا يمسّ أي بيانات موجودة.
+/// الصفوف القديمة في سجل التدقيق تبقى actor_user_id = NULL.
+const List<String> _schemaV4 = <String>[
+  'ALTER TABLE users ADD COLUMN photo_path TEXT',
+  'ALTER TABLE audit_log ADD COLUMN actor_user_id INTEGER REFERENCES users(id)',
+  'ALTER TABLE audit_log ADD COLUMN before_json TEXT',
+  'ALTER TABLE audit_log ADD COLUMN after_json TEXT',
+  'CREATE INDEX IF NOT EXISTS idx_audit_log_actor_created '
+      'ON audit_log(actor_user_id, created_at)',
+  'ALTER TABLE order_items ADD COLUMN added_by_user_id INTEGER REFERENCES users(id)',
+  'ALTER TABLE order_items ADD COLUMN removed_by_user_id INTEGER REFERENCES users(id)',
+  '''CREATE TRIGGER trg_audit_log_no_update BEFORE UPDATE ON audit_log
+  BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END''',
+  '''CREATE TRIGGER trg_audit_log_no_delete BEFORE DELETE ON audit_log
+  BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END''',
+];
+
+/// ترحيل v5 — إضافي فقط: عمود المبلغ المقدَّم نقدًا في الفواتير.
+/// NULL للفواتير القديمة والدفع الإلكتروني/المختلط الدقيق.
+const List<String> _schemaV5 = <String>[
+  'ALTER TABLE invoices ADD COLUMN tendered_amount INTEGER',
 ];
 
 /// أحدث إصدار من مخطط قاعدة البيانات.

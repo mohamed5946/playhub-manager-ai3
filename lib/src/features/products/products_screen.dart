@@ -8,6 +8,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_grid.dart';
+import '../../data/models/order_item.dart';
 import '../../data/models/product.dart';
 import '../../data/models/product_category.dart';
 import '../../data/models/user_role.dart';
@@ -16,7 +17,7 @@ import '../auth/auth_controller.dart';
 import '../menu/products_controller.dart';
 import '../partitions/live_partition_state.dart';
 import '../partitions/live_sessions_controller.dart';
-import '../partitions/partition_detail_screen.dart';
+import '../checkout/checkout_screen.dart';
 import '../settings/product_editor_dialog.dart';
 import '../settings/tabs/products_tab.dart';
 
@@ -34,10 +35,6 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   ProductCategory? _category;
   int? _sessionId;
   String? _sessionPartitionName;
-
-  /// عدّاد محلي لما أُضيف من هذه الشاشة — الإجمالي الجاري.
-  final Map<int, int> _addedCounts = <int, int>{};
-  int _addedTotal = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +85,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                     )
                   : _posView(products, live),
             ),
-            _runningTotalBar(),
+            _runningTotalBar(live),
           ],
         ),
       ),
@@ -115,6 +112,19 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             : available
                 .where((product) => product.category == _category)
                 .toList();
+        final sessionItems = _sessionId == null
+            ? const <OrderItem>[]
+            : ref.watch(orderItemsProvider(_sessionId!)).valueOrNull ??
+                const <OrderItem>[];
+        final counts = <int, int>{};
+        for (final item in sessionItems) {
+          final productId = item.productId;
+          if (productId == null) {
+            continue;
+          }
+          counts.update(productId, (count) => count + item.quantity,
+              ifAbsent: () => item.quantity);
+        }
         return Column(
           children: <Widget>[
             _sessionPicker(live),
@@ -136,7 +146,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                   itemBuilder: (context, index) =>
                       _ProductCard(
                         product: filtered[index],
-                        addedCount: _addedCounts[filtered[index].id] ?? 0,
+                        addedCount: counts[filtered[index].id] ?? 0,
                         onAdd: () => _addToSession(filtered[index]),
                       ),
                 ),
@@ -253,15 +263,50 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       );
       return;
     }
-    await ref.read(orderRepositoryProvider).addItem(
-          sessionId: _sessionId!,
-          product: product,
-        );
-    setState(() {
-      _addedCounts.update(product.id, (count) => count + 1,
-          ifAbsent: () => 1);
-      _addedTotal += product.salePrice;
+    final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
+    if (actorId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا يوجد مستخدم نشط')),
+      );
+      return;
+    }
+    final sessionId = _sessionId!;
+    final orderRepository = ref.read(orderRepositoryProvider);
+    final before = (await orderRepository.listActiveForSession(sessionId))
+        .where((item) => item.productId == product.id)
+        .firstOrNull;
+    final database = ref.read(appDatabaseProvider).database;
+    await database.transaction((txn) async {
+      final itemId = await orderRepository.addItem(
+        sessionId: sessionId,
+        product: product,
+        quantity: 1,
+        addedByUserId: actorId,
+        executor: txn,
+      );
+      final afterQuantity = (before?.quantity ?? 0) + 1;
+      await ref.read(auditServiceProvider).record(
+            action: 'إضافة عنصر طلب',
+            actorUserId: actorId,
+            entityType: 'order_item',
+            entityId: itemId,
+            details:
+                'الجلسة: $sessionId — ${product.name} × $afterQuantity (من شاشة المنتجات)',
+            beforeJson: before == null
+                ? null
+                : <String, Object?>{
+                    'quantity': before.quantity,
+                    'line_total_piasters': before.lineTotal,
+                  },
+            afterJson: <String, Object?>{
+              'quantity': afterQuantity,
+              'line_total_piasters': product.salePrice * afterQuantity,
+            },
+            executor: txn,
+          );
     });
+    ref.invalidate(orderItemsProvider(sessionId));
+    await ref.read(liveSessionsProvider.notifier).reload();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -274,9 +319,17 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
-  Widget _runningTotalBar() {
-    final count =
-        _addedCounts.values.fold<int>(0, (sum, value) => sum + value);
+  /// شريط الإجمالي الجاري — إجمالي طلبات الجلسة المختارة الحقيقي
+  /// (من حالة الجلسة الحية، لا عدّاد محلي).
+  Widget _runningTotalBar(AsyncValue<List<LivePartitionState>> live) {
+    final liveList = live.valueOrNull ?? const <LivePartitionState>[];
+    final selected = _sessionId == null
+        ? null
+        : liveList
+            .where((entry) => entry.session?.id == _sessionId)
+            .firstOrNull;
+    final extrasTotal = selected?.extrasAmount ?? 0;
+    final sessionTotal = selected?.totalAmount ?? 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
       decoration: const BoxDecoration(
@@ -303,9 +356,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  count == 0
-                      ? 'الإجمالي الجاري'
-                      : '$count صنف أُضيف من هنا',
+                  selected == null
+                      ? 'إجمالي طلبات الجلسة'
+                      : 'طلبات ${_sessionPartitionName ?? 'الجلسة'} — الإجمالي الكلي ${Money.format(sessionTotal)}',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -313,7 +366,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                   ),
                 ),
                 Text(
-                  Money.format(_addedTotal),
+                  Money.format(extrasTotal),
                   style: const TextStyle(
                     color: AppColors.accent,
                     fontSize: 19,
@@ -323,39 +376,21 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               ],
             ),
           ),
-          if (count > 0)
-            TextButton(
-              onPressed: () => setState(() {
-                _addedCounts.clear();
-                _addedTotal = 0;
-              }),
-              child: const Text('تصفير العدّاد'),
-            ),
-          if (_sessionId != null)
-            const SizedBox(width: 6),
           if (_sessionId != null)
             ElevatedButton.icon(
-              onPressed: () async {
-                final live = ref.read(liveSessionsProvider).valueOrNull;
-                if (live == null || live.isEmpty) {
+              onPressed: () {
+                final sessionId = _sessionId;
+                if (sessionId == null) {
                   return;
                 }
-                final item = live.firstWhere(
-                  (entry) => entry.session?.id == _sessionId,
-                  orElse: () => live.first,
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CheckoutScreen(sessionId: sessionId),
+                  ),
                 );
-                if (mounted) {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PartitionDetailScreen(
-                        partitionId: item.partition.id,
-                      ),
-                    ),
-                  );
-                }
               },
               icon: const Icon(Icons.receipt_long_outlined, size: 18),
-              label: const Text('فتح الجلسة والدفع'),
+              label: const Text('إنهاء والدفع'),
             ),
         ],
       ),

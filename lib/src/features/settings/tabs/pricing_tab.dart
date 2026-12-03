@@ -44,6 +44,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
   bool _loaded = false;
 
   String? _message;
+  String? _error;
 
   @override
   void dispose() {
@@ -76,31 +77,92 @@ class _PricingTabState extends ConsumerState<PricingTab> {
   Future<void> _save() async {
     final current = await ref.read(settingsRepositoryProvider).loadPricing();
     final baseRate = Money.parsePiasters(_rate.text);
+    final minAmount = Money.parsePiasters(_minAmount.text);
+    final groupAmount = Money.parsePiasters(_groupAmount.text);
+    final groupRate = Money.parsePiasters(_groupRate.text);
+    final minMinutes = int.tryParse(_minMinutes.text.trim());
     final multiplier = _parseRatio(_vipMultiplier.text);
+    final groupPercent = _parseRatio(_groupPercent.text);
+    // القيم غير الصالحة تُرفض برسالة بدل الحفظ الصامت بالقيمة القديمة (W-12).
+    // كل فحص يرجع مباشرة حتى تُرفع القيمة المفحوصة إلى غير-nullable.
+    void fail(String message) {
+      if (mounted) {
+        setState(() {
+          _error = message;
+          _message = null;
+        });
+      }
+    }
+    if (baseRate == null || baseRate <= 0) {
+      fail('السعر الأساسي غير صالح — أدخل مبلغًا أكبر من صفر');
+      return;
+    }
+    if (minMinutes == null || minMinutes < 0) {
+      fail('أقل مدة غير صالحة');
+      return;
+    }
+    if (minAmount == null || minAmount < 0) {
+      fail('الحد الأدنى للمبلغ غير صالح');
+      return;
+    }
+    if (multiplier <= 0) {
+      fail('معامل VIP يجب أن يكون أكبر من صفر');
+      return;
+    }
+    if (groupAmount == null || groupAmount < 0) {
+      fail('المبلغ الإضافي الجماعي غير صالح');
+      return;
+    }
+    if (groupPercent < 0) {
+      fail('النسبة الجماعية غير صالحة');
+      return;
+    }
+    if (groupRate == null || groupRate < 0) {
+      fail('سعر الساعة الجماعي غير صالح');
+      return;
+    }
     await ref.read(settingsRepositoryProvider).savePricing(
           current.copyWith(
             baseHourlyRate: baseRate,
             roundingMode: _rounding,
-            minMinutes: int.tryParse(_minMinutes.text.trim()) ?? 0,
-            minAmount: Money.parsePiasters(_minAmount.text),
-            vipMultiplier: multiplier <= 0 ? 1.5 : multiplier,
+            minMinutes: minMinutes,
+            minAmount: minAmount,
+            vipMultiplier: multiplier,
             groupPlayMode: _groupMode,
-            groupPlayAmount: Money.parsePiasters(_groupAmount.text),
-            groupPlayPercent: _parseRatio(_groupPercent.text),
-            groupPlayHourlyRate: Money.parsePiasters(_groupRate.text),
+            groupPlayAmount: groupAmount,
+            groupPlayPercent: groupPercent,
+            groupPlayHourlyRate: groupRate,
           ),
         );
     await ref.read(auditServiceProvider).record(
           action: 'تعديل أسعار اللعب',
           actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
               '—',
+          actorUserId:
+              ref.read(authControllerProvider).valueOrNull?.user?.id,
           entityType: 'pricing',
           details:
               'السعر الأساسي: ${Money.format(baseRate)} / ساعة — التقريب: ${_rounding.label}',
+          beforeJson: <String, Object?>{
+            'base_hourly_rate_piasters': current.baseHourlyRate,
+            'rounding_mode': current.roundingMode.name,
+            'min_minutes': current.minMinutes,
+            'min_amount_piasters': current.minAmount,
+            'vip_multiplier': current.vipMultiplier,
+          },
+          afterJson: <String, Object?>{
+            'base_hourly_rate_piasters': baseRate,
+            'rounding_mode': _rounding.name,
+            'min_minutes': minMinutes,
+            'min_amount_piasters': minAmount,
+            'vip_multiplier': multiplier,
+          },
         );
     if (mounted) {
-      setState(() =>
-          _message = 'تم حفظ قواعد التسعير — تطبق على الجلسات الجديدة فقط.');
+      setState(() {
+        _message = 'تم حفظ قواعد التسعير — تطبق على الجلسات الجديدة فقط.';
+        _error = null;
+      });
     }
   }
 
@@ -275,6 +337,15 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                 textAlign: TextAlign.center,
                 style:
                     const TextStyle(color: AppColors.success, fontSize: 12.5),
+              ),
+            ],
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(color: AppColors.danger, fontSize: 12.5),
               ),
             ],
           ];

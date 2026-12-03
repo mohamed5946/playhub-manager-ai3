@@ -103,8 +103,12 @@ class UserRepository {
   Future<void> updateUser(
     int id, {
     String? displayName,
+    String? username,
     UserRole? role,
     bool? isActive,
+    String? photoPath,
+    bool clearPhotoPath = false,
+    DatabaseExecutor? executor,
   }) async {
     final values = <String, Object?>{
       'updated_at': DateTime.now().toIso8601String(),
@@ -112,29 +116,43 @@ class UserRepository {
     if (displayName != null) {
       values['display_name'] = displayName.trim();
     }
+    if (username != null) {
+      values['username'] = username.trim();
+    }
     if (role != null) {
       values['role'] = role.name;
     }
     if (isActive != null) {
       values['is_active'] = isActive ? 1 : 0;
     }
-    await _db
+    if (clearPhotoPath) {
+      values['photo_path'] = null;
+    } else if (photoPath != null) {
+      values['photo_path'] = photoPath;
+    }
+    await (executor ?? _db)
         .update('users', values, where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
+  /// تعيين بصمة كلمة مرور جديدة.
+  ///
+  /// [mustChangePassword]: null تعني اترك العلم كما هو؛ true تعني
+  /// أجبر تغيير كلمة المرور عند الدخول التالي (إعادة تعيين الأدمن)؛
+  /// false تعني ألغِ الإجبار (تغيير المستخدم لكلمة مروره بنفسه).
   Future<void> setPasswordHash(
     int id,
     String passwordHash, {
-    bool clearMustChange = true,
+    bool? mustChangePassword,
+    DatabaseExecutor? executor,
   }) async {
     final values = <String, Object?>{
       'password_hash': passwordHash,
       'updated_at': DateTime.now().toIso8601String(),
     };
-    if (clearMustChange) {
-      values['must_change_password'] = 0;
+    if (mustChangePassword != null) {
+      values['must_change_password'] = mustChangePassword ? 1 : 0;
     }
-    await _db
+    await (executor ?? _db)
         .update('users', values, where: 'id = ?', whereArgs: <Object?>[id]);
   }
 

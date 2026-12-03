@@ -6,6 +6,7 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../data/models/session_type.dart';
+import '../../providers.dart';
 
 /// طلب بدء جلسة بما يختاره الموظف.
 class StartSessionRequest {
@@ -55,12 +56,73 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
   final TextEditingController _fixedAmount = TextEditingController();
   final TextEditingController _customerName = TextEditingController();
 
+  int _minAmount = 0;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMinAmount();
+  }
+
+  Future<void> _loadMinAmount() async {
+    final config = await ref.read(settingsRepositoryProvider).loadPricing();
+    if (mounted) {
+      setState(() => _minAmount = config.minAmount);
+    }
+  }
+
   @override
   void dispose() {
     _fixedMinutes.dispose();
     _fixedAmount.dispose();
     _customerName.dispose();
     super.dispose();
+  }
+
+  void _submit() {
+    if (_type == SessionType.fixed) {
+      final minutes = int.tryParse(_fixedMinutes.text.trim());
+      if (minutes == null || minutes < 1) {
+        setState(() => _error = 'حدّد المدة المحددة للجلسة الثابتة (دقيقة على الأقل)');
+        return;
+      }
+      if (minutes > 1440) {
+        setState(() => _error = 'المدة القصوى لجلسة ثابتة 1440 دقيقة (24 ساعة)');
+        return;
+      }
+      final amount = Money.parsePiasters(_fixedAmount.text);
+      if (amount == null || amount <= 0) {
+        setState(() => _error = 'حدّد سعر المدة للجلسة الثابتة');
+        return;
+      }
+      if (amount < _minAmount) {
+        setState(() => _error =
+            'سعر المدة أقل من الحد الأدنى (${Money.format(_minAmount)})');
+        return;
+      }
+      Navigator.of(context).pop(
+        StartSessionRequest(
+          sessionType: _type,
+          players: _players,
+          fixedMinutes: minutes,
+          fixedAmount: amount,
+          customerName: _customerName.text.trim().isEmpty
+              ? null
+              : _customerName.text.trim(),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      StartSessionRequest(
+        sessionType: _type,
+        players: _players,
+        customerName: _customerName.text.trim().isEmpty
+            ? null
+            : _customerName.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -132,9 +194,10 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
-                'الحساب يقف عند المدة المحددة ولا يكمل بالساعة بعدها، وتبقى الجلسة مفتوحة حتى إنهائها ودفعها.',
-                style: TextStyle(
+              Text(
+                'الحساب يقف عند المدة المحددة ولا يكمل بالساعة بعدها، وتبقى الجلسة مفتوحة حتى إنهائها ودفعها.'
+                '${_minAmount > 0 ? ' الحد الأدنى لسعر المدة: ${Money.format(_minAmount)}.' : ''}',
+                style: const TextStyle(
                   color: AppColors.textDisabled,
                   fontSize: 12,
                   height: 1.5,
@@ -147,23 +210,20 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
               label: 'اسم العميل (اختياري)',
               icon: Icons.person_outline,
             ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: AppColors.danger,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop(
-                  StartSessionRequest(
-                    sessionType: _type,
-                    players: _players,
-                    fixedMinutes: int.tryParse(_fixedMinutes.text.trim()),
-                    fixedAmount: _fixedAmount.text.trim().isEmpty
-                        ? null
-                        : Money.parsePiasters(_fixedAmount.text),
-                    customerName: _customerName.text.trim().isEmpty
-                        ? null
-                        : _customerName.text.trim(),
-                  ),
-                );
-              },
+              onPressed: _submit,
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
               label: const Text('ابدأ الجلسة'),
             ),

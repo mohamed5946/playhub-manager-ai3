@@ -6,6 +6,7 @@ import '../../../core/widgets/app_background.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/staggered_list.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../data/models/user.dart';
 import '../../../providers.dart';
 import '../settings_providers.dart';
@@ -90,19 +91,12 @@ class _UserRow extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color:
-                  (user.isActive ? AppColors.primary : AppColors.textDisabled)
-                      .withOpacity(0.16),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(
-              Icons.person_outline,
-              size: 18,
-              color: user.isActive ? AppColors.accent : AppColors.textDisabled,
-            ),
+          UserAvatar(
+            photoPath: user.photoPath,
+            displayName: user.displayName.isEmpty
+                ? user.username
+                : user.displayName,
+            radius: 17,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -155,9 +149,16 @@ class _UserRow extends ConsumerWidget {
                             ?.user
                             ?.username ??
                         '—',
+                    actorUserId: ref
+                        .read(authControllerProvider)
+                        .valueOrNull
+                        ?.user
+                        ?.id,
                     entityType: 'user',
                     entityId: user.id,
                     details: user.username,
+                    beforeJson: <String, Object?>{'is_active': user.isActive},
+                    afterJson: <String, Object?>{'is_active': !user.isActive},
                   );
               ref.invalidate(userListProvider);
             },

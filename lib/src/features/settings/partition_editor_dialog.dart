@@ -74,8 +74,17 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
     final audit = ref.read(auditServiceProvider);
     final rate =
         _rate.text.trim().isEmpty ? null : Money.parsePiasters(_rate.text);
+    if (_rate.text.trim().isNotEmpty && rate == null) {
+      setState(() {
+        _busy = false;
+        _error = 'سعر الساعة غير صالح';
+      });
+      return;
+    }
     final actor =
         ref.read(authControllerProvider).valueOrNull?.user?.username ?? '—';
+    final actorId =
+        ref.read(authControllerProvider).valueOrNull?.user?.id;
 
     if (widget.existing == null) {
       final id = await repository.create(
@@ -90,9 +99,17 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
       await audit.record(
         action: 'إضافة Partition',
         actor: actor,
+        actorUserId: actorId,
         entityType: 'partition',
         entityId: id,
         details: '${_name.text} — $_deviceType',
+        afterJson: <String, Object?>{
+          'name': _name.text,
+          'device_type': _deviceType,
+          'room_class': _roomClass.name,
+          'hourly_rate_piasters': rate,
+          'status': _status.name,
+        },
       );
     } else {
       await repository.update(
@@ -109,9 +126,24 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
       await audit.record(
         action: 'تعديل Partition',
         actor: actor,
+        actorUserId: actorId,
         entityType: 'partition',
         entityId: widget.existing!.id,
         details: '${_name.text} — $_deviceType',
+        beforeJson: <String, Object?>{
+          'name': widget.existing!.name,
+          'device_type': widget.existing!.deviceType,
+          'room_class': widget.existing!.roomClass.name,
+          'hourly_rate_piasters': widget.existing!.hourlyRate,
+          'status': widget.existing!.status.name,
+        },
+        afterJson: <String, Object?>{
+          'name': _name.text,
+          'device_type': _deviceType,
+          'room_class': _roomClass.name,
+          'hourly_rate_piasters': rate,
+          'status': _status.name,
+        },
       );
     }
 

@@ -98,7 +98,7 @@ void main() {
       effectiveRate: 6000,
       config: testPricing(),
     );
-    await orders.addItem(sessionId: sessionId, product: product, quantity: 3);
+    await orders.addItem(sessionId: sessionId, product: product, quantity: 3, addedByUserId: 1);
 
     final invoice = await sessions.endSessionAndInvoice(
       sessionId: sessionId,
@@ -211,12 +211,14 @@ void main() {
       effectiveRate: 6000,
       config: testPricing(),
     );
-    await orders.addItem(sessionId: sessionId, product: product, quantity: 2);
-    await orders.addItem(sessionId: sessionId, product: product, quantity: 1);
+    await orders.addItem(sessionId: sessionId, product: product, quantity: 2, addedByUserId: 1);
+    await orders.addItem(sessionId: sessionId, product: product, quantity: 1, addedByUserId: 1);
 
     final items = await orders.listForSession(sessionId);
-    expect(items.length, 2);
-    expect(items.first.lineTotal, 1000);
+    // إضافة نفس المنتج مرتين تدمج في سطر واحد (كمية 3).
+    expect(items.length, 1);
+    expect(items.first.quantity, 3);
+    expect(items.first.lineTotal, 1500);
     expect(await orders.extrasTotal(sessionId), 1500);
   });
 

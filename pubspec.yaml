@@ -2,7 +2,7 @@ name: playhub_manager
 description: "PlayHub Manager - نظام إدارة محلات الألعاب"
 publish_to: 'none'
 
-version: 1.0.3+1
+version: 1.0.4+1
 
 environment:
   sdk: ^3.5.0
@@ -28,6 +28,9 @@ dependencies:
 
   # تشفير كلمات المرور (Argon2id)
   cryptography: ^2.7.0
+
+  # تصغير صور المستخدمين قبل الحفظ (JPEG 512px)
+  image: ^4.2.0
 
   # اختيار مكان النسخ الاحتياطي على ويندوز
   file_selector: ^1.0.3

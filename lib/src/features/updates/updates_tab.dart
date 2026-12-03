@@ -1,23 +1,29 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/app_constants.dart';
 import '../../core/widgets/glass_card.dart';
+import '../../providers.dart';
 import 'update_service.dart';
 
 /// تبويب التحديثات داخل الإعدادات — يفحص GitHub Releases
 /// لإصدار أحدث، وينزّل المثبّت ويشغّله من داخل البرنامج.
-class UpdatesTab extends StatefulWidget {
+class UpdatesTab extends ConsumerStatefulWidget {
   const UpdatesTab({super.key});
 
   @override
-  State<UpdatesTab> createState() => _UpdatesTabState();
+  ConsumerState<UpdatesTab> createState() => _UpdatesTabState();
 }
 
-class _UpdatesTabState extends State<UpdatesTab> {
-  final UpdateService _service = UpdateService();
+class _UpdatesTabState extends ConsumerState<UpdatesTab> {
+  UpdateService get _service => UpdateService(
+        audit: ref.read(auditServiceProvider),
+        diagnostics: ref.read(diagnosticsServiceProvider),
+      );
+
   UpdateInfo? _latest;
   String? _status;
   String? _error;
@@ -36,17 +42,25 @@ class _UpdatesTabState extends State<UpdatesTab> {
       _status = null;
     });
     try {
-      final latest = await _service.checkForUpdate();
+      final result = await _service.checkForUpdate(
+        currentVersion: AppConstants.appVersion,
+      );
       if (!mounted) {
         return;
       }
       setState(() {
-        _latest = latest;
-        _status = latest == null
-            ? 'تعذّر الوصول إلى خوادم التحديث — تحقق من الإنترنت وحاول مجددًا.'
-            : compareVersions(latest.version, AppConstants.appVersion) > 0
-                ? 'يوجد إصدار أحدث: ${latest.version}'
-                : 'أنت على أحدث إصدار.';
+        _latest = result.info;
+        _status = switch (result.status) {
+          UpdateCheckStatus.updateAvailable =>
+            'يوجد إصدار أحدث: ${result.info!.version}',
+          UpdateCheckStatus.upToDate => 'أنت على أحدث إصدار.',
+          UpdateCheckStatus.offline =>
+            'لا يوجد اتصال بالإنترنت — تحقق من الاتصال وحاول مجددًا.',
+          UpdateCheckStatus.noAsset => result.message ??
+              'الإصدار المنشور بلا ملف مثبّت — حاول لاحقًا.',
+          UpdateCheckStatus.error => result.message ??
+              'تعذّر الوصول إلى خوادم التحديث — حاول مجددًا.',
+        };
       });
     } catch (error) {
       if (mounted) {
@@ -77,6 +91,9 @@ class _UpdatesTabState extends State<UpdatesTab> {
             setState(() => _progress = received / total);
           }
         },
+        hasActiveSessions: () async =>
+            (await ref.read(sessionRepositoryProvider).activeSessions())
+                .isNotEmpty,
       );
       if (mounted) {
         setState(() {
@@ -241,8 +258,9 @@ class _UpdatesTabState extends State<UpdatesTab> {
           ),
           const SizedBox(height: 14),
           const Text(
-            'التحديث ينزّل المثبّت الرسمي من GitHub ويشغّله، ثم يغلق البرنامج '
-            'حتى يكتمل التثبيت. بياناتك محفوظة محليًا ولا يمسّها التحديث.',
+            'التحديث ينزّل المثبّت الرسمي من GitHub ويتحقق من حجمه وبصمته '
+            'قبل تشغيله، ثم يغلق البرنامج حتى يكتمل التثبيت. بياناتك محفوظة '
+            'محليًا ولا يمسّها التحديث. لا يمكن التحديث أثناء جلسات نشطة.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12.5,

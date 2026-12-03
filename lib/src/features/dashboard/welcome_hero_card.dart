@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
+import '../../core/widgets/user_avatar.dart';
 
 /// بطاقة الترحيب أعلى لوحة التحكم — مثل الصورة المرجعية:
 /// صورة الـ PS5 الحقيقية خلفيةً، فوقها تحية + اسم المستخدم المسجّل ودوره،
 /// وشارة «متصل الآن»، وزر «عرض الأجهزة».
 /// الصورة مدمجة في التصميم بتدرّج داكن يخفي حافتها — بلا مظهر ملصوق.
+/// النقر على صورة المستخدم يفتح صفحة الحساب (AC1).
 class WelcomeHeroCard extends StatelessWidget {
   const WelcomeHeroCard({
     super.key,
@@ -13,16 +15,19 @@ class WelcomeHeroCard extends StatelessWidget {
     required this.roleLabel,
     required this.dateText,
     required this.onShowDevices,
+    this.photoPath,
+    this.onAvatarTap,
   });
 
   final String userName;
   final String roleLabel;
   final String dateText;
   final VoidCallback onShowDevices;
+  final String? photoPath;
+  final VoidCallback? onAvatarTap;
 
   @override
   Widget build(BuildContext context) {
-    final initial = userName.isEmpty ? '؟' : userName.characters.first;
     return Container(
       height: 210,
       decoration: BoxDecoration(
@@ -66,16 +71,12 @@ class WelcomeHeroCard extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    CircleAvatar(
-                      radius: 21,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
+                    GestureDetector(
+                      onTap: onAvatarTap,
+                      child: UserAvatar(
+                        photoPath: photoPath,
+                        displayName: userName,
+                        radius: 21,
                       ),
                     ),
                     const SizedBox(width: 10),

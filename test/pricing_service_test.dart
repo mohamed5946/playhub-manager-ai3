@@ -116,7 +116,7 @@ void main() {
       expect(charge.playAmount, 1100);
     });
 
-    test('التقريب لأقرب 5 دقائق', () {
+    test('التقريب لأعلى 5 دقائق', () {
       final charge = service.charge(
         startedAt: start,
         now: start.add(const Duration(minutes: 12)),
@@ -124,11 +124,12 @@ void main() {
         roundingMode: RoundingMode.nearest5,
       );
 
-      expect(charge.billedMinutes, 10);
-      expect(charge.playAmount, 1000);
+      // W-07: التقريب لأعلى دائمًا — 12 دقيقة تصعد إلى 15 لا 10.
+      expect(charge.billedMinutes, 15);
+      expect(charge.playAmount, 1500);
     });
 
-    test('التقريب لأقرب 15 دقيقة', () {
+    test('التقريب لأعلى 15 دقيقة', () {
       final charge = service.charge(
         startedAt: start,
         now: start.add(const Duration(minutes: 20)),
@@ -136,7 +137,8 @@ void main() {
         roundingMode: RoundingMode.nearest15,
       );
 
-      expect(charge.billedMinutes, 15);
+      // W-07: 20 دقيقة تصعد إلى 30 لا 15.
+      expect(charge.billedMinutes, 30);
     });
 
     test('أقل مدة تفرض حدًا أدنى على الدقائق', () {

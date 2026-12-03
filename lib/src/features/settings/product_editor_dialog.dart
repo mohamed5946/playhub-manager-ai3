@@ -53,7 +53,7 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
       return;
     }
     final price = Money.parsePiasters(_price.text);
-    if (price <= 0) {
+    if (price == null || price <= 0) {
       setState(() => _error = 'سعر البيع يجب أن يكون أكبر من صفر');
       return;
     }

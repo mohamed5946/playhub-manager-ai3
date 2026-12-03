@@ -15,6 +15,7 @@ class User {
     this.pinHash,
     this.lockedUntil,
     this.lastLoginAt,
+    this.photoPath,
   });
 
   final int id;
@@ -31,6 +32,9 @@ class User {
   final DateTime createdAt;
   final DateTime? lockedUntil;
   final DateTime? lastLoginAt;
+
+  /// مسار الصورة النسبي تحت مجلد البرنامج — `user_photos/<id>.jpg`.
+  final String? photoPath;
 
   bool get isLocked =>
       lockedUntil != null && lockedUntil!.isAfter(DateTime.now());
@@ -52,6 +56,7 @@ class User {
         lastLoginAt: map['last_login_at'] == null
             ? null
             : DateTime.parse(map['last_login_at'] as String),
+        photoPath: map['photo_path'] as String?,
       );
 
   Map<String, Object?> toMap() => <String, Object?>{
@@ -67,5 +72,6 @@ class User {
         'created_at': createdAt.toIso8601String(),
         'locked_until': lockedUntil?.toIso8601String(),
         'last_login_at': lastLoginAt?.toIso8601String(),
+        'photo_path': photoPath,
       };
 }

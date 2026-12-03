@@ -489,40 +489,55 @@ class _OrderList extends ConsumerWidget {
 
   final int sessionId;
 
-  /// الموظف يحتاج موافقة الأدمن على حذف صنف أثناء التشغيل.
-  bool _requiresApproval(WidgetRef ref) {
-    final role = ref.read(authControllerProvider).valueOrNull?.user?.role;
-    return !(role?.canManageSettings ?? false);
-  }
-
+  /// حذف ناعم لسطر الطلب: سبب إلزامي + تدقيق (W-40) — بلا موافقة أدمن
+  /// قبل نهاية الجلسة؛ موافقة الأدمن محفوظة لتصحيحات ما بعد الدفع فقط.
   Future<void> _remove(
       BuildContext context, WidgetRef ref, OrderItem item) async {
     final request = await showDialog<DeletionRequest>(
       context: context,
-      builder: (_) => DeletionReasonDialog(
+      builder: (_) => const DeletionReasonDialog(
         title: 'حذف الصنف من الطلب',
         description:
             'الصنف ينزل من إجمالي الفاتورة ويبقى في سجل الجلسة مع سبب الحذف.',
-        requireAdminApproval: _requiresApproval(ref),
+        requireAdminApproval: false,
         confirmLabel: 'حذف الصنف',
       ),
     );
     if (request == null) {
       return;
     }
-    await ref
-        .read(orderRepositoryProvider)
-        .softRemove(item.id, reason: request.reason);
-    await ref.read(auditServiceProvider).record(
-          action: 'حذف صنف من طلب',
-          actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
-              '—',
-          entityType: 'order_item',
-          entityId: item.id,
-          details:
-              '${item.quantity} × ${item.productName} — السبب: ${request.reason}'
-              '${request.adminApproved ? ' — بموافقة الأدمن' : ''}',
+    final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
+    if (actorId == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لا يوجد مستخدم نشط')),
         );
+      }
+      return;
+    }
+    final database = ref.read(appDatabaseProvider).database;
+    await database.transaction((txn) async {
+      await ref.read(orderRepositoryProvider).softRemove(
+            item.id,
+            reason: request.reason,
+            removedByUserId: actorId,
+            executor: txn,
+          );
+      await ref.read(auditServiceProvider).record(
+            action: 'حذف صنف من طلب',
+            actorUserId: actorId,
+            entityType: 'order_item',
+            entityId: item.id,
+            details:
+                '${item.quantity} × ${item.productName} — السبب: ${request.reason}',
+            beforeJson: <String, Object?>{
+              'quantity': item.quantity,
+              'line_total_piasters': item.lineTotal,
+            },
+            afterJson: const <String, Object?>{'status': 'removed'},
+            executor: txn,
+          );
+    });
     await ref.read(liveSessionsProvider.notifier).reload();
   }
 

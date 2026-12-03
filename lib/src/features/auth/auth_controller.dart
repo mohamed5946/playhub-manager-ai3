@@ -52,6 +52,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         await audit.record(
           action: 'محاولة دخول',
           actor: trimmed,
+          actorUserId: user.id,
           details: 'الحساب معطّل',
         );
         return _fail('هذا الحساب معطّل — راجع الأدمن');
@@ -61,6 +62,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         await audit.record(
           action: 'محاولة دخول',
           actor: trimmed,
+          actorUserId: user.id,
           details: 'الحساب مقفل',
         );
         return _fail('الحساب مقفل مؤقتًا بعد محاولات فاشلة متكررة');
@@ -75,6 +77,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         await audit.record(
           action: 'محاولة دخول فاشلة',
           actor: trimmed,
+          actorUserId: user.id,
           entityType: 'user',
           entityId: user.id,
           details: 'كلمة مرور خاطئة',
@@ -93,6 +96,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       await audit.record(
         action: 'دخول',
         actor: trimmed,
+        actorUserId: user.id,
         entityType: 'user',
         entityId: user.id,
         details: 'الدور: ${user.role.label}',
@@ -142,6 +146,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         await audit.record(
           action: 'محاولة دخول برقم الموظف',
           actor: trimmed,
+          actorUserId: user.id,
           details: 'الحساب معطّل',
         );
         return _fail('هذا الحساب معطّل — راجع الأدمن');
@@ -151,6 +156,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         await audit.record(
           action: 'محاولة دخول برقم الموظف',
           actor: trimmed,
+          actorUserId: user.id,
           details: 'الحساب مقفل',
         );
         return _fail('الحساب مقفل مؤقتًا بعد محاولات فاشلة متكررة');
@@ -168,6 +174,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         await audit.record(
           action: 'محاولة دخول برقم موظف فاشلة',
           actor: trimmed,
+          actorUserId: user.id,
           entityType: 'user',
           entityId: user.id,
           details: 'رقم موظف خاطئ',
@@ -186,6 +193,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       await audit.record(
         action: 'دخول برقم الموظف',
         actor: trimmed,
+        actorUserId: user.id,
         entityType: 'user',
         entityId: user.id,
         details: 'الدور: ${user.role.label}',
@@ -211,11 +219,17 @@ class AuthController extends AsyncNotifier<AuthState> {
     }
   }
 
-  /// تغيير كلمة المرور الإجباري عند أول دخول.
+  /// تغيير كلمة المرور — إجباري عند أول دخول، أو من صفحة الحساب.
+  ///
+  /// [currentPassword]: عند تمريرها (صفحة الحساب) تُتحقق أولًا؛ خطأ
+  /// فيها يسجّل محاولة فاشلة في عدّاد القفل المشترك ويُسجَّل في التدقيق،
+  /// ولا يُحفظ شيء. بدونها (التغيير الإجباري بعد أول دخول) لا تُطلب،
+  /// لأن الدخول نفسه أثبت الهوية للتو.
   Future<AuthResult> changePassword(
     String newPassword,
-    String confirmation,
-  ) async {
+    String confirmation, {
+    String? currentPassword,
+  }) async {
     final user = _current.user;
     if (user == null) {
       return const AuthResult(success: false, message: 'لا يوجد حساب نشط');
@@ -233,16 +247,49 @@ class AuthController extends AsyncNotifier<AuthState> {
             'كلمة المرور يجب ألا تقل عن ${AppConstants.minPasswordLength} أحرف',
       );
     }
+    if (currentPassword != null) {
+      final matchesCurrent = await ref
+          .read(passwordServiceProvider)
+          .verify(currentPassword, user.passwordHash);
+      if (!matchesCurrent) {
+        await ref.read(userRepositoryProvider).registerFailedAttempt(user.id);
+        await ref.read(auditServiceProvider).record(
+              action: 'محاولة تغيير كلمة مرور فاشلة',
+              actor: user.username,
+              actorUserId: user.id,
+              entityType: 'user',
+              entityId: user.id,
+              details: 'كلمة المرور الحالية غير صحيحة',
+            );
+        return const AuthResult(
+          success: false,
+          message: 'كلمة المرور الحالية غير صحيحة',
+        );
+      }
+      final sameAsCurrent = await ref
+          .read(passwordServiceProvider)
+          .verify(newPassword, user.passwordHash);
+      if (sameAsCurrent) {
+        return const AuthResult(
+          success: false,
+          message: 'كلمة المرور الجديدة مطابقة للحالية',
+        );
+      }
+    }
 
     _update(_current.copyWith(busy: true, clearError: true));
     try {
       final hash = await ref.read(passwordServiceProvider).hash(newPassword);
-      await ref
-          .read(userRepositoryProvider)
-          .setPasswordHash(user.id, hash, clearMustChange: true);
+      await ref.read(userRepositoryProvider).setPasswordHash(
+            user.id,
+            hash,
+            mustChangePassword: false,
+          );
+      await ref.read(userRepositoryProvider).resetFailedAttempts(user.id);
       await ref.read(auditServiceProvider).record(
             action: 'تغيير كلمة مرور موظف',
             actor: user.username,
+            actorUserId: user.id,
             entityType: 'user',
             entityId: user.id,
             details: 'تم تغيير كلمة المرور بعد أول دخول',
@@ -327,9 +374,8 @@ class AuthController extends AsyncNotifier<AuthState> {
         return _fail(result.message ?? 'تعذّر إتمام الإعداد الأولي');
       }
 
-      await ref.read(auditServiceProvider).record(
+      await ref.read(auditServiceProvider).recordSystem(
             action: 'إعداد أولي',
-            actor: ownerUsername.trim(),
             details:
                 'تم إنشاء باسورد الأدمن و$partitionCount Partition وربط سعر الساعة',
           );
@@ -371,6 +417,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       await ref.read(auditServiceProvider).record(
             action: 'محاولة فتح الإعدادات',
             actor: _current.user?.username ?? '—',
+            actorUserId: _current.user?.id,
             details: 'باسورد الأدمن غير صحيح',
           );
       await ref.read(diagnosticsServiceProvider).log(
@@ -385,6 +432,7 @@ class AuthController extends AsyncNotifier<AuthState> {
     await ref.read(auditServiceProvider).record(
           action: 'فتح الإعدادات',
           actor: _current.user?.username ?? 'الأدمن',
+          actorUserId: _current.user?.id,
           details: 'تم فتح الإعدادات بباسورد الأدمن',
         );
     return const AuthResult(success: true);
@@ -398,6 +446,20 @@ class AuthController extends AsyncNotifier<AuthState> {
       return false;
     }
     return ref.read(passwordServiceProvider).verify(password, hash);
+  }
+
+  /// يعيد قراءة المستخدم الحالي من قاعدة البيانات ويحدّث الحالة —
+  /// بعد تغيير الاسم أو الصورة من صفحة الحساب، لتظهر فورًا في
+  /// بطاقة الترحيب والشريط العلوي بلا إعادة دخول (AC2/AC4).
+  Future<void> refreshCurrentUser() async {
+    final user = _current.user;
+    if (user == null) {
+      return;
+    }
+    final updated = await ref.read(userRepositoryProvider).findById(user.id);
+    if (updated != null) {
+      _update(_current.copyWith(user: updated));
+    }
   }
 
   /// قفل الإعدادات عند الخروج منها.
@@ -415,6 +477,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       await ref.read(auditServiceProvider).record(
             action: 'خروج',
             actor: current.user!.username,
+            actorUserId: current.user!.id,
             details: 'تسجيل خروج من النظام',
           );
     }

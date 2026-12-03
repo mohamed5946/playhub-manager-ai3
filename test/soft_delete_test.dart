@@ -84,12 +84,12 @@ void main() {
         effectiveRate: 6000,
         config: testPricing(),
       );
-      await orders.addItem(sessionId: sessionId, product: product, quantity: 2);
+      await orders.addItem(sessionId: sessionId, product: product, quantity: 2, addedByUserId: 1);
 
       final items = await orders.listForSession(sessionId);
       expect(items.length, 1);
 
-      await orders.softRemove(items.first.id, reason: 'العميل غيّر رأيه');
+      await orders.softRemove(items.first.id, reason: 'العميل غيّر رأيه', removedByUserId: 1);
 
       // السجل يحتفظ بالسطر وعلامة الحذف.
       final after = await orders.listForSession(sessionId);
@@ -123,7 +123,7 @@ void main() {
         effectiveRate: 6000,
         config: testPricing(),
       );
-      await orders.addItem(sessionId: sessionId, product: product, quantity: 2);
+      await orders.addItem(sessionId: sessionId, product: product, quantity: 2, addedByUserId: 1);
 
       expect(await orders.extrasTotal(sessionId), 1000);
 

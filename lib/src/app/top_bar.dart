@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_colors.dart';
+import '../core/widgets/user_avatar.dart';
+import '../features/account/account_screen.dart';
 import '../features/auth/auth_controller.dart';
 
 /// الشريط العلوي — الشعار واسم المستخدم المسجّل وزر الخروج.
+/// يقرأ حالة المصادقة بنفسه، فتظهر الصورة والاسم الجديدان فور
+/// تغييرهما من صفحة الحساب (AC2/AC4). النقر على شريحة المستخدم
+/// يفتح صفحة الحساب (AC1).
 class TopBar extends ConsumerWidget {
-  const TopBar({super.key, required this.userName});
-
-  final String userName;
+  const TopBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authControllerProvider).valueOrNull?.user;
+    final userName = user?.displayName ?? user?.username ?? '';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 14, 14, 0),
       child: Row(
@@ -41,28 +47,40 @@ class TopBar extends ConsumerWidget {
             ),
           ),
           const Spacer(),
-          if (userName.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.outline),
+          if (user != null)
+            GestureDetector(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AccountScreen(),
+                ),
               ),
-              child: Row(
-                children: <Widget>[
-                  const Icon(Icons.person_outline,
-                      size: 14, color: AppColors.textSecondary),
-                  const SizedBox(width: 6),
-                  Text(
-                    userName,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.outline),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    UserAvatar(
+                      photoPath: user.photoPath,
+                      displayName: userName,
+                      radius: 11,
+                      fontSize: 10,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      userName,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           IconButton(

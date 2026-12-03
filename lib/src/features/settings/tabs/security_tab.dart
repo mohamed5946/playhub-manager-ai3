@@ -68,6 +68,8 @@ class _SecurityTabState extends ConsumerState<SecurityTab> {
             actor:
                 ref.read(authControllerProvider).valueOrNull?.user?.username ??
                     '—',
+            actorUserId:
+                ref.read(authControllerProvider).valueOrNull?.user?.id,
             details: 'الباسورد الحالي غير صحيح',
           );
       return;
@@ -80,6 +82,8 @@ class _SecurityTabState extends ConsumerState<SecurityTab> {
           action: 'تغيير باسورد الأدمن',
           actor: ref.read(authControllerProvider).valueOrNull?.user?.username ??
               '—',
+          actorUserId:
+              ref.read(authControllerProvider).valueOrNull?.user?.id,
           details: 'تم تغيير باسورد الأدمن',
         );
     _current.clear();

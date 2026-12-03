@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/db/app_database.dart';
+import 'data/models/order_item.dart';
+import 'data/models/product.dart';
 import 'data/repositories/audit_repository.dart';
 import 'data/repositories/invoice_repository.dart';
 import 'data/repositories/order_repository.dart';
@@ -97,4 +99,15 @@ final backupServiceProvider = Provider<BackupService>(
     audit: ref.watch(auditServiceProvider),
     diagnostics: ref.watch(diagnosticsServiceProvider),
   ),
+);
+
+/// أصناف المنيو المفعّلة للبيع.
+final menuItemsProvider = FutureProvider<List<Product>>(
+  (Ref ref) => ref.watch(productRepositoryProvider).listActive(),
+);
+
+/// السطور النشطة (غير المحذوفة) لجلسة — تُحدَّث بـ ref.invalidate.
+final orderItemsProvider = FutureProvider.family<List<OrderItem>, int>(
+  (Ref ref, int sessionId) =>
+      ref.watch(orderRepositoryProvider).listActiveForSession(sessionId),
 );
