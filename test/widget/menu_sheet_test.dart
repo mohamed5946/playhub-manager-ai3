@@ -103,11 +103,6 @@ void main() {
     // انتظر اكتمال build() المزيّف قبل أي ضغطة — وإلا قرأ _add
     // valueOrNull قبل اكتماله فيعود الفاعل null ولا تُضاف الأصناف.
     await container.read(authControllerProvider.future);
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-      await database.close();
-    });
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('مشروبات ساخنة'), findsOneWidget);
@@ -124,6 +119,12 @@ void main() {
 
     expect(find.text('1 × شاي'), findsOneWidget);
     expect(find.textContaining('5.00'), findsWidgets);
+
+    // تنظيف داخل جسم الاختبار: مؤقت الجلسات الحيّة (كل ثانية) يجب أن
+    // يُلغى قبل رجوع الدالة، وإلا رفض _verifyInvariants الاختبار.
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+    await database.close();
 
   });
 
@@ -181,11 +182,6 @@ void main() {
     // انتظر اكتمال build() المزيّف قبل أي ضغطة — وإلا قرأ _add
     // valueOrNull قبل اكتماله فيعود الفاعل null ولا تُضاف الأصناف.
     await container.read(authControllerProvider.future);
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox());
-      container.dispose();
-      await database.close();
-    });
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
@@ -206,6 +202,10 @@ void main() {
 
     final items = await OrderRepository(database).listForSession(sessionId);
     expect(items, isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+    await database.close();
 
   });
 }
