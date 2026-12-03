@@ -244,8 +244,11 @@ jobs:
           Start-Sleep -Seconds 2
           Shot '05b-fixed-selected.png'
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
-          ClickAt ($cx + 320) ($ct + $ch - 208); Keys '1'
-          ClickAt ($cx - 320) ($ct + $ch - 208); Keys '30'
+          # NOTE: the sheet is only ~600px wide and centered — the fields sit
+          # at x ~793 (minutes) and ~487 (amount); wider clicks hit the scrim
+          # and dismiss the sheet.
+          ClickAt ($cx + 153) ($ct + 465); Keys '1'
+          ClickAt ($cx - 153) ($ct + 465); Keys '30'
           Shot '05c-fixed-filled.png'
           ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
