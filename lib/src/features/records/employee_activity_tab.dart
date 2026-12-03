@@ -9,6 +9,7 @@ import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../../data/models/audit_entry.dart';
+import '../../data/models/order_item.dart';
 import '../../data/models/user.dart';
 import '../../providers.dart';
 import '../checkout/invoice_receipt.dart';

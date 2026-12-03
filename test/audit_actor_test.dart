@@ -153,8 +153,8 @@ void main() {
 
     final today = await repository.queryByActorAndPeriod(
       actorUserIds: <int>[ownerId],
-      from: DateTime(now.year, now.month, now.day),
-      to: DateTime(now.year, now.month, now.day)
+      from: DateTime(now().year, now().month, now().day),
+      to: DateTime(now().year, now().month, now().day)
           .add(const Duration(days: 1)),
     );
     expect(today.length, 1);
