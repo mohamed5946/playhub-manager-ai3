@@ -9,15 +9,20 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
-import '../../core/widgets/stat_tile.dart';
 import '../auth/auth_controller.dart';
 import '../partitions/live_partition_state.dart';
 import '../partitions/live_sessions_controller.dart';
 import '../partitions/partition_detail_screen.dart';
 import 'dashboard_controller.dart';
+import 'device_status_donut.dart';
+import 'occupancy_bar_chart.dart';
+import 'recent_operations_card.dart';
+import 'stat_cards_row.dart';
 import 'welcome_hero_card.dart';
 
-/// لوحة التحكم — إيراد النهاردة والجلسات الشغالة والأجهزة المتاحة ونسبة الإشغال.
+/// لوحة التحكم — مثل الصورة المرجعية: صورة PS5 أعلى، ثم 4 كروت ملوّنة،
+/// ثم حالة الأجهزة (دونات) وأعلى أوقات الإشغال (أعمدة) وآخر العمليات،
+/// ثم الجلسات الشغالة الآن. كل الأرقام حقيقية من قاعدة البيانات.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key, this.onShowDevices});
 
@@ -71,7 +76,8 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1200 ? 4 : (width >= 760 ? 2 : 1);
+    final expectedProfit = stats.todayRevenue +
+        live.fold<int>(0, (sum, item) => sum + item.totalAmount);
 
     final sections = <Widget>[
       WelcomeHeroCard(
@@ -81,44 +87,9 @@ class _Body extends StatelessWidget {
         onShowDevices: onShowDevices,
       ),
       const SizedBox(height: 18),
-      GridView.count(
-        crossAxisCount: columns,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: width >= 1200 ? 1.5 : 1.7,
-        children: <Widget>[
-          StatTile(
-            label: 'إيراد النهاردة',
-            value: Money.format(stats.todayRevenue),
-            icon: Icons.payments_outlined,
-            accent: AppColors.success,
-            caption: 'فواتير: ${stats.todayInvoices}',
-          ),
-          StatTile(
-            label: 'الجلسات الشغالة',
-            value: stats.activeSessions.toString(),
-            icon: Icons.timer_outlined,
-            accent: AppColors.accent,
-            caption: 'من ${stats.totalPartitions} وحدة',
-          ),
-          StatTile(
-            label: 'الأجهزة المتاحة',
-            value: stats.availablePartitions.toString(),
-            icon: Icons.sports_esports_outlined,
-            accent: AppColors.primaryLight,
-            caption: 'جاهزة لبدء جلسة',
-          ),
-          StatTile(
-            label: 'نسبة الإشغال',
-            value: '${stats.occupancyPercent.toStringAsFixed(0)}٪',
-            icon: Icons.donut_large_outlined,
-            accent: AppColors.warning,
-            caption: 'الجلسات الشغالة الآن',
-          ),
-        ],
-      ),
+      StatCardsRow(stats: stats, expectedProfit: expectedProfit),
+      const SizedBox(height: 18),
+      _PanelsRow(stats: stats),
       const SizedBox(height: 20),
       const SectionHeader(
           title: 'الجلسات الشغالة الآن', icon: Icons.play_circle_outline),
@@ -180,6 +151,52 @@ class _Body extends StatelessWidget {
       'الأحد',
     ];
     return '${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]} ${now.year}';
+  }
+}
+
+/// صف البطاقات الثلاث: حالة الأجهزة، أوقات الإشغال، آخر العمليات.
+/// في العرض الضيق تتكدّس فوق بعضها.
+class _PanelsRow extends StatelessWidget {
+  const _PanelsRow({required this.stats});
+
+  final DashboardStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final donut = DeviceStatusDonut(
+      available: stats.availablePartitions,
+      running: stats.runningCount,
+      maintenance: stats.maintenanceCount,
+      disabled: stats.disabledCount,
+      occupancyPercent: stats.occupancyPercent,
+    );
+    final chart = OccupancyBarChart(buckets: stats.hourlyBuckets);
+    final recent = RecentOperationsCard(operations: stats.recentOperations);
+
+    if (width >= 1100) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(child: donut),
+            const SizedBox(width: 12),
+            Expanded(child: chart),
+            const SizedBox(width: 12),
+            Expanded(child: recent),
+          ],
+        ),
+      );
+    }
+    return Column(
+      children: <Widget>[
+        donut,
+        const SizedBox(height: 12),
+        chart,
+        const SizedBox(height: 12),
+        recent,
+      ],
+    );
   }
 }
 

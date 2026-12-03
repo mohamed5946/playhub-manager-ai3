@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_colors.dart';
-import '../../core/widgets/gamepad_painter.dart';
 
-/// بطاقة الترحيب أعلى لوحة التحكم — مثل لوحة التصميم المعتمدة:
-/// تحية + اسم المستخدم المسجّل + دوره، وبجانبها كونسول ويد تحكم
-/// بتوهّج أزرق على تدرّج داكن.
+/// بطاقة الترحيب أعلى لوحة التحكم — مثل الصورة المرجعية:
+/// صورة الـ PS5 الحقيقية خلفيةً، فوقها تحية + اسم المستخدم المسجّل ودوره،
+/// وشارة «متصل الآن»، وزر «عرض الأجهزة».
+/// الصورة مدمجة في التصميم بتدرّج داكن يخفي حافتها — بلا مظهر ملصوق.
 class WelcomeHeroCard extends StatelessWidget {
   const WelcomeHeroCard({
     super.key,
@@ -22,21 +22,11 @@ class WelcomeHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 760;
-
+    final initial = userName.isEmpty ? '؟' : userName.characters.first;
     return Container(
+      height: 210,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.centerRight,
-          end: Alignment.centerLeft,
-          colors: <Color>[
-            Color(0xFF16264D),
-            Color(0xFF0F1D3A),
-            Color(0xFF0B1220),
-          ],
-        ),
         border: Border.all(color: AppColors.outline),
         boxShadow: <BoxShadow>[
           BoxShadow(
@@ -48,120 +38,157 @@ class WelcomeHeroCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
+        fit: StackFit.expand,
         children: <Widget>[
-          Positioned(
-            top: -60,
-            left: -40,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.accent.withOpacity(0.16),
+          Image.asset(
+            'assets/images/dashboard_hero.jpg',
+            fit: BoxFit.cover,
+          ),
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerRight,
+                end: Alignment.centerLeft,
+                colors: <Color>[
+                  Color(0xF20B1220),
+                  Color(0xB30B1220),
+                  Color(0x400B1220),
+                  Color(0x260B1220),
+                ],
+                stops: <double>[0.0, 0.45, 0.75, 1.0],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        _greeting(),
+                Row(
+                  children: <Widget>[
+                    CircleAvatar(
+                      radius: 21,
+                      backgroundColor: AppColors.primary,
+                      child: Text(
+                        initial,
                         style: const TextStyle(
-                          color: AppColors.accent,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        userName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 24,
+                          color: Colors.white,
+                          fontSize: 19,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: AppColors.primary.withOpacity(0.4),
-                              ),
-                            ),
-                            child: Text(
-                              roleLabel,
-                              style: const TextStyle(
-                                color: AppColors.primaryLight,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          Text(
+                            userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              dateText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          Text(
+                            roleLabel,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      ElevatedButton.icon(
-                        onPressed: onShowDevices,
-                        icon: const Icon(Icons.sports_esports, size: 18),
-                        label: const Text('عرض الأجهزة'),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
                       ),
-                    ],
-                  ),
-                ),
-                if (!compact) ...<Widget>[
-                  const SizedBox(width: 16),
-                  const Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      CustomPaint(
-                        size: Size(96, 150),
-                        painter: ConsolePainter(),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: FloatingWidget(
-                          amplitude: 5,
-                          duration: Duration(milliseconds: 2400),
-                          child: CustomPaint(
-                            size: Size(150, 94),
-                            painter: GamepadPainter(),
-                          ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.success.withOpacity(0.5),
                         ),
                       ),
-                    ],
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.circle,
+                            size: 8,
+                            color: AppColors.success,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'متصل الآن',
+                            style: TextStyle(
+                              color: AppColors.success,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  _greeting(),
+                  style: const TextStyle(
+                    color: AppColors.accent,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'مرحباً بك في PlayHub Manager',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'إدارة احترافية لمحل الألعاب',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    ElevatedButton.icon(
+                      onPressed: onShowDevices,
+                      icon: const Icon(Icons.sports_esports, size: 18),
+                      label: const Text('عرض الأجهزة'),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        dateText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
