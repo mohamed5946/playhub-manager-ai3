@@ -66,7 +66,7 @@ class _Grid extends ConsumerWidget {
     return StaggeredGrid(
       itemCount: items.length,
       crossAxisCount: columns,
-      aspectRatio: width >= 1100 ? 1.45 : 1.15,
+      aspectRatio: width >= 1100 ? 1.35 : 1.15,
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
       itemBuilder: (context, index) {
         final item = items[index];
@@ -94,102 +94,109 @@ class _PartitionCard extends StatelessWidget {
           builder: (_) => PartitionDetailScreen(partitionId: partition.id),
         ),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.zero,
       borderColor: session == null ? null : color.withOpacity(0.6),
       glow: session != null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(Icons.sports_esports, size: 19, color: color),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(20),
+            ),
+            child: Image.asset(
+              'assets/images/controller_card.jpg',
+              height: 84,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Row(
                   children: <Widget>[
-                    Text(
-                      partition.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            partition.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '${partition.deviceType}${partition.deviceModel == null ? '' : ' • ${partition.deviceModel}'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      '${partition.deviceType}${partition.deviceModel == null ? '' : ' • ${partition.deviceModel}'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
+                    const SizedBox(width: 8),
+                    _StatusDot(label: status.label, color: color),
                   ],
                 ),
-              ),
-              _StatusPill(label: status.label, color: color),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (session == null) ...<Widget>[
-            const Text(
-              'لا توجد جلسة على هذا الجهاز',
-              style: TextStyle(color: AppColors.textDisabled, fontSize: 13),
-            ),
-            const Spacer(),
-            const Row(
-              children: <Widget>[
-                Icon(Icons.play_circle_outline,
-                    size: 16, color: AppColors.accent),
-                SizedBox(width: 6),
-                Text(
-                  'اضغط لبدء جلسة',
-                  style: TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(height: 10),
+                if (session == null) ...<Widget>[
+                  const Text(
+                    'لا توجد جلسة على هذا الجهاز',
+                    style:
+                        TextStyle(color: AppColors.textDisabled, fontSize: 13),
                   ),
-                ),
-              ],
-            ),
-          ] else ...<Widget>[
-            Row(
-              children: <Widget>[
-                const Icon(Icons.timer_outlined,
-                    size: 15, color: AppColors.textSecondary),
-                const SizedBox(width: 6),
-                Text(
-                  DurationText.clock(item.elapsed),
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                  const SizedBox(height: 10),
+                  const Row(
+                    children: <Widget>[
+                      Icon(Icons.play_circle_outline,
+                          size: 16, color: AppColors.accent),
+                      SizedBox(width: 6),
+                      Text(
+                        'اضغط لبدء جلسة',
+                        style: TextStyle(
+                          color: AppColors.accent,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const Spacer(),
-                if (session.status == SessionStatus.paused)
-                  const Icon(Icons.pause_circle,
-                      size: 17, color: AppColors.warning),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Expanded(
-                  child: FittedBox(
+                ] else ...<Widget>[
+                  Row(
+                    children: <Widget>[
+                      const Icon(Icons.timer_outlined,
+                          size: 15, color: AppColors.textSecondary),
+                      const SizedBox(width: 6),
+                      Text(
+                        DurationText.clock(item.elapsed),
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      if (session.status == SessionStatus.paused)
+                        const Icon(Icons.pause_circle,
+                            size: 17, color: AppColors.warning),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
@@ -201,45 +208,49 @@ class _PartitionCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'لعب ${Money.format(item.playAmount)} • طلبات ${Money.format(item.extrasAmount)}',
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 11.5),
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              'لعب ${Money.format(item.playAmount)} • طلبات ${Money.format(item.extrasAmount)}',
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: 11.5),
-            ),
-          ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.color});
+/// نقطة ملوّنة + نص الحالة — مثل بطاقة الجهاز في الصورة المرجعية.
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({required this.label, required this.color});
 
   final String label;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.5)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         ),
-      ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

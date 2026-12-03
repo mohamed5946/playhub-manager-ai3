@@ -29,14 +29,15 @@ void main() {
       (tester) async {
     final database = await pumpLogin(tester);
 
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('PlayHub Manager'), findsOneWidget);
+    expect(find.text('سجل دخولك للمتابعة'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('دخول'), findsOneWidget);
     expect(find.text('دخول برقم الموظف PIN'), findsOneWidget);
     expect(find.text('تذكرني'), findsOneWidget);
     expect(find.text('نسيت كلمة المرور؟'), findsOneWidget);
     // الشريط السفلي: الإصدار.
-    expect(find.textContaining('الإصدار'), findsOneWidget);
+    expect(find.textContaining('1.0.3'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await database.close();
@@ -49,7 +50,7 @@ void main() {
     await tester.tap(find.text('دخول'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('PlayHub Manager'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await database.close();
@@ -65,7 +66,7 @@ void main() {
     await tester.tap(find.text('دخول برقم الموظف PIN'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('دخول برقم الموظف'), findsOneWidget);
+    expect(find.text('سجل دخولك للمتابعة'), findsOneWidget);
     expect(find.text('رقم الموظف (PIN)'), findsOneWidget);
     expect(find.text('دخول بالـ PIN'), findsOneWidget);
     expect(find.text('الدخول بكلمة المرور'), findsOneWidget);

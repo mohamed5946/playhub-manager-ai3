@@ -342,16 +342,22 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.2
-          name: PlayHub Manager - Mini Max AI v1.0.2
+          tag_name: v1.0.3
+          name: PlayHub Manager - Mini Max AI v1.0.3
           prerelease: true
           files: installer/output/PlayHub Manager - Mini Max AI.exe
           body: |
-            PlayHub Manager v1.0.2 — Mini Max AI line, redesigned to the approved
-            reference boards: dark navy #0B1220, Primary Blue #4C83F6, Cyan #55C8D9,
-            Cairo font, right sidebar navigation, dashboard welcome card with the
-            logged-in user's name, new login page with a floating gamepad, POS
-            product grid, live sessions, invoices, tournaments and reports screens,
+            PlayHub Manager v1.0.3 — exact reproduction of the approved
+            reference images: login page rebuilt from the real gaming-cafe
+            photo (brand panel left, login card right, controller floating
+            gently), dashboard rebuilt from the mockup (PS5 hero photo,
+            4 colorful stat cards with real figures and day-over-day change,
+            device-status donut, occupancy bar chart, recent operations),
+            partition cards rebuilt from the device-card sample, real
+            PlayHub logo (white background removed).
+            Same features as v1.0.2: dark navy #0B1220, Primary Blue #4C83F6,
+            Cyan #55C8D9, Cairo font, right sidebar navigation, POS product
+            grid, live sessions, invoices, tournaments and reports screens,
             in-app updater, and PIN login for employees.
             Western digits (0-9) for all numbers.
             Installer is UNSIGNED — Windows SmartScreen will warn on first run; choose "Run anyway".

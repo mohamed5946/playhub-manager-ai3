@@ -2,7 +2,7 @@ name: playhub_manager
 description: "PlayHub Manager - نظام إدارة محلات الألعاب"
 publish_to: 'none'
 
-version: 1.0.2+1
+version: 1.0.3+1
 
 environment:
   sdk: ^3.5.0
@@ -43,6 +43,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/images/
 
   fonts:
     - family: Cairo

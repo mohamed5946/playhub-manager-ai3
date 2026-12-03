@@ -1,20 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/app_constants.dart';
-import '../../core/widgets/app_logo.dart';
-import '../../core/widgets/gamepad_painter.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../providers.dart';
 import 'auth_controller.dart';
 
-/// صفحة الدخول — تصميم لوحة التصميم المعتمدة:
-/// يسار: شعار PlayHub + يد تحكم طافية على منصة مضيئة + 3 مزايا.
-/// يمين: بطاقة الدخول (اسم مستخدم، كلمة مرور، دخول، نسيت كلمة
-/// المرور؟، تذكرني checkbox، دخول برقم الموظف PIN).
+/// صفحة الدخول — طبق الأصل من الصورة المرجعية 41367_4:
+/// اللوحة اليسرى: صورة مقهى الألعاب الحقيقية (الدراع على المنصة المضيئة)
+/// تطفو بهدوء وباستمرار. اللوحة اليمنى: بطاقة الدخول (اسم مستخدم، كلمة
+/// مرور، دخول، نسيت كلمة المرور؟، تذكرني checkbox، دخول برقم الموظف PIN).
 /// أسفل: شريط بالإصدار والتاريخ والوقت الحي.
+/// ملحوظة RTL: أول عنصر في الـ Row يظهر يمينًا، لذلك بطاقة الدخول أولًا
+/// ثم لوحة العلامة — فتظهر اللوحة يسارًا كما في الصورة المرجعية.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -125,7 +127,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ? _wideLayout(busy, errorMessage)
                 : _narrowLayout(busy, errorMessage),
           ),
-          _BottomBar(),
+          const _BottomBar(),
         ],
       ),
     );
@@ -135,7 +137,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(flex: 5, child: _BrandPanel()),
         Expanded(
           flex: 4,
           child: Center(
@@ -149,6 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+        const Expanded(flex: 5, child: _BrandPanel()),
       ],
     );
   }
@@ -158,26 +160,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: Column(
         children: <Widget>[
-          const _BrandHeaderCompact(),
-          const SizedBox(height: 8),
-          const SizedBox(
-            width: 260,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: <Widget>[
-                Padding(
-                  padding: EdgeInsets.only(bottom: 6),
-                  child: GlowPlatform(width: 260, height: 56),
-                ),
-                FloatingWidget(
-                  amplitude: 8,
-                  child: CustomPaint(
-                    size: Size(240, 150),
-                    painter: GamepadPainter(),
-                  ),
-                ),
-              ],
-            ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: const _FloatingBrandImage(height: 300),
           ),
           const SizedBox(height: 20),
           ConstrainedBox(
@@ -216,197 +201,77 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// اللوحة اليسرى في العرض الواسع — الشعار + اليد الطافية + المزايا.
+/// اللوحة اليسرى في العرض الواسع — صورة مقهى الألعاب الحقيقية
+/// (الدراع على المنصة المضيئة) تملأ اللوحة بالكامل وتطفو بهدوء.
 class _BrandPanel extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: <Color>[
-            Color(0xFF0B1220),
-            Color(0xFF12203D),
-            Color(0xFF0E1B33),
-          ],
-        ),
-      ),
-      child: Stack(
-        children: <Widget>[
-          // دوائر زخرفية خافتة — إحساس صالة ألعاب.
-          Positioned(
-            top: -70,
-            left: -70,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.primary.withOpacity(0.18),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -90,
-            right: -60,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.accent.withOpacity(0.14),
-              ),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(36, 40, 36, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    AppLogo(size: 52),
-                    SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'PlayHub',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        Text(
-                          'MANAGER',
-                          style: TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'إدارة صالة الألعاب — كل الأقسام في مكان واحد',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Spacer(),
-                Center(
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: <Widget>[
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 4),
-                        child: GlowPlatform(width: 360, height: 96),
-                      ),
-                      FloatingWidget(
-                        amplitude: 12,
-                        child: CustomPaint(
-                          size: Size(330, 205),
-                          painter: GamepadPainter(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Spacer(),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    _FeatureChip(
-                      icon: Icons.bar_chart_outlined,
-                      label: 'تقارير وتحليلات متقدمة',
-                    ),
-                    _FeatureChip(
-                      icon: Icons.emoji_events_outlined,
-                      label: 'بطولات وتحديات',
-                    ),
-                    _FeatureChip(
-                      icon: Icons.dashboard_customize_outlined,
-                      label: 'إدارة متكاملة لكل أقسام المحل',
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BrandHeaderCompact extends StatelessWidget {
-  const _BrandHeaderCompact();
+  const _BrandPanel();
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        AppLogo(size: 44),
-        SizedBox(width: 10),
-        Text(
-          'PlayHub Manager',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    );
+    return const _FloatingBrandImage();
   }
 }
 
-class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.icon, required this.label});
+/// صورة العلامة مع حركة طفو بطيئة وناعمة بلا أي تقطيع:
+/// إزاحة رأسية جيبية ±7 بكسل مع تكبير 1.07 حتى لا تظهر حواف الصورة أبدًا.
+class _FloatingBrandImage extends StatefulWidget {
+  const _FloatingBrandImage({this.height});
 
-  final IconData icon;
-  final String label;
+  final double? height;
+
+  @override
+  State<_FloatingBrandImage> createState() => _FloatingBrandImageState();
+}
+
+class _FloatingBrandImageState extends State<_FloatingBrandImage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.14)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 15, color: AppColors.accent),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+    final image = Image.asset(
+      'assets/images/login_brand.jpg',
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
     );
+    final floating = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final angle = _controller.value * 2 * math.pi;
+        return Transform.translate(
+          offset: Offset(0, 7 * math.sin(angle)),
+          child: Transform.scale(scale: 1.07, child: child),
+        );
+      },
+      child: image,
+    );
+    final clipped = ClipRect(child: floating);
+    final height = widget.height;
+    if (height == null) {
+      return clipped;
+    }
+    return SizedBox(height: height, child: clipped);
   }
 }
 
-/// بطاقة الدخول — نفسها في العرض الواسع والضيق.
+/// بطاقة الدخول — مثل الصورة المرجعية: حدود زرقاء متوهجة، أيقونة يد تحكم،
+/// عنوان ترحيب، ثم الحقول وزر الدخول وفاصل «أو» وزر الـ PIN.
 class _LoginCard extends StatelessWidget {
   const _LoginCard({
     required this.usernameController,
@@ -442,35 +307,75 @@ class _LoginCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.outline),
+        border: Border.all(color: AppColors.primary.withOpacity(0.45)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.25),
+            blurRadius: 26,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              pinMode ? 'دخول برقم الموظف' : 'تسجيل الدخول',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              pinMode
-                  ? 'أدخل اسم المستخدم ورقم الموظف (PIN) المكوّن من 4 إلى 6 أرقام'
-                  : 'أهلًا بعودتك — أدخل بياناتك للمتابعة',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
+            Row(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: AppColors.primaryGradient,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.sports_esports,
+                    size: 26,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'مرحباً بك في',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'PlayHub Manager',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      Text(
+                        'سجل دخولك للمتابعة',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
             TextField(
@@ -580,7 +485,25 @@ class _LoginCard extends StatelessWidget {
                 child: Text(pinMode ? 'دخول بالـ PIN' : 'دخول'),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            const Row(
+              children: <Widget>[
+                Expanded(child: Divider(color: AppColors.outline)),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'أو',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: AppColors.outline)),
+              ],
+            ),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: busy ? null : onTogglePinMode,
               icon: Icon(
@@ -601,8 +524,12 @@ class _LoginCard extends StatelessWidget {
   }
 }
 
-/// شريط سفلي: الإصدار + التاريخ والوقت الحي — أرقام غربية دائمًا.
+/// شريط سفلي — مثل الصورة المرجعية: التاريخ والوقت الحي يمينًا،
+/// «معاً .. ننجح أكثر» في المنتصف، والإصدار يسارًا.
+/// أرقام غربية دائمًا.
 class _BottomBar extends StatelessWidget {
+  const _BottomBar();
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -614,15 +541,6 @@ class _BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          const Text(
-            'الإصدار ${AppConstants.appVersion}',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
           StreamBuilder<DateTime>(
             stream: Stream<DateTime>.periodic(
               const Duration(seconds: 1),
@@ -640,6 +558,31 @@ class _BottomBar extends StatelessWidget {
                 ),
               );
             },
+          ),
+          const Expanded(
+            child: Text(
+              'معاً .. ننجح أكثر',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.emoji_events_outlined,
+            size: 14,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: 6),
+          const Text(
+            'PlayHub Manager ${AppConstants.appVersion}',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
