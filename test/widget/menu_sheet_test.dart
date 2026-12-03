@@ -9,7 +9,6 @@ import 'package:playhub_manager/src/data/models/session_type.dart';
 import 'package:playhub_manager/src/data/models/user.dart';
 import 'package:playhub_manager/src/data/models/user_role.dart';
 import 'package:playhub_manager/src/data/repositories/user_repository.dart';
-import 'package:playhub_manager/src/features/auth/auth_controller.dart';
 import 'package:playhub_manager/src/features/auth/auth_state.dart';
 import 'package:playhub_manager/src/data/repositories/order_repository.dart';
 import 'package:playhub_manager/src/data/repositories/partition_repository.dart';
@@ -40,16 +39,6 @@ Future<User> _seedSignedInUser(AppDatabase database) async {
           passwordHash: 'test-only-hash',
         );
   return (await UserRepository(database).findById(id))!;
-}
-
-/// تحكم مصادقة مزيّف يعيد مستخدمًا مسجّلًا دخوله فورًا.
-class _SignedInAuthController extends AuthController {
-  _SignedInAuthController(this.signedInUser);
-
-  final User signedInUser;
-
-  @override
-  Future<AuthState> build() async => AuthState(user: signedInUser);
 }
 
 void main() {
@@ -93,8 +82,11 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           appDatabaseProvider.overrideWithValue(database),
-          authControllerProvider
-              .overrideWith(() => _SignedInAuthController(signedIn)),
+          // قيمة جاهزة فورًا: build() المزيّف غير المتزامن لم يكن
+          // ليكتمل قبل قراءة _add لـ valueOrNull فيعود الفاعل null.
+          authControllerProvider.overrideWithValue(
+            AsyncValue<AuthState>.data(AuthState(user: signedIn)),
+          ),
         ],
         child: MaterialApp(
           home: Scaffold(body: MenuSheet(sessionId: sessionId)),
@@ -166,8 +158,11 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           appDatabaseProvider.overrideWithValue(database),
-          authControllerProvider
-              .overrideWith(() => _SignedInAuthController(signedIn)),
+          // قيمة جاهزة فورًا: build() المزيّف غير المتزامن لم يكن
+          // ليكتمل قبل قراءة _add لـ valueOrNull فيعود الفاعل null.
+          authControllerProvider.overrideWithValue(
+            AsyncValue<AuthState>.data(AuthState(user: signedIn)),
+          ),
         ],
         child: MaterialApp(
           home: Scaffold(body: MenuSheet(sessionId: sessionId)),
