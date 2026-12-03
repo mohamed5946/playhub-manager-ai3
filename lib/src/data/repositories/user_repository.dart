@@ -138,6 +138,32 @@ class UserRepository {
         .update('users', values, where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
+  /// تعيين رقم موظف (PIN) مشفّر لحساب — يُستخدم للدخول السريع.
+  Future<void> setPinHash(int id, String pinHash) async {
+    await _db.update(
+      'users',
+      <String, Object?>{
+        'pin_hash': pinHash,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
+  }
+
+  /// إلغاء رقم الموظف (PIN) من الحساب.
+  Future<void> clearPinHash(int id) async {
+    await _db.update(
+      'users',
+      <String, Object?>{
+        'pin_hash': null,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
+  }
+
   /// يسجّل محاولة فاشلة ويقفل الحساب عند تجاوز الحد.
   Future<void> registerFailedAttempt(int id) async {
     final user = await findById(id);

@@ -6,7 +6,9 @@ import 'app_colors.dart';
 class AppTheme {
   AppTheme._();
 
+  /// خط Cairo من لوحة التصميم المعتمدة — يُحمَّل من `assets/fonts`.
   static const List<String> arabicFontFallback = <String>[
+    'Cairo',
     'Segoe UI',
     'Tahoma',
     'Arial',
@@ -150,7 +152,13 @@ class AppTheme {
         borderSide: BorderSide(color: color, width: 1.2),
       );
 
-  static TextTheme _textTheme(TextTheme base) => base.copyWith(
+  static TextTheme _textTheme(TextTheme base) => base
+      .apply(
+        fontFamily: 'Cairo',
+        displayColor: AppColors.textPrimary,
+        bodyColor: AppColors.textPrimary,
+      )
+      .copyWith(
         displaySmall: const TextStyle(
           color: AppColors.textPrimary,
           fontSize: 30,

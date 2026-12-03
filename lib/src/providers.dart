@@ -8,6 +8,7 @@ import 'data/repositories/partition_repository.dart';
 import 'data/repositories/product_repository.dart';
 import 'data/repositories/session_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'data/repositories/tournament_repository.dart';
 import 'data/repositories/user_repository.dart';
 import 'data/services/audit_service.dart';
 import 'data/services/backup_service.dart';
@@ -58,6 +59,10 @@ final orderRepositoryProvider = Provider<OrderRepository>(
 
 final invoiceRepositoryProvider = Provider<InvoiceRepository>(
   (Ref ref) => InvoiceRepository(ref.watch(appDatabaseProvider)),
+);
+
+final tournamentRepositoryProvider = Provider<TournamentRepository>(
+  (Ref ref) => TournamentRepository(ref.watch(appDatabaseProvider)),
 );
 
 final auditRepositoryProvider = Provider<AuditRepository>(

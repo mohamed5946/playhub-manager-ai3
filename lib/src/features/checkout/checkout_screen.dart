@@ -257,7 +257,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 Expanded(
                   child: AppTextField(
                     controller: _discount,
-                    label: 'قيمة الخصم (ج.م)',
+                    label: 'قيمة الخصم (EGP)',
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => setState(() {}),
@@ -267,7 +267,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 Expanded(
                   child: AppTextField(
                     controller: _additional,
-                    label: 'إضافات (ج.م)',
+                    label: 'إضافات (EGP)',
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => setState(() {}),
@@ -518,7 +518,7 @@ class _PaymentFields extends StatelessWidget {
             Expanded(
               child: AppTextField(
                 controller: cashController,
-                label: 'نقدي (ج.م)',
+                label: 'نقدي (EGP)',
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) => onChanged(),
@@ -528,7 +528,7 @@ class _PaymentFields extends StatelessWidget {
             Expanded(
               child: AppTextField(
                 controller: electronicController,
-                label: 'إلكتروني (ج.م)',
+                label: 'إلكتروني (EGP)',
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) => onChanged(),
@@ -540,8 +540,8 @@ class _PaymentFields extends StatelessWidget {
     }
 
     final label = method == PaymentMethod.cash
-        ? 'المدفوع نقديًا (ج.م)'
-        : 'المدفوع إلكترونيًا (ج.م)';
+        ? 'المدفوع نقديًا (EGP)'
+        : 'المدفوع إلكترونيًا (EGP)';
     return GlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(

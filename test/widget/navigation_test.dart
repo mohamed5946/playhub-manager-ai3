@@ -1,22 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:playhub_manager/src/core/widgets/floating_nav_bar.dart';
 import 'package:playhub_manager/src/core/widgets/staggered_entrance.dart';
+import 'package:playhub_manager/src/features/navigation/nav_destinations.dart';
+import 'package:playhub_manager/src/features/navigation/side_nav_bar.dart';
 
 void main() {
-  testWidgets('شريط التنقل يعرض كل العناصر وينقل الاختيار', (tester) async {
+  testWidgets('القايمة الجانبية تعرض كل الوجهات وتنقل الاختيار',
+      (tester) async {
     var selected = 0;
+    var updatesOpened = false;
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: FloatingNavBar(
-            items: const <NavItem>[
-              NavItem(icon: Icons.dashboard_outlined, label: 'لوحة التحكم'),
-              NavItem(icon: Icons.sports_esports_outlined, label: 'الأجهزة'),
+          body: SideNavBar(
+            destinations: const <NavDestination>[
+              NavDestination(
+                id: 'dashboard',
+                icon: Icons.dashboard_outlined,
+                label: 'لوحة التحكم',
+              ),
+              NavDestination(
+                id: 'partitions',
+                icon: Icons.sports_esports_outlined,
+                label: 'الأجهزة',
+              ),
+              NavDestination(
+                id: 'settings',
+                icon: Icons.tune,
+                label: 'الإعدادات',
+              ),
             ],
             currentIndex: selected,
-            onTap: (index) => selected = index,
+            onSelect: (index) => selected = index,
+            onOpenUpdates: () => updatesOpened = true,
           ),
         ),
       ),
@@ -25,13 +42,38 @@ void main() {
 
     expect(find.text('لوحة التحكم'), findsOneWidget);
     expect(find.text('الأجهزة'), findsOneWidget);
+    expect(find.text('الإعدادات'), findsOneWidget);
+    expect(find.text('التحديثات'), findsOneWidget);
 
     await tester.tap(find.text('الأجهزة'));
     await tester.pump(const Duration(milliseconds: 300));
-
     expect(selected, 1);
 
+    await tester.tap(find.text('التحديثات'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(updatesOpened, isTrue);
+
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('قائمة الوجهات تشمل الشاشات التسع بالترتيب المعتمد',
+      (tester) async {
+    expect(navDestinations.length, 9);
+    expect(
+      navDestinations.map((item) => item.id).toList(),
+      <String>[
+        'dashboard',
+        'partitions',
+        'sessions',
+        'invoices',
+        'products',
+        'tournaments',
+        'reports',
+        'records',
+        'settings',
+      ],
+    );
+    expect(navDestinations.last.ownerOnly, isTrue);
   });
 
   testWidgets('الحركة المتدرجة تُظهر العنصر بعد انتهائها', (tester) async {

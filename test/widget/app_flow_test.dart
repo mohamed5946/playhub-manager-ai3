@@ -79,7 +79,7 @@ void main() {
     // الخطوة الثانية: عدد الـ Partitions وسعر الساعة.
     expect(find.text('عدد الـ Partitions التي يبدأ بها المحل'), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'سعر ساعة اللعب الفردي (ج.م)').first,
+      find.widgetWithText(TextFormField, 'سعر ساعة اللعب الفردي (EGP)').first,
       '60',
     );
     await tester.tap(find.text('التالي'));

@@ -140,7 +140,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                   const SizedBox(height: 14),
                   AppTextField(
                     controller: _rate,
-                    label: 'سعر الساعة (ج.م)',
+                    label: 'سعر الساعة (EGP)',
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -178,7 +178,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                       Expanded(
                         child: AppTextField(
                           controller: _minAmount,
-                          label: 'أقل مبلغ (ج.م)',
+                          label: 'أقل مبلغ (EGP)',
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -228,7 +228,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                     if (_groupMode == GroupPlayMode.fixedAmount)
                       AppTextField(
                         controller: _groupAmount,
-                        label: 'مبلغ إضافي لكل لاعب (ج.م/ساعة)',
+                        label: 'مبلغ إضافي لكل لاعب (EGP/ساعة)',
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
@@ -244,7 +244,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                     if (_groupMode == GroupPlayMode.independentRate)
                       AppTextField(
                         controller: _groupRate,
-                        label: 'سعر ساعة مستقل لكل لاعب (ج.م)',
+                        label: 'سعر ساعة مستقل لكل لاعب (EGP)',
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),

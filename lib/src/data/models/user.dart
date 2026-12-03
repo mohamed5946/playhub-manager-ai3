@@ -12,6 +12,7 @@ class User {
     required this.isActive,
     required this.failedAttempts,
     required this.createdAt,
+    this.pinHash,
     this.lockedUntil,
     this.lastLoginAt,
   });
@@ -21,6 +22,9 @@ class User {
   final String displayName;
   final UserRole role;
   final String passwordHash;
+
+  /// بصمة رقم الموظف (PIN) المشفّرة — null تعني لم يُعيَّن PIN بعد.
+  final String? pinHash;
   final bool mustChangePassword;
   final bool isActive;
   final int failedAttempts;
@@ -37,6 +41,7 @@ class User {
         displayName: (map['display_name'] as String?) ?? '',
         role: UserRole.fromName(map['role'] as String),
         passwordHash: map['password_hash'] as String,
+        pinHash: map['pin_hash'] as String?,
         mustChangePassword: (map['must_change_password'] as int? ?? 0) == 1,
         isActive: (map['is_active'] as int? ?? 1) == 1,
         failedAttempts: (map['failed_attempts'] as int? ?? 0),
@@ -55,6 +60,7 @@ class User {
         'display_name': displayName,
         'role': role.name,
         'password_hash': passwordHash,
+        'pin_hash': pinHash,
         'must_change_password': mustChangePassword ? 1 : 0,
         'is_active': isActive ? 1 : 0,
         'failed_attempts': failedAttempts,

@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/app_colors.dart';
-import '../core/widgets/floating_nav_bar.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/invoices/invoices_screen.dart';
+import '../features/navigation/nav_destinations.dart';
+import '../features/navigation/side_nav_bar.dart';
 import '../features/partitions/partitions_screen.dart';
+import '../features/products/products_screen.dart';
 import '../features/records/records_screen.dart';
+import '../features/reports/reports_screen.dart';
+import '../features/sessions/sessions_screen.dart';
+import '../features/settings/settings_providers.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/tournaments/tournaments_screen.dart';
+import 'top_bar.dart';
 
-/// الهيكل الرئيسي — شريط تنقل سفلي عائم وشاشات معلّقة.
+/// الهيكل الرئيسي — قايمة جانبية يمنى وشاشات معلّقة.
+///
+/// في اتجاه RTL يأتي أول عنصر في الـ Row على اليمين، فالقايمة
+/// الجانبية أول عنصر فتظهر على اليمين دائمًا.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -28,117 +38,105 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     setState(() => _index = index);
   }
 
+  void _openUpdates() {
+    // يُقرأ هنا بـ read لأن هذه دالة رد فعل (callback) لا build.
+    final user = ref.read(authControllerProvider).valueOrNull?.user;
+    final isOwner = user?.role.canManageSettings ?? false;
+    final destinations = navDestinations
+        .where((item) => !item.ownerOnly || isOwner)
+        .toList();
+    final settingsIndex =
+        destinations.indexWhere((item) => item.id == 'settings');
+    if (settingsIndex < 0) {
+      return;
+    }
+    ref.read(settingsTabProvider.notifier).state =
+        SettingsScreen.updatesTabIndex;
+    _select(settingsIndex);
+  }
+
+  List<NavDestination> _visibleDestinations() {
+    final user = ref.watch(authControllerProvider).valueOrNull?.user;
+    final isOwner = user?.role.canManageSettings ?? false;
+    return navDestinations
+        .where((item) => !item.ownerOnly || isOwner)
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).valueOrNull?.user;
-    final isOwner = user?.role.canManageSettings ?? false;
-
-    final items = <NavItem>[
-      const NavItem(icon: Icons.space_dashboard_outlined, label: 'لوحة التحكم'),
-      const NavItem(icon: Icons.sports_esports_outlined, label: 'الأجهزة'),
-      const NavItem(icon: Icons.receipt_long_outlined, label: 'السجلات'),
-      if (isOwner) const NavItem(icon: Icons.tune, label: 'الإعدادات'),
-    ];
+    final destinations = _visibleDestinations();
+    final index = _index.clamp(0, destinations.length - 1);
 
     return Scaffold(
-      body: Column(
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _TopBar(userName: user?.displayName ?? user?.username ?? ''),
+          SideNavBar(
+            destinations: destinations,
+            currentIndex: index,
+            onSelect: _select,
+            onOpenUpdates: _openUpdates,
+          ),
           Expanded(
-            child: IndexedStack(
-              index: _index,
+            child: Column(
               children: <Widget>[
-                const DashboardScreen(),
-                const PartitionsScreen(),
-                const RecordsScreen(),
-                if (isOwner) const SettingsScreen(),
+                TopBar(userName: user?.displayName ?? user?.username ?? ''),
+                Expanded(
+                  child: IndexedStack(
+                    index: index,
+                    children: <Widget>[
+                      for (final destination in destinations)
+                        _screenFor(destination.id),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: FloatingNavBar(
-          items: items,
-          currentIndex: _index.clamp(0, items.length - 1),
-          onTap: _select,
-        ),
-      ),
     );
   }
-}
 
-class _TopBar extends ConsumerWidget {
-  const _TopBar({required this.userName});
-
-  final String userName;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 14, 14, 0),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: <Color>[AppColors.primary, AppColors.accent],
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.sports_esports,
-              size: 18,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Text(
-            'PlayHub Manager',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const Spacer(),
-          if (userName.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.outline),
-              ),
-              child: Row(
-                children: <Widget>[
-                  const Icon(Icons.person_outline,
-                      size: 14, color: AppColors.textSecondary),
-                  const SizedBox(width: 6),
-                  Text(
-                    userName,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          IconButton(
-            tooltip: 'تسجيل الخروج',
-            onPressed: () async {
-              await ref.read(authControllerProvider.notifier).signOut();
-            },
-            icon: const Icon(Icons.logout, size: 19),
-            color: AppColors.textSecondary,
-          ),
-        ],
-      ),
-    );
+  Widget _screenFor(String id) {
+    switch (id) {
+      case 'dashboard':
+        return DashboardScreen(
+          onShowDevices: () {
+            // رد فعل من زر — يُقرأ بـ read لا watch.
+            final currentUser =
+                ref.read(authControllerProvider).valueOrNull?.user;
+            final isOwner = currentUser?.role.canManageSettings ?? false;
+            final visible = navDestinations
+                .where((item) => !item.ownerOnly || isOwner)
+                .toList();
+            final partitionsIndex =
+                visible.indexWhere((item) => item.id == 'partitions');
+            if (partitionsIndex >= 0) {
+              _select(partitionsIndex);
+            }
+          },
+        );
+      case 'partitions':
+        return const PartitionsScreen();
+      case 'sessions':
+        return const SessionsScreen();
+      case 'invoices':
+        return const InvoicesScreen();
+      case 'products':
+        return const ProductsScreen();
+      case 'tournaments':
+        return const TournamentsScreen();
+      case 'reports':
+        return const ReportsScreen();
+      case 'records':
+        return const RecordsScreen();
+      case 'settings':
+        return const SettingsScreen();
+      default:
+        return const DashboardScreen();
+    }
   }
 }

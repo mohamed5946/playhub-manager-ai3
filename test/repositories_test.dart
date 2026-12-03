@@ -224,7 +224,7 @@ void main() {
         actor: 'المالك',
         entityType: 'product',
         entityId: 1,
-        details: 'شاي — 5 ج.م',
+        details: 'شاي — 5 EGP',
       );
 
       final entries = await audit.recent();

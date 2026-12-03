@@ -122,7 +122,7 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
                 Expanded(
                   child: AppTextField(
                     controller: _price,
-                    label: 'سعر البيع (ج.م)',
+                    label: 'سعر البيع (EGP)',
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),

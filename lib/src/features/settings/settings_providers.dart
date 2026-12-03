@@ -15,6 +15,10 @@ final userListProvider = FutureProvider<List<User>>(
   (Ref ref) => ref.watch(userRepositoryProvider).listUsers(),
 );
 
+/// التبويب المفتوح داخل الإعدادات — يتيح للقايمة الجانبية
+/// فتح تبويب محدد (مثل التحديثات) مباشرة.
+final settingsTabProvider = StateProvider<int>((Ref ref) => 0);
+
 /// إعدادات المحل المحفوظة.
 final appSettingsProvider = FutureProvider<AppSettings>(
   (Ref ref) => ref.watch(settingsRepositoryProvider).loadAppSettings(),

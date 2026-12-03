@@ -8,8 +8,10 @@ import '../../core/widgets/app_background.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/staggered_entrance.dart';
 import '../auth/auth_controller.dart';
+import '../updates/updates_tab.dart';
 import 'admin_unlock_dialog.dart';
 import 'pricing_controller.dart';
+import 'settings_providers.dart';
 import 'tabs/backup_tab.dart';
 import 'tabs/employees_tab.dart';
 import 'tabs/partitions_tab.dart';
@@ -21,6 +23,9 @@ import 'tabs/shop_tab.dart';
 /// إعدادات الأدمن — لا تظهر لأي موظف، ومفتوحة بباسورد الأدمن فقط.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  /// ترتيب تبويب التحديثات — تستخدمه القايمة الجانبية لفتحه مباشرة.
+  static const int updatesTabIndex = 7;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -127,60 +132,96 @@ class _Locked extends StatelessWidget {
   }
 }
 
-class _Tabs extends StatelessWidget {
+class _Tabs extends ConsumerStatefulWidget {
   const _Tabs();
 
   @override
+  ConsumerState<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends ConsumerState<_Tabs>
+    with SingleTickerProviderStateMixin {
+  static const int _tabCount = 8;
+  late final TabController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = ref.read(settingsTabProvider).clamp(0, _tabCount - 1);
+    _controller = TabController(length: _tabCount, vsync: this, initialIndex: initial);
+    _controller.addListener(() {
+      if (!_controller.indexIsChanging) {
+        ref.read(settingsTabProvider.notifier).state = _controller.index;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const DefaultTabController(
-      length: 7,
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.tune, size: 19, color: AppColors.accent),
-                SizedBox(width: 10),
-                Text(
-                  'إعدادات الأدمن',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+    final requestedTab = ref.watch(settingsTabProvider);
+    if (requestedTab != _controller.index) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controller.index != requestedTab) {
+          _controller.animateTo(requestedTab.clamp(0, _tabCount - 1));
+        }
+      });
+    }
+    return Column(
+      children: <Widget>[
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.tune, size: 19, color: AppColors.accent),
+              SizedBox(width: 10),
+              Text(
+                'إعدادات الأدمن',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
                 ),
-              ],
-            ),
-          ),
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: <Widget>[
-              Tab(text: 'المنتجات'),
-              Tab(text: 'أسعار اللعب'),
-              Tab(text: 'الأجهزة'),
-              Tab(text: 'الموظفون'),
-              Tab(text: 'المحل'),
-              Tab(text: 'الأمان والتدقيق'),
-              Tab(text: 'النسخ الاحتياطي'),
+              ),
             ],
           ),
-          Expanded(
-            child: TabBarView(
-              children: <Widget>[
-                ProductsTab(),
-                PricingTab(),
-                PartitionsTab(),
-                EmployeesTab(),
-                ShopTab(),
-                SecurityTab(),
-                BackupTab(),
-              ],
-            ),
+        ),
+        TabBar(
+          controller: _controller,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: const <Widget>[
+            Tab(text: 'المنتجات'),
+            Tab(text: 'أسعار اللعب'),
+            Tab(text: 'الأجهزة'),
+            Tab(text: 'الموظفون'),
+            Tab(text: 'المحل'),
+            Tab(text: 'الأمان والتدقيق'),
+            Tab(text: 'النسخ الاحتياطي'),
+            Tab(text: 'التحديثات'),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _controller,
+            children: const <Widget>[
+              ProductsTab(),
+              PricingTab(),
+              PartitionsTab(),
+              EmployeesTab(),
+              ShopTab(),
+              SecurityTab(),
+              BackupTab(),
+              UpdatesTab(),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
