@@ -71,10 +71,10 @@ int compareVersions(String a, String b) {
 /// وكل فحص وتنزيل وتثبيت يُسجَّل في التدقيق (W-21).
 class UpdateService {
   static const String releasesApi =
-      'https://api.github.com/repos/mohamed5946/playhub-manager-ai3/releases/latest';
+      'https://api.github.com/repos/mohamed5946/playhub-manager-ai3/releases';
 
   /// اسم ملف المثبّت بالضبط كما ينشره GitHub — لا أول ملف exe يقابلنا.
-  static const String installerFileName = 'PlayHub Manager - Mini Max AI.exe';
+  static const String installerFileName = 'PlayHub.Manager.-.Mini.Max.AI.exe';
 
   final HttpClient _client;
   final AuditService? _audit;
@@ -108,7 +108,16 @@ class UpdateService {
         );
       }
       final body = await response.transform(utf8.decoder).join();
-      json = jsonDecode(body) as Map<String, Object?>;
+      // قائمة الإصدارات — الأحدث أولًا، وتشمل الإصدارات التجريبية
+      // (prereleases) التي يتجاهلها مسار /releases/latest.
+      final releases = jsonDecode(body) as List<Object?>;
+      if (releases.isEmpty) {
+        return const UpdateCheckResult(
+          status: UpdateCheckStatus.noAsset,
+          message: 'لا يوجد إصدار منشور',
+        );
+      }
+      json = releases.first as Map<String, Object?>;
     } on SocketException {
       return const UpdateCheckResult(
         status: UpdateCheckStatus.offline,
