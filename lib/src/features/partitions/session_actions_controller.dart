@@ -32,6 +32,7 @@ class SessionActionsController extends Notifier<void> {
     int? fixedMinutes,
     int? fixedAmount,
     String? customerName,
+    String? customerMobile,
   }) async {
     final diagnostics = ref.read(diagnosticsServiceProvider);
     try {
@@ -101,8 +102,18 @@ class SessionActionsController extends Notifier<void> {
               fixedMinutes: fixedMinutes,
               fixedAmount: fixedAmount,
               customerName: customerName,
+              customerMobile: customerMobile,
               executor: txn,
             );
+        // جوال العميل يسجّل زيارة في برنامج الولاء — في المعاملة
+        // نفسها حتى لا تُحفظ جلسة بلا زيارتها.
+        if (customerMobile != null && customerMobile.trim().isNotEmpty) {
+          await ref.read(customerRepositoryProvider).recordVisit(
+                mobile: customerMobile,
+                name: customerName,
+                executor: txn,
+              );
+        }
         await ref.read(auditServiceProvider).record(
               action: 'بدء جلسة',
               entityType: 'session',

@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_text_field.dart';
-import '../../core/widgets/glass_card.dart';
-import '../../data/models/session_type.dart';
-import '../../providers.dart';
 import '../../core/widgets/gradient_button.dart';
+import '../../core/widgets/glass_card.dart';
+import '../../data/models/customer.dart';
+import '../../data/models/session_type.dart';
+import '../../data/repositories/customer_repository.dart';
+import '../../providers.dart';
 
 /// طلب بدء جلسة بما يختاره الموظف.
 class StartSessionRequest {
@@ -17,6 +19,7 @@ class StartSessionRequest {
     this.fixedMinutes,
     this.fixedAmount,
     this.customerName,
+    this.customerMobile,
   });
 
   final SessionType sessionType;
@@ -29,6 +32,9 @@ class StartSessionRequest {
   final int? fixedAmount;
 
   final String? customerName;
+
+  /// جوال العميل في برنامج الولاء — اختياري مثل الاسم تمامًا.
+  final String? customerMobile;
 }
 
 /// اختيار نوع الجلسة وإعدادها قبل البدء.
@@ -56,6 +62,13 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
   final TextEditingController _fixedMinutes = TextEditingController();
   final TextEditingController _fixedAmount = TextEditingController();
   final TextEditingController _customerName = TextEditingController();
+  final TextEditingController _customerMobile = TextEditingController();
+
+  /// العميل العائد المطابق للجوال المكتوب — null لو الجوال جديد أو فارغ.
+  Customer? _matchedCustomer;
+
+  /// رقم آخر بحث عن جوال — نتائج بحث أقدم تُتجاهل.
+  int _mobileLookupId = 0;
 
   int _minAmount = 0;
   String? _error;
@@ -78,7 +91,42 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
     _fixedMinutes.dispose();
     _fixedAmount.dispose();
     _customerName.dispose();
+    _customerMobile.dispose();
     super.dispose();
+  }
+
+  /// مطابقة الجوال بعملاء الولاء لحظة الكتابة: عميل عائد يُملأ
+  /// اسمه (لو الحقل فارغ) وتظهر زياراته؛ جوال جديد يبقى بلا مطابقة.
+  Future<void> _lookupMobile(String raw) async {
+    final lookupId = ++_mobileLookupId;
+    final mobile = normalizeCustomerMobile(raw);
+    if (mobile.isEmpty) {
+      if (mounted && lookupId == _mobileLookupId) {
+        setState(() => _matchedCustomer = null);
+      }
+      return;
+    }
+    final matched =
+        await ref.read(customerRepositoryProvider).findByMobile(mobile);
+    if (!mounted || lookupId != _mobileLookupId) {
+      return;
+    }
+    setState(() {
+      _matchedCustomer = matched;
+      if (matched != null && _customerName.text.trim().isEmpty) {
+        _customerName.text = matched.name;
+      }
+    });
+  }
+
+  String? get _mobileOrNull {
+    final mobile = normalizeCustomerMobile(_customerMobile.text);
+    return mobile.isEmpty ? null : mobile;
+  }
+
+  String? get _nameOrNull {
+    final name = _customerName.text.trim();
+    return name.isEmpty ? null : name;
   }
 
   void _submit() {
@@ -108,9 +156,8 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
           players: _players,
           fixedMinutes: minutes,
           fixedAmount: amount,
-          customerName: _customerName.text.trim().isEmpty
-              ? null
-              : _customerName.text.trim(),
+          customerName: _nameOrNull,
+          customerMobile: _mobileOrNull,
         ),
       );
       return;
@@ -119,9 +166,8 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
       StartSessionRequest(
         sessionType: _type,
         players: _players,
-        customerName: _customerName.text.trim().isEmpty
-            ? null
-            : _customerName.text.trim(),
+        customerName: _nameOrNull,
+        customerMobile: _mobileOrNull,
       ),
     );
   }
@@ -196,7 +242,7 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
               ),
               const SizedBox(height: 8),
               Text(
-                'الحساب يقف عند المدة المحددة ولا يكمل بالساعة بعدها، وتبقى الجلسة مفتوحة حتى إنهائها ودفعها.'
+                'بعد المدة المحددة يُحسَب وقت إضافي ببلوكات 15 دقيقة بدأت — كل بلوك = سعر الساعة ÷ 4 مقربًا لأقرب جنيه، والجلسة تستمر حتى إنهائها ودفعها.'
                 '${_minAmount > 0 ? ' الحد الأدنى لسعر المدة: ${Money.format(_minAmount)}.' : ''}',
                 style: const TextStyle(
                   color: AppColors.textDisabled,
@@ -211,6 +257,45 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
               label: 'اسم العميل (اختياري)',
               icon: Icons.person_outline,
             ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _customerMobile,
+              label: 'جوال العميل (اختياري)',
+              hint: 'لمطابقة عميل عائد في برنامج الولاء',
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+              onChanged: _lookupMobile,
+            ),
+            if (_matchedCustomer != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.verified_outlined,
+                    size: 16,
+                    color: AppColors.success,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'عميل عائد — ${_matchedCustomer!.visits} زيارة',
+                    style: const TextStyle(
+                      color: AppColors.success,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (_mobileOrNull != null) ...<Widget>[
+              const SizedBox(height: 8),
+              const Text(
+                'عميل جديد — سيُسجَّل في برنامج الولاء بهذا الجوال.',
+                style: TextStyle(
+                  color: AppColors.textDisabled,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
             if (_error != null) ...<Widget>[
               const SizedBox(height: 12),
               Text(

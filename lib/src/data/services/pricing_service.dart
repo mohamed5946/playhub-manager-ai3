@@ -10,7 +10,10 @@ class SessionCharge {
     required this.elapsed,
     required this.billedMinutes,
     required this.playAmount,
-    this.fixedTimeEnded = false,
+    required this.basePlayAmount,
+    this.overtimeMinutes = 0,
+    this.overtimeAmountPiasters = 0,
+    this.isOvertime = false,
   });
 
   /// المدة الفعلية منذ بدء الجلسة حتى الآن.
@@ -19,11 +22,22 @@ class SessionCharge {
   /// الدقائق التي تُحتسب في الفاتورة بعد التقريب.
   final int billedMinutes;
 
-  /// مبلغ اللعب المستحق بالأقروش.
+  /// مبلغ اللعب المستحق بالأقروش — السعر الأساسي + الوقت الإضافي (لو حُصّل).
   final int playAmount;
 
-  /// انتهت المدة المحددة للجلسة الثابتة — الحساب لا يكمل بعدها.
-  final bool fixedTimeEnded;
+  /// السعر الأساسي للجلسة بالأقروش — سعر المدة المحجوزة للثابتة،
+  /// أو مبلغ الساعة للجلسة المفتوحة؛ بلا وقت إضافي.
+  final int basePlayAmount;
+
+  /// دقائق الوقت الإضافي الكاملة بعد المدة المحجوزة (0 للجلسة المفتوحة).
+  final int overtimeMinutes;
+
+  /// مبلغ الوقت الإضافي بالأقروش (0 لو لا يوجد).
+  final int overtimeAmountPiasters;
+
+  /// تجاوزت الجلسة الثابتة مدتها المحجوزة — تستمر وتتراكم عليها
+  /// زيادة، لا تتوقف ولا يُجمَّد حسابها.
+  final bool isOvertime;
 }
 
 /// حساب سعر الساعة وقواعد التقريب حسب سياسة الأدمن.
@@ -54,8 +68,10 @@ class PricingService {
 
   /// يحسب المدة المستحقة ومبلغ اللعب لجلسة مفتوحة.
   ///
-  /// الجلسة الثابتة (ثابتة المدة): الحساب يقف عند `fixedMinutes` ولا يكمل
-  /// بالساعة بعدها، ويظل سعرها هو `fixedAmount` مهما تجاوزت المدة.
+  /// الجلسة الثابتة (ثابتة المدة): سعرها الأساسي هو `fixedAmount`
+  /// مهما طالت، وما يتجاوز المدة المحجوزة يُحسَب وقتًا إضافيًا
+  /// ببلوكات 15 دقيقة بدأت — كل بلوك = سعر الساعة ÷ 4 مقربًا
+  /// لفوق إلى أقرب جنيه. الجلسة لا تتوقف ولا يُجمَّد حسابها.
   SessionCharge charge({
     required DateTime startedAt,
     required DateTime now,
@@ -84,12 +100,32 @@ class PricingService {
       billed = minMinutes;
     }
 
-    var fixedTimeEnded = false;
-    if (fixedMinutes != null && fixedMinutes > 0) {
-      // انتهت المدة المحددة: يتوقف العدّاد عند هذا الحد ولا يُحسب ما بعده.
-      fixedTimeEnded = elapsed.inSeconds >= fixedMinutes * 60;
-      if (billed > fixedMinutes) {
-        billed = fixedMinutes;
+    final hasFixedPrice =
+        fixedMinutes != null && fixedMinutes > 0 && fixedAmount != null;
+    var overtimeMinutes = 0;
+    var overtimeAmount = 0;
+    var isOvertime = false;
+    if (hasFixedPrice) {
+      // الوقت الإضافي يُحسَب من الدقائق الكاملة بعد المدة المحجوزة،
+      // والوقت المتوقف لا يتراكم عليه شيء لأن `elapsed` مستبعد منه.
+      overtimeMinutes = elapsed.inMinutes - fixedMinutes;
+      if (overtimeMinutes < 0) {
+        overtimeMinutes = 0;
+      }
+      if (overtimeMinutes > 0) {
+        isOvertime = true;
+        // بلوكات بدأت: دقيقة واحدة زيادة = بلوك كامل.
+        final blocks = Money.ceilDiv(overtimeMinutes, 15);
+        // سعر البلوك = سعر الساعة ÷ 4، مقربًا لفوق إلى أقرب جنيه.
+        final blockPrice =
+            Money.ceilDiv(Money.ceilDiv(effectiveHourlyRate, 4), 100) * 100;
+        overtimeAmount = blocks * blockPrice;
+      }
+      // المدة المحاسَب عليها في الثابتة هي الدقائق الفعلية الكاملة —
+      // خطوة التقريب لا تؤثر في سعر المدة ولا في بلوكات الزيادة.
+      billed = elapsed.inMinutes;
+      if (billed < minMinutes) {
+        billed = minMinutes;
       }
     }
 
@@ -108,8 +144,11 @@ class PricingService {
     return SessionCharge(
       elapsed: elapsed,
       billedMinutes: billed,
-      playAmount: Money.clampAtZero(amount),
-      fixedTimeEnded: fixedTimeEnded,
+      playAmount: Money.clampAtZero(amount + overtimeAmount),
+      basePlayAmount: Money.clampAtZero(amount),
+      overtimeMinutes: overtimeMinutes,
+      overtimeAmountPiasters: overtimeAmount,
+      isOvertime: isOvertime,
     );
   }
 }

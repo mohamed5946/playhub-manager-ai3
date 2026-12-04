@@ -287,10 +287,11 @@ jobs:
           ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
           Shot '06-session-started.png'
-          # Wait for the 1-minute Fixed session to expire, then the banner shows.
-          Write-Host 'Waiting 75s for the Fixed session to expire...'
+          # Wait for the 1-minute Fixed session to pass its booked time,
+          # then the overtime alert shows on the card.
+          Write-Host 'Waiting 75s for the Fixed session to pass its booked time...'
           Start-Sleep -Seconds 75
-          Shot '07-expired-chip.png'
+          Shot '07-overtime-alert.png'
           # Back to the partitions grid.
           ClickAt ($cl + $cw - 28) ($ct + 28)
           Start-Sleep -Seconds 2

@@ -49,11 +49,11 @@ void main() {
 
   testWidgets('وجهة حول البرنامج قبل أدوات المطور وظاهرة لغير المالك',
       (tester) async {
-    expect(navDestinations.length, 11);
-    // أدوات المطور آخر وجهة (مقفلة بكود الدعوة)؛ حول البرنامج قبلها
-    // مباشرة ومفتوحة لكل الموظفين بلا كود.
-    expect(navDestinations.last.id, 'devtools');
-    expect(navDestinations.last.ownerOnly, isFalse);
+    expect(navDestinations.length, 12);
+    // أدوات المطور قبل العملاء (وجهة المالك الأخيرة)؛ حول البرنامج
+    // قبلها مباشرة ومفتوحة لكل الموظفين بلا كود.
+    expect(navDestinations.last.id, 'customers');
+    expect(navDestinations.last.ownerOnly, isTrue);
     final about = navDestinations.firstWhere((item) => item.id == 'about');
     expect(navDestinations.indexOf(about), 9);
     expect(about.ownerOnly, isFalse);

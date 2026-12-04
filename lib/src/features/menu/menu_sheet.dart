@@ -13,7 +13,6 @@ import '../../data/models/product.dart';
 import '../../data/models/product_category.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
-import '../partitions/live_partition_state.dart';
 import '../partitions/live_sessions_controller.dart';
 import '../shared/deletion_reason_dialog.dart';
 import 'products_controller.dart';
@@ -52,24 +51,7 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
     });
   }
 
-  /// هل انتهت المدة المحددة للجلسة الثابتة؟ عندها يُمنع إضافة أصناف جديدة.
-  bool get _timeEnded {
-    final live = ref.watch(liveSessionsProvider).valueOrNull ??
-        const <LivePartitionState>[];
-    for (final item in live) {
-      if (item.session?.id == widget.sessionId) {
-        return item.fixedTimeEnded;
-      }
-    }
-    return false;
-  }
-
   Future<void> _add(Product product) async {
-    if (_timeEnded) {
-      _showMessage('انتهت المدة المحددة للجلسة — لا يمكن إضافة أصناف جديدة.',
-          type: AppToastType.warning);
-      return;
-    }
     final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
     if (actorId == null) {
       _showMessage('لا يوجد مستخدم نشط', type: AppToastType.error);
@@ -209,7 +191,6 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
   @override
   Widget build(BuildContext context) {
     final products = ref.watch(productsProvider);
-    final timeEnded = _timeEnded;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -252,11 +233,6 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
                   ],
                 ),
               ),
-              if (timeEnded)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-                  child: _TimeEndedBanner(),
-                ),
               Expanded(
                 child: products.when(
                   loading: () =>
@@ -282,7 +258,6 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
                     return _MenuList(
                       products: list,
                       scrollController: scrollController,
-                      enabled: !timeEnded,
                       onAdd: _add,
                     );
                   },
@@ -299,39 +274,6 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
           ),
         );
       },
-    );
-  }
-}
-
-/// شريحة "انتهت المدة" — تظهر عندما المدة المحددة للجلسة الثابتة تنتهي.
-class _TimeEndedBanner extends StatelessWidget {
-  const _TimeEndedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withOpacity(0.14),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.warning.withOpacity(0.45)),
-      ),
-      child: const Row(
-        children: <Widget>[
-          Icon(Icons.timer_off_outlined, size: 19, color: AppColors.warning),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'انتهت المدة المحددة للجلسة — لا يمكن إضافة أصناف جديدة. أنهِ الجلسة وادفع لتحرير الوحدة.',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 12.5,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -356,13 +298,11 @@ class _MenuList extends StatelessWidget {
     required this.products,
     required this.scrollController,
     required this.onAdd,
-    this.enabled = true,
   });
 
   final List<Product> products;
   final ScrollController scrollController;
   final ValueChanged<Product> onAdd;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -424,7 +364,6 @@ class _MenuList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: _ProductTile(
             product: product,
-            enabled: enabled,
             onAdd: () => onAdd(product),
           ),
         );
@@ -437,25 +376,23 @@ class _ProductTile extends StatelessWidget {
   const _ProductTile({
     required this.product,
     required this.onAdd,
-    this.enabled = true,
   });
 
   final Product product;
   final VoidCallback onAdd;
-  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      onTap: enabled ? onAdd : null,
+      onTap: onAdd,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: <Widget>[
           Expanded(
             child: Text(
               product.name,
-              style: TextStyle(
-                color: enabled ? AppColors.textPrimary : AppColors.textDisabled,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -464,8 +401,8 @@ class _ProductTile extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             Money.format(product.salePrice),
-            style: TextStyle(
-              color: enabled ? AppColors.accent : AppColors.textDisabled,
+            style: const TextStyle(
+              color: AppColors.accent,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -474,15 +411,13 @@ class _ProductTile extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
-              color: enabled
-                  ? AppColors.primary.withOpacity(0.18)
-                  : AppColors.surfaceHighest,
+              color: AppColors.primary.withOpacity(0.18),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: Icon(
+            child: const Icon(
               Icons.add,
               size: 17,
-              color: enabled ? AppColors.accent : AppColors.textDisabled,
+              color: AppColors.accent,
             ),
           ),
         ],

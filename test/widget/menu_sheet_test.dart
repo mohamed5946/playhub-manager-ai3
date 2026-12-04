@@ -128,7 +128,7 @@ void main() {
 
   });
 
-  testWidgets('انتهاء المدة الثابتة يعرض شريحة التنبيه ويمنع إضافة الأصناف',
+  testWidgets('تجاوز المدة الثابتة لا يمنع إضافة الأصناف ولا يعرض شريحة انتهاء',
       (tester) async {
     final database = await AppDatabase.openInMemory();
     final signedIn = await _seedSignedInUser(database);
@@ -155,7 +155,8 @@ void main() {
       fixedAmount: 4000,
     );
 
-    // نرجع بداية الجلسة ساعتين إلى الوراء فتصير المدة المحددة قد انتهت.
+    // نرجع بداية الجلسة ساعتين إلى الوراء فتصير الجلسة في وقت إضافي —
+    // المنيو يبقى مفتوحًا، بلا شريحة انتهاء وبلا منع.
     final past = DateTime.now().subtract(const Duration(hours: 2));
     await database.database.update(
       'sessions',
@@ -188,9 +189,9 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.textContaining('انتهت المدة'), findsOneWidget);
+    expect(find.textContaining('انتهت المدة'), findsNothing);
 
-    // الضغط على الصنف بعد انتهاء الوقت لا يضيفه إلى الطلب.
+    // الضغط على الصنف بعد تجاوز الوقت يضيفه إلى الطلب كالمعتاد.
     // first: بطاقة الصنف نفسها؛ مضخّات الوقت الحقيقي في هذا الاختبار
     // تجعل الباحث يطابق نص البطاقة مرتين لنفس البلاطة.
     await tester.tap(find.text('شاي').first);
@@ -201,7 +202,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final items = await OrderRepository(database).listForSession(sessionId);
-    expect(items, isEmpty);
+    expect(items, isNotEmpty);
+    expect(items.first.productName, 'شاي');
 
     await tester.pumpWidget(const SizedBox());
     container.dispose();

@@ -194,11 +194,14 @@ void main() {
       );
 
       expect(charge.playAmount, 4000);
+      expect(charge.basePlayAmount, 4000);
       expect(charge.billedMinutes, 30);
-      expect(charge.fixedTimeEnded, isFalse);
+      expect(charge.isOvertime, isFalse);
+      expect(charge.overtimeMinutes, 0);
+      expect(charge.overtimeAmountPiasters, 0);
     });
 
-    test('تجاوز المدة الثابتة لا يزيد المبلغ ولا يعود للحساب بالساعة', () {
+    test('تجاوز المدة الثابتة يضيف وقتًا إضافيًا ببلوكات 15 دقيقة', () {
       final charge = service.charge(
         startedAt: start,
         now: start.add(const Duration(minutes: 75)),
@@ -208,12 +211,16 @@ void main() {
         fixedAmount: 4000,
       );
 
-      expect(charge.playAmount, 4000);
-      expect(charge.billedMinutes, 60);
-      expect(charge.fixedTimeEnded, isTrue);
+      // 15 دقيقة زيادة = بلوك واحد × 1500 قرش (6000 ÷ 4).
+      expect(charge.playAmount, 5500);
+      expect(charge.basePlayAmount, 4000);
+      expect(charge.billedMinutes, 75);
+      expect(charge.isOvertime, isTrue);
+      expect(charge.overtimeMinutes, 15);
+      expect(charge.overtimeAmountPiasters, 1500);
     });
 
-    test('الجلسة الثابتة تتجاهل اختيار التقريب في السعر', () {
+    test('الجلسة الثابتة تتجاهل اختيار التقريب في سعر المدة لكن الزيادة ببلوكات', () {
       final charge = service.charge(
         startedAt: start,
         now: start.add(const Duration(minutes: 61)),
@@ -223,11 +230,14 @@ void main() {
         fixedAmount: 4000,
       );
 
-      expect(charge.playAmount, 4000);
-      expect(charge.billedMinutes, 60);
+      expect(charge.playAmount, 5500);
+      expect(charge.basePlayAmount, 4000);
+      expect(charge.billedMinutes, 61);
+      expect(charge.isOvertime, isTrue);
+      expect(charge.overtimeMinutes, 1);
     });
 
-    test('المدة الثابتة بلا سعر محدد تتوقف عند الحدّ المحدد', () {
+    test('المدة الثابتة بلا سعر محدد تُحاسَب بالساعة كاملة بلا وقت إضافي', () {
       final charge = service.charge(
         startedAt: start,
         now: start.add(const Duration(minutes: 90)),
@@ -236,9 +246,11 @@ void main() {
         fixedMinutes: 60,
       );
 
-      expect(charge.billedMinutes, 60);
-      expect(charge.playAmount, 6000);
-      expect(charge.fixedTimeEnded, isTrue);
+      expect(charge.billedMinutes, 90);
+      expect(charge.playAmount, 9000);
+      expect(charge.basePlayAmount, 9000);
+      expect(charge.isOvertime, isFalse);
+      expect(charge.overtimeMinutes, 0);
     });
 
     test('زمن الإيقاف المؤقت لا يُحتسب ضمن المدة', () {
@@ -251,6 +263,122 @@ void main() {
       );
 
       expect(charge.billedMinutes, 20);
+    });
+  });
+
+  group('الوقت الإضافي للجلسة الثابتة', () {
+    final start = DateTime(2026, 1, 1, 10);
+
+    test('المثال المعتمد: 60 دقيقة محجوزة بـ 40 جنيهًا ثم 120 دقيقة = 80 جنيهًا', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 120)),
+        effectiveHourlyRate: 4000,
+        roundingMode: RoundingMode.perMinute,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      // 60 دقيقة زيادة = 4 بلوكات × 1000 قرش (4000 ÷ 4).
+      expect(charge.basePlayAmount, 4000);
+      expect(charge.overtimeMinutes, 60);
+      expect(charge.overtimeAmountPiasters, 4000);
+      expect(charge.playAmount, 8000);
+      expect(charge.isOvertime, isTrue);
+    });
+
+    test('دقيقة واحدة زيادة = بلوك كامل', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 61)),
+        effectiveHourlyRate: 6000,
+        roundingMode: RoundingMode.perMinute,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      expect(charge.overtimeMinutes, 1);
+      expect(charge.overtimeAmountPiasters, 1500);
+      expect(charge.playAmount, 5500);
+    });
+
+    test('16 دقيقة زيادة = بلوكان', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 76)),
+        effectiveHourlyRate: 6000,
+        roundingMode: RoundingMode.perMinute,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      expect(charge.overtimeMinutes, 16);
+      expect(charge.overtimeAmountPiasters, 3000);
+      expect(charge.playAmount, 7000);
+    });
+
+    test('سعر الساعة 45 جنيهًا يجعل البلوك 12 جنيهًا (تقريب لفوق)', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 75)),
+        effectiveHourlyRate: 4500,
+        roundingMode: RoundingMode.perMinute,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      // 4500 ÷ 4 = 1125 قرشًا ← 1200 قرشًا (12 جنيهًا).
+      expect(charge.overtimeMinutes, 15);
+      expect(charge.overtimeAmountPiasters, 1200);
+      expect(charge.playAmount, 5200);
+    });
+
+    test('عند المدة المحجوزة بالضبط لا يوجد وقت إضافي', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 60)),
+        effectiveHourlyRate: 6000,
+        roundingMode: RoundingMode.perMinute,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      expect(charge.isOvertime, isFalse);
+      expect(charge.overtimeMinutes, 0);
+      expect(charge.overtimeAmountPiasters, 0);
+      expect(charge.playAmount, 4000);
+    });
+
+    test('الوقت المتوقف لا يتراكم عليه وقت إضافي', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 90)),
+        effectiveHourlyRate: 6000,
+        roundingMode: RoundingMode.perMinute,
+        pausedSeconds: 1800,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      // 90 دقيقة − 30 متوقفة = 60 فعلية — داخل المدة المحجوزة.
+      expect(charge.isOvertime, isFalse);
+      expect(charge.overtimeMinutes, 0);
+      expect(charge.playAmount, 4000);
+    });
+
+    test('الجلسة المفتوحة بلا وقت إضافي', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 90)),
+        effectiveHourlyRate: 6000,
+        roundingMode: RoundingMode.perMinute,
+      );
+
+      expect(charge.isOvertime, isFalse);
+      expect(charge.overtimeMinutes, 0);
+      expect(charge.overtimeAmountPiasters, 0);
+      expect(charge.basePlayAmount, 9000);
+      expect(charge.playAmount, 9000);
     });
   });
 }

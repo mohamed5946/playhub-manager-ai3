@@ -440,6 +440,21 @@ final List<Migration> appMigrations = <Migration>[
         'بصمات Argon2id فقط، بلا نصوص صريحة.',
     statements: _schemaV7,
   ),
+  const Migration(
+    version: 8,
+    description:
+        'برنامج الولاء: جدول customers (الجوال مفتاح فريد، الزيارات، '
+        'إجمالي الخصومات) + جوال العميل على الجلسات والفواتير + '
+        'خصم الولاء على الفاتورة.',
+    statements: _schemaV8,
+  ),
+  const Migration(
+    version: 9,
+    description:
+        'الوقت الإضافي للجلسة الثابتة على الفاتورة: الدقائق الإضافية '
+        'والمبلغ وهل حُصّل أم أُعفي.',
+    statements: _schemaV9,
+  ),
 ];
 
 /// ترحيل v4 — إضافي فقط، لا يمسّ أي بيانات موجودة.
@@ -500,6 +515,39 @@ CREATE TABLE IF NOT EXISTS security_codes (
   locked_until TEXT,
   updated_at TEXT NOT NULL
 )''',
+];
+
+/// ترحيل v8 — إضافي فقط: برنامج الولاء.
+///
+/// - جدول `customers`: عميل واحد لكل جوال (UNIQUE)؛ الزيارات تزيد
+///   مع كل جلسة للعميل، وإجمالي الخصومات يتراكم من فواتير الولاء.
+/// - `customer_mobile` على الجلسات والفواتير — يربط الجلسة بعميلها.
+/// - `loyalty_discount_piasters` على الفواتير — خصم الولاء وحده،
+///   منفصل عن الخصم اليدوي في `discount_amount`.
+const List<String> _schemaV8 = <String>[
+  '''
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT '',
+  mobile TEXT NOT NULL UNIQUE,
+  visits INTEGER NOT NULL DEFAULT 0,
+  total_discount_piasters INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)''',
+  'CREATE INDEX IF NOT EXISTS idx_customers_mobile ON customers(mobile)',
+  'ALTER TABLE sessions ADD COLUMN customer_mobile TEXT',
+  'ALTER TABLE invoices ADD COLUMN customer_mobile TEXT',
+  'ALTER TABLE invoices ADD COLUMN loyalty_discount_piasters INTEGER NOT NULL DEFAULT 0',
+];
+
+/// ترحيل v9 — إضافي فقط: الوقت الإضافي للجلسة الثابتة على الفاتورة.
+/// `overtime_charged` = 1 عند التحصيل، 0 عند الإعفاء؛ لا معنى له
+/// حين يكون الوقت الإضافي صفرًا.
+const List<String> _schemaV9 = <String>[
+  'ALTER TABLE invoices ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE invoices ADD COLUMN overtime_amount_piasters INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE invoices ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 0',
 ];
 
 /// أحدث إصدار من مخطط قاعدة البيانات.

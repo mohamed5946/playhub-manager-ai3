@@ -97,10 +97,10 @@ void main() {
     }
   });
 
-  test('أدوات المطور آخر وجهة في القايمة، وليست للمالك فقط', () {
+  test('أدوات المطور قبل وجهة العملاء الأخيرة، وليست للمالك فقط', () {
     final devtools =
         navDestinations.firstWhere((item) => item.id == 'devtools');
-    expect(navDestinations.last.id, 'devtools');
+    expect(navDestinations.last.id, 'customers');
     expect(navDestinations.indexOf(devtools), 10);
     expect(devtools.ownerOnly, isFalse);
     // حول البرنامج ما زال مفتوحًا لكل الموظفين بلا كود.

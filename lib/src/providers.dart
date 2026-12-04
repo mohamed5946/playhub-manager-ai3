@@ -4,6 +4,7 @@ import 'data/db/app_database.dart';
 import 'data/models/order_item.dart';
 import 'data/models/product.dart';
 import 'data/repositories/audit_repository.dart';
+import 'data/repositories/customer_repository.dart';
 import 'data/repositories/invoice_repository.dart';
 import 'data/repositories/order_repository.dart';
 import 'data/repositories/partition_repository.dart';
@@ -15,6 +16,7 @@ import 'data/repositories/user_repository.dart';
 import 'data/services/audit_service.dart';
 import 'data/services/backup_service.dart';
 import 'data/services/diagnostics_service.dart';
+import 'data/services/loyalty_service.dart';
 import 'data/services/password_service.dart';
 import 'data/services/pricing_service.dart';
 import 'data/services/recovery_service.dart';
@@ -35,6 +37,14 @@ final passwordServiceProvider = Provider<PasswordService>(
 
 final pricingServiceProvider = Provider<PricingService>(
   (Ref ref) => const PricingService(),
+);
+
+final loyaltyServiceProvider = Provider<LoyaltyService>(
+  (Ref ref) => const LoyaltyService(),
+);
+
+final customerRepositoryProvider = Provider<CustomerRepository>(
+  (Ref ref) => CustomerRepository(ref.watch(appDatabaseProvider)),
 );
 
 final userRepositoryProvider = Provider<UserRepository>(

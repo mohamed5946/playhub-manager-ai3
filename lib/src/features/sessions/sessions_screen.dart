@@ -134,19 +134,19 @@ class _SessionCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (item.fixedTimeEnded) ...<Widget>[
+              if (item.isOvertime) ...<Widget>[
                 const SizedBox(width: 6),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.danger.withOpacity(0.14),
+                    color: AppColors.warning.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'انتهت المدة — بانتظار الإنهاء والدفع',
-                    style: TextStyle(
-                      color: AppColors.danger,
+                  child: Text(
+                    'تجاوز الوقت +${item.overtimeMinutes} دقيقة',
+                    style: const TextStyle(
+                      color: AppColors.warning,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),

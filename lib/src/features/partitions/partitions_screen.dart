@@ -217,6 +217,43 @@ class _PartitionCard extends StatelessWidget {
                           color: AppColors.textSecondary, fontSize: 11.5),
                     ),
                   ),
+                  if (item.isOvertime) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.warning.withOpacity(0.45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.warning_amber_outlined,
+                            size: 15,
+                            color: AppColors.warning,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'تجاوز الوقت +${item.overtimeMinutes} دقيقة — زيادة ${Money.format(item.overtimeAmount)}',
+                              style: const TextStyle(
+                                color: AppColors.warning,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ),

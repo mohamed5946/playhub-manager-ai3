@@ -82,8 +82,11 @@ class LiveSessionsController
         session: session,
         elapsed: charge.elapsed,
         playAmount: charge.playAmount,
+        basePlayAmount: charge.basePlayAmount,
+        overtimeMinutes: charge.overtimeMinutes,
+        overtimeAmount: charge.overtimeAmountPiasters,
+        isOvertime: charge.isOvertime,
         extrasAmount: _extras[session.id] ?? 0,
-        fixedTimeEnded: charge.fixedTimeEnded,
       );
     }).toList();
   }
