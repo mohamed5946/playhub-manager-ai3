@@ -285,11 +285,11 @@ jobs:
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
           # NOTE: the sheet is only ~600px wide and centered — the fields sit
           # at x ~793 (minutes) and ~487 (amount); wider clicks hit the scrim
-          # and dismiss the sheet. v1.0.6: the grown sheet's fixed row sits
-          # at $ct+367 (measured bottom-up from the start button; the old
-          # 465 now lands in the customer-name field).
-          ClickAt ($cx + 153) ($ct + 367); Keys '1'
-          ClickAt ($cx - 153) ($ct + 367); Keys '30'
+          # and dismiss the sheet. v1.0.6: the grown sheet's fixed row centre
+          # is screen y~422 (client top is 23) — measured from the 05b shot;
+          # 367 was 30px too high and the typing went nowhere.
+          ClickAt ($cx + 153) ($ct + 399); Keys '1'
+          ClickAt ($cx - 153) ($ct + 399); Keys '30'
           Shot '05c-fixed-filled.png'
           ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
