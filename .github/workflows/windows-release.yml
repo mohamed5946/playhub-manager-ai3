@@ -186,11 +186,14 @@ jobs:
           function Keys([string]$s) {
             try { [System.Windows.Forms.SendKeys]::SendWait($s); Start-Sleep -Milliseconds 400 } catch { Write-Host "SendKeys FAILED ($s): $_" }
           }
-          # Paste text via the clipboard: SendKeys typing drops leading
-          # characters after a Tab focus change (seen in the employee
-          # dialog: 'Mostafa' -> 'ostafa'); a paste is one atomic op.
+          # Type + select-all + retype: plain SendKeys typing works in this
+          # app, but drops leading characters right after a focus change
+          # (seen in the employee dialog: 'Mostafa' -> 'ostafa'). The
+          # retype runs with the field already focused, so it lands whole.
+          # (Clipboard paste was tried: Set-Clipboard succeeds but Ctrl+V
+          # inserts nothing into these fields.)
           function TypeText([string]$s) {
-            try { Set-Clipboard -Value $s; Start-Sleep -Milliseconds 200; Keys '^v' } catch { Write-Host "TypeText FAILED ($s): $_" }
+            try { Keys $s; Start-Sleep -Milliseconds 300; Keys '^{a}'; Keys $s } catch { Write-Host "TypeText FAILED ($s): $_" }
           }
           function Activate([System.Diagnostics.Process]$pr) {
             for ($i=0; $i -lt 20 -and $pr.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $pr.Refresh() }
@@ -372,12 +375,15 @@ jobs:
           Shot '03-invoice-filter-menu.png'
           ClickAt ($cl + 125) ($ct + 130)
           Start-Sleep -Seconds 2
-          # Day picked: the calendar button appears left of the filter.
+          # Day filter is already applied (today). Screenshot the list first.
+          Shot '03-invoice-filter-day.png'
+          # Then prove the picker: calendar button appears left of the filter.
           ClickAt ($cl + 46) ($ct + 88)
           Start-Sleep -Seconds 2
-          Keys '{ENTER}'
+          Shot '03b-date-picker.png'
+          # OK button (حسنًا) confirms the selected day; Enter does not.
+          ClickAt ($cl + 425) ($ct + 470)
           Start-Sleep -Seconds 2
-          Shot '03-invoice-filter-day.png'
           ClickAt ($cl + $cw - 112) ($ct + 99 + 4*48)
           Start-Sleep -Seconds 2
           Shot '21-products-pos.png'
@@ -433,15 +439,20 @@ jobs:
           ClickAt $cx ($cy - 120)
           Start-Sleep -Seconds 1
           TypeText 'mostafa'
-          Keys '{TAB}'
+          ClickAt $cx ($cy - 51)
+          Start-Sleep -Seconds 1
           TypeText 'Mostafa'
-          Keys '{TAB}'
-          Keys '{TAB}'
+          ClickAt $cx ($cy + 60)
+          Start-Sleep -Seconds 1
           TypeText 'TempPass123'
-          Keys '{TAB}'
-          Keys '{TAB}'
+          ClickAt $cx ($cy + 120)
+          Start-Sleep -Seconds 1
           TypeText '1234'
-          ClickAt $cx ($cy + 188)
+          # Save: Tab to the button, Enter, then a click fallback.
+          Keys '{TAB}'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 2
+          ClickAt $cx ($cy + 199)
           Start-Sleep -Seconds 6
           Shot '06-employees-mostafa.png'
           # v1.0.5 (12b): developer mode on — security tab, wheel to max
