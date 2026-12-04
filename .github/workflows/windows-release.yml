@@ -187,13 +187,14 @@ jobs:
             try { [System.Windows.Forms.SendKeys]::SendWait($s); Start-Sleep -Milliseconds 400 } catch { Write-Host "SendKeys FAILED ($s): $_" }
           }
           # Plain typing, once, after click-focusing the field + a settle
-          # sleep: run 4 proved the first type lands whole ('mostafa',
-          # 'Mostafa', 11-char password all complete). Two earlier
-          # attempts failed differently — clipboard paste inserts nothing
-          # into these fields, and Ctrl+A + retype appends instead of
-          # replacing (Ctrl+A does not select here), doubling the value.
+          # sleep — but first two sacrificial END keystrokes: the first
+          # keystrokes after a focus change are intermittently eaten
+          # (run 5: autofocused popup field lost 'Ne', display lost 'M').
+          # END is a no-op in these fields, so eating it costs nothing.
+          # (Clipboard paste inserts nothing here; Ctrl+A + retype
+          # appends instead of replacing, doubling the value.)
           function TypeText([string]$s) {
-            try { Keys $s } catch { Write-Host "TypeText FAILED ($s): $_" }
+            try { Keys '{END}'; Keys '{END}'; Keys $s } catch { Write-Host "TypeText FAILED ($s): $_" }
           }
           function Activate([System.Diagnostics.Process]$pr) {
             for ($i=0; $i -lt 20 -and $pr.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $pr.Refresh() }
@@ -460,10 +461,12 @@ jobs:
           # all three tabs.
           ClickAt ($cl + $cw - 685) ($ct + 124)
           Start-Sleep -Seconds 2
+          [Win32]::SetCursorPos($cx, ($ct + 400)) | Out-Null
+          Start-Sleep -Milliseconds 200
           Wheel 10
           Start-Sleep -Seconds 2
           Shot '24c-security-scrolled.png'
-          ClickAt ($cl + $cw - 270) ($ct + 595)
+          ClickAt ($cl + $cw - 270) ($ct + 494)
           Start-Sleep -Seconds 3
           Shot '24d-dev-mode-on.png'
           ClickAt ($cl + $cw - 112) ($ct + 99 + 7*48)
@@ -480,12 +483,15 @@ jobs:
           Keys '{ENTER}'
           Start-Sleep -Seconds 4
           Shot '11-first-login-popup.png'
-          # Password field is autofocused: new password, confirm, save.
+          # Click each field directly: Tab would land on the eye buttons
+          # between the password fields (run 5 left confirm empty).
+          ClickAt $cx ($cy - 19)
+          Start-Sleep -Seconds 1
           TypeText 'NewPass123'
-          Keys '{TAB}'
+          ClickAt $cx ($cy + 46)
+          Start-Sleep -Seconds 1
           TypeText 'NewPass123'
-          Keys '{TAB}'
-          Keys '{ENTER}'
+          ClickAt $cx ($cy + 111)
           Start-Sleep -Seconds 6
           Shot '18c-dashboard-mostafa.png'
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
