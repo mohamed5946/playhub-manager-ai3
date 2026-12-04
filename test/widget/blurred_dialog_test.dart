@@ -96,6 +96,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'ورقة قابلة للسحب (مثل المنيو) تُغلق بالنقر خارجها — طبقة التمويه لا تبتلع النقرة',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showBlurredBottomSheet<void>(
+                context: tester.element(find.text('افتح')),
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => DraggableScrollableSheet(
+                  initialChildSize: 0.86,
+                  minChildSize: 0.5,
+                  maxChildSize: 0.96,
+                  expand: false,
+                  builder: (_, controller) => ListView(
+                    controller: controller,
+                    children: const <Widget>[
+                      SizedBox(
+                          height: 400,
+                          child: Center(child: Text('ورقة تجريبية'))),
+                    ],
+                  ),
+                ),
+              ),
+              child: const Text('افتح'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('افتح'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('ورقة تجريبية'), findsOneWidget);
+    // النقر على الحاجز فوق الورقة يغلقها (انحدار v1.0.6: النقرة كانت
+    // تضيع في طبقة التمويه فتبقى ورقة المنيو مفتوحة في جولة لقطات CI).
+    await tester.tapAt(const Offset(640, 50));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('ورقة تجريبية'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('حوار إضافة Partition لا يتجاوز 560px ولا يفيض عند تكبير الخط',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 720);

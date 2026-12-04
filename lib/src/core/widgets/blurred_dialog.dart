@@ -25,9 +25,14 @@ Future<T?> showBlurredDialog<T>({
     builder: (context) => Stack(
       children: <Widget>[
         Positioned.fill(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
-            child: const SizedBox.expand(),
+          // طبقة بصرية فقط — لا تستقبل اللمس أبدًا، فيصل النقر خارج
+          // الحوار إلى الحاجز ويغلقه (بدونها يبتلع BackdropFilter النقرة
+          // على ويندوز الحقيقي فلا يُغلق الحوار بالنقر خارجه).
+          child: IgnorePointer(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
+              child: const SizedBox.expand(),
+            ),
           ),
         ),
         Center(
@@ -72,9 +77,12 @@ Future<T?> showBlurredBottomSheet<T>({
     builder: (context) => Stack(
       children: <Widget>[
         Positioned.fill(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
-            child: const SizedBox.expand(),
+          // طبقة بصرية فقط — انظر التعليق في showBlurredDialog.
+          child: IgnorePointer(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
+              child: const SizedBox.expand(),
+            ),
           ),
         ),
         Align(
