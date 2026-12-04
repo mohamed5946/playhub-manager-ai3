@@ -2,7 +2,7 @@ name: playhub_manager
 description: "PlayHub Manager - نظام إدارة محلات الألعاب"
 publish_to: 'none'
 
-version: 1.0.6+1
+version: 1.0.6+2
 
 environment:
   sdk: ^3.5.0

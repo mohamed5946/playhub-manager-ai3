@@ -3,18 +3,20 @@ import '../models/app_settings.dart';
 
 /// خصم الولاء — حساب كود فقط، أقروش صحيحة، تقريب لفوق.
 ///
-/// القاعدة (المعتمدة): الخصم على سعر اللعب الأساسي فقط، والوقت
-/// الإضافي لا يُخصم أبدًا.
-/// - النطاق «لعب»: أساس الخصم = السعر الأساسي وحده.
-/// - النطاق «إجمالي»: أساس الخصم = السعر الأساسي + الطلبات —
-///   الوقت الإضافي خارج الأساس في الحالتين، لأنه زيادة على
-///   المدة المحجوزة لا جزء من سعرها.
+/// القاعدة (المعتمدة): الخصم على مبلغ اللعب — السعر الأساسي +
+/// الوقت الإضافي المحصَّل. الطلبات لا تُخصم إلا في نطاق «إجمالي».
+/// - النطاق «لعب»: أساس الخصم = السعر الأساسي + الوقت الإضافي.
+/// - النطاق «إجمالي»: أساس الخصم = السعر الأساسي + الوقت الإضافي
+///   + الطلبات.
+/// الوقت الإضافي المعفى لا يدخل الأساس أبدًا (لأنه غير محصَّل أصلًا) —
+/// المتصل يمرّر 0 عند الإعفاء.
 class LoyaltyService {
   const LoyaltyService();
 
   /// خصم الولاء بالأقروش — 0 لو بلا عميل أو النسبة 0.
   int discountFor({
     required int basePlayAmount,
+    required int overtimeAmount,
     required int extrasAmount,
     required int percent,
     required LoyaltyDiscountScope scope,
@@ -25,8 +27,9 @@ class LoyaltyService {
     }
     final clampedPercent = percent > 100 ? 100 : percent;
     final base = switch (scope) {
-      LoyaltyDiscountScope.play => basePlayAmount,
-      LoyaltyDiscountScope.total => basePlayAmount + extrasAmount,
+      LoyaltyDiscountScope.play => basePlayAmount + overtimeAmount,
+      LoyaltyDiscountScope.total =>
+        basePlayAmount + overtimeAmount + extrasAmount,
     };
     if (base <= 0) {
       return 0;

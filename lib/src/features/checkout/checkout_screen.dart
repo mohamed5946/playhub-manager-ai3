@@ -141,10 +141,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   int get _playAmount =>
       _basePlay + (_chargeOvertime ? _overtimeAmount : 0);
 
-  /// خصم الولاء — على السعر الأساسي وحده (أو الأساسي + الطلبات
-  /// حسب النطاق)، والوقت الإضافي لا يُخصم أبدًا؛ 0 بلا عميل أو بنسبة 0.
+  /// خصم الولاء — على مبلغ اللعب المحصَّل (الأساسي + الوقت الإضافي
+  /// إن حُصّل)، أو عليه + الطلبات حسب النطاق؛ 0 بلا عميل أو بنسبة 0.
   int get _loyaltyDiscount => ref.read(loyaltyServiceProvider).discountFor(
         basePlayAmount: _basePlay,
+        overtimeAmount: _chargeOvertime ? _overtimeAmount : 0,
         extrasAmount: _ordersAmount,
         percent: _settings.loyaltyDiscountPercent,
         scope: _settings.loyaltyDiscountScope,
@@ -480,7 +481,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               _SummaryRow(
                 label:
                     'خصم الولاء (${_settings.loyaltyDiscountPercent}%) — قبل الخصم',
-                value: _basePlay,
+                value: _playAmount,
                 color: AppColors.textSecondary,
               ),
               const SizedBox(height: 8),
@@ -492,7 +493,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               const SizedBox(height: 8),
               _SummaryRow(
                 label: 'مبلغ اللعب بعد الخصم',
-                value: _basePlay - _loyaltyDiscount,
+                value: _playAmount - _loyaltyDiscount,
               ),
             ],
             const SizedBox(height: 8),

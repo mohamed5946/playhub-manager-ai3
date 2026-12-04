@@ -28,6 +28,7 @@ void main() {
     int loyaltyPercent = 0,
     LoyaltyDiscountScope loyaltyScope = LoyaltyDiscountScope.play,
     bool withOrder = false,
+    int fixedAmount = 4000,
   }) async {
     final fixture = await TestFixtures.create(partitions: 1);
     final database = fixture.database;
@@ -48,7 +49,7 @@ void main() {
       effectiveRate: 6000,
       config: testPricing(),
       fixedMinutes: 60,
-      fixedAmount: 4000,
+      fixedAmount: fixedAmount,
       customerMobile: customerMobile,
     );
     if (startedMinutesAgo > 0) {
@@ -275,7 +276,7 @@ void main() {
     await finish(tester, fixture, pumped.container);
   });
 
-  testWidgets('الولاء مع الوقت الإضافي: الخصم على الأساسي فقط في الحالتين',
+  testWidgets('الولاء مع الوقت الإضافي: الخصم يشمل الأساسي + الزيادة',
       (tester) async {
     final pumped = await pumpCheckout(
       tester,
@@ -289,13 +290,13 @@ void main() {
       pricing: const PricingService(),
     );
 
-    // تحصيل: 4000 + 6000 − 400 = 9600.
+    // تحصيل: (4000 + 6000) − 1000 = 9000.
     expect(
-      find.text('تأكيد وإنهاء الجلسة — 96.00 EGP'),
+      find.text('تأكيد وإنهاء الجلسة — 90.00 EGP'),
       findsOneWidget,
     );
 
-    // إعفاء: 4000 − 400 = 3600 — الزيادة لا تُخصم ولا تُحصَّل.
+    // إعفاء: 4000 − 400 = 3600 — الزيادة المعفاة لا تُخصم ولا تُحصَّل.
     await tester.tap(find.text('إعفاء من الوقت الإضافي'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(
@@ -303,14 +304,25 @@ void main() {
       findsOneWidget,
     );
 
+    // إعادة التحصيل تعيد المطلوب إلى 9000.
+    await tester.tap(find.textContaining('تحصيل الوقت الإضافي (60 دقيقة'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      find.text('تأكيد وإنهاء الجلسة — 90.00 EGP'),
+      findsOneWidget,
+    );
+
     await confirm(tester);
 
     final invoice = await sessions.invoiceForSession(pumped.sessionId);
     expect(invoice, isNotNull);
-    expect(invoice!.playAmount, 4000);
-    expect(invoice.overtimeCharged, isFalse);
-    expect(invoice.loyaltyDiscountPiasters, 400);
-    expect(invoice.totalAmount, 3600);
+    expect(invoice!.playAmount, 10000);
+    expect(invoice.basePlayAmount, 4000);
+    expect(invoice.overtimeMinutes, 60);
+    expect(invoice.overtimeAmountPiasters, 6000);
+    expect(invoice.overtimeCharged, isTrue);
+    expect(invoice.loyaltyDiscountPiasters, 1000);
+    expect(invoice.totalAmount, 9000);
 
     await finish(tester, fixture, pumped.container);
   });
