@@ -3,7 +3,7 @@
 ; وبرنامج إلغاء تثبيت في لوحة التحكم.
 
 #define MyAppName "PlayHub Manager"
-#define MyAppVersion "1.0.5"
+#define MyAppVersion "1.0.6"
 #define MyAppPublisher "PlayHub"
 #define MyAppExeName "playhub_manager.exe"
 
@@ -18,7 +18,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 OutputDir=output
-OutputBaseFilename=PlayHub Manager - Mini Max AI
+OutputBaseFilename=PlayHub.Manager.-.Mini.Max.AI
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

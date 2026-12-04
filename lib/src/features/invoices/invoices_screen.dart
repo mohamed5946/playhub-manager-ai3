@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/filter_dropdown.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
+import '../../core/widgets/western_date_picker.dart';
 import '../../data/models/invoice.dart';
 import '../../data/models/order_item.dart';
 import '../../providers.dart';
@@ -64,7 +66,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
 
   Future<void> _pickDay() async {
     final today = _startOfDay(DateTime.now());
-    final picked = await showDatePicker(
+    final picked = await showWesternDatePicker(
       context: context,
       initialDate: _selectedDay,
       firstDate: DateTime(2024),
@@ -258,7 +260,7 @@ class _InvoiceCard extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
-    await showDialog<void>(
+    await showBlurredDialog<void>(
       context: context,
       builder: (context) => Dialog(
         backgroundColor: AppColors.surface,

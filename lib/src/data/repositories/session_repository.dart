@@ -86,6 +86,7 @@ class SessionRepository {
     int? fixedMinutes,
     int? fixedAmount,
     String? customerName,
+    String? customerMobile,
     DatabaseExecutor? executor,
   }) async {
     final now = DateTime.now().toIso8601String();
@@ -120,6 +121,7 @@ class SessionRepository {
         'total_amount': 0,
         'players_count': players,
         'customer_name': customerName,
+        'customer_mobile': customerMobile,
         'created_at': now,
         'updated_at': now,
       });
@@ -256,6 +258,13 @@ class SessionRepository {
   /// وتعرضها للموظف، ثم تمرّر [asOf] و[frozenPlayAmount] و[frozenExtrasTotal]
   /// هنا، فيُحاسَب العميل على ما وافق عليه بالضبط — لا على مبلغ أُعيد
   /// حسابه لحظة التأكيد. بدونها يُعاد الحساب لحظة التأكيد.
+  ///
+  /// الوقت الإضافي والولاء: شاشة الدفع تمرّر تفصيل اللعب المجمّد
+  /// ([frozenBasePlayAmount] + [frozenOvertimeMinutes] +
+  /// [frozenOvertimeAmount]) واختيار الموظف ([overtimeCharged]) وخصم
+  /// الولاء المحسوب ([loyaltyDiscountAmount])؛ مبلغ اللعب في الفاتورة
+  /// = السعر الأساسي + الوقت الإضافي إن حُصّل، والخصم لا يمسّ الوقت
+  /// الإضافي أبدًا. بلا تفصيل مجمّد تُشتق القيم من الحساب الحي.
   Future<Invoice> endSessionAndInvoice({
     required int sessionId,
     required int discountAmount,
@@ -267,9 +276,15 @@ class SessionRepository {
     required String invoicePrefix,
     int? employeeId,
     String? customerName,
+    String? customerMobile,
     DateTime? asOf,
     int? frozenPlayAmount,
     int? frozenExtrasTotal,
+    int? frozenBasePlayAmount,
+    int? frozenOvertimeMinutes,
+    int? frozenOvertimeAmount,
+    bool overtimeCharged = true,
+    int loyaltyDiscountAmount = 0,
     int? tenderedAmount,
     DatabaseExecutor? executor,
   }) async {
@@ -289,7 +304,15 @@ class SessionRepository {
       }
 
       final charge = liveCharge(session, now: asOf ?? DateTime.now());
-      final playAmount = frozenPlayAmount ?? charge.playAmount;
+      final hasFrozenBreakdown = frozenBasePlayAmount != null;
+      final basePlay = frozenBasePlayAmount ?? charge.basePlayAmount;
+      final overtimeMinutes = frozenOvertimeMinutes ??
+          (hasFrozenBreakdown ? 0 : charge.overtimeMinutes);
+      final overtimeAmount = frozenOvertimeAmount ??
+          (hasFrozenBreakdown ? 0 : charge.overtimeAmountPiasters);
+      final playAmount = hasFrozenBreakdown
+          ? basePlay + (overtimeCharged ? overtimeAmount : 0)
+          : (frozenPlayAmount ?? charge.playAmount);
 
       // السطور المحذوفة ناعمًا لا تدخل الإجمالي ولا الفاتورة.
       final extrasRows = await db.rawQuery(
@@ -301,14 +324,16 @@ class SessionRepository {
           (extrasRows.first['total'] as num?)?.toInt() ?? 0;
       final extrasTotal = frozenExtrasTotal ?? liveExtrasTotal;
 
-      final maximumDiscount = playAmount + extrasTotal + additionalAmount;
+      final loyaltyDiscount = Money.clampAtZero(loyaltyDiscountAmount);
+      final maximumDiscount =
+          playAmount + extrasTotal + additionalAmount - loyaltyDiscount;
       var discount = Money.clampAtZero(discountAmount);
       if (discount > maximumDiscount) {
         discount = maximumDiscount;
       }
 
       final total = Money.clampAtZero(
-        playAmount + extrasTotal + additionalAmount - discount,
+        playAmount + extrasTotal + additionalAmount - discount - loyaltyDiscount,
       );
       final now = DateTime.now();
 
@@ -319,6 +344,7 @@ class SessionRepository {
       final invoiceNumber =
           '$invoicePrefix-${nextNumber.toString().padLeft(5, '0')}';
 
+      final invoiceMobile = customerMobile ?? session.customerMobile;
       final invoiceId = await db.insert('invoices', <String, Object?>{
         'invoice_number': invoiceNumber,
         'session_id': sessionId,
@@ -335,8 +361,26 @@ class SessionRepository {
         'duration_minutes': charge.billedMinutes,
         'discount_reason': discountReason,
         'customer_name': customerName ?? session.customerName,
+        'customer_mobile': invoiceMobile,
+        'overtime_minutes': overtimeMinutes,
+        'overtime_amount_piasters': overtimeAmount,
+        'overtime_charged': overtimeCharged ? 1 : 0,
+        'loyalty_discount_piasters': loyaltyDiscount,
         'created_at': now.toIso8601String(),
       });
+
+      // خصم الولاء يتراكم في إجمالي خصومات العميل.
+      if (loyaltyDiscount > 0 && invoiceMobile != null) {
+        await db.rawUpdate(
+          'UPDATE customers SET total_discount_piasters = '
+          'total_discount_piasters + ?, updated_at = ? WHERE mobile = ?',
+          <Object?>[
+            loyaltyDiscount,
+            now.toIso8601String(),
+            invoiceMobile,
+          ],
+        );
+      }
 
       await db.update(
         'sessions',

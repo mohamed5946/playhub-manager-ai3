@@ -6,7 +6,7 @@ class AppConstants {
   static const String appTagline = 'نظام إدارة محلات الألعاب';
 
   /// إصدار البرنامج الحالي — يُعرض في شاشة الدخول وفي التحديثات.
-  static const String appVersion = '1.0.5';
+  static const String appVersion = '1.0.6';
 
   static const String currencyCode = 'EGP';
   static const String currencySymbol = 'EGP';

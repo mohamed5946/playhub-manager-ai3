@@ -79,7 +79,9 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      child: SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -159,6 +161,7 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

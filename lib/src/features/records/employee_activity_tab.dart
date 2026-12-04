@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/date_time_format.dart';
 import '../../core/utils/money.dart';
+import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/filter_dropdown.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../core/widgets/user_avatar.dart';
+import '../../core/widgets/western_date_picker.dart';
 import '../../data/models/audit_entry.dart';
 import '../../data/models/order_item.dart';
 import '../../data/models/user.dart';
@@ -109,7 +112,7 @@ class _Filters extends ConsumerWidget {
     final dayBefore = today.subtract(const Duration(days: 2));
 
     Future<void> pickAnyDay() async {
-      final picked = await showDatePicker(
+      final picked = await showWesternDatePicker(
         context: context,
         initialDate: state.selectedDay,
         firstDate: DateTime(2024),
@@ -298,9 +301,7 @@ class _EntryRow extends ConsumerWidget {
         return;
       }
       if (session == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('السجل غير موجود')),
-        );
+        showToast(context, 'السجل غير موجود', type: AppToastType.error);
         return;
       }
       await Navigator.of(context).push(
@@ -319,9 +320,7 @@ class _EntryRow extends ConsumerWidget {
         return;
       }
       if (invoice == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('السجل غير موجود')),
-        );
+        showToast(context, 'السجل غير موجود', type: AppToastType.error);
         return;
       }
       final items = invoice.sessionId == null
@@ -336,7 +335,7 @@ class _EntryRow extends ConsumerWidget {
       if (!context.mounted) {
         return;
       }
-      await showDialog<void>(
+      await showBlurredDialog<void>(
         context: context,
         builder: (context) => Dialog(
           backgroundColor: AppColors.surface,
@@ -458,16 +457,51 @@ class _EntryRow extends ConsumerWidget {
         'quantity' => 'الكمية',
         'line_total_piasters' => 'إجمالي السطر',
         'display_name' => 'الاسم',
+        'name' => 'الاسم',
         'status' => 'الحالة',
         'sale_price_piasters' => 'سعر البيع',
+        'purchase_price_piasters' => 'سعر الشراء',
         'base_rate_piasters' => 'سعر الساعة',
+        'base_hourly_rate_piasters' => 'سعر الساعة (فردي)',
+        'multi_hourly_rate_piasters' => 'سعر الساعة (مالتي)',
+        'hourly_rate_piasters' => 'سعر الساعة',
         'min_amount_piasters' => 'الحد الأدنى',
+        'min_minutes' => 'الحد الأدنى للدقائق',
+        'rounding_mode' => 'طريقة التقريب',
+        'vip_multiplier' => 'معامل VIP',
+        'total_amount_piasters' => 'الإجمالي',
+        'play_amount_piasters' => 'مبلغ اللعب',
+        'extras_amount_piasters' => 'الطلبات',
+        'overtime_minutes' => 'دقائق إضافية',
+        'overtime_amount_piasters' => 'مبلغ الوقت الإضافي',
+        'overtime_charged' => 'تحصيل الوقت الإضافي',
+        'loyalty_discount_piasters' => 'خصم الولاء',
+        'loyalty_discount_percent' => 'نسبة خصم الولاء',
+        'loyalty_discount_scope' => 'نطاق خصم الولاء',
+        'customer_mobile' => 'جوال العميل',
+        'device_type' => 'نوع الجهاز',
+        'room_class' => 'صفة الغرفة',
+        'category' => 'الفئة',
+        'username' => 'اسم المستخدم',
+        'role' => 'الدور',
+        'is_active' => 'نشط',
+        'is_removed' => 'محذوف',
+        'must_change_password' => 'تغيير كلمة المرور',
+        'pin_set' => 'الرقم السري',
+        'auto_backup_enabled' => 'النسخ الاحتياطي التلقائي',
+        'backup_retention_count' => 'عدد النسخ المحفوظة',
+        'backup_folder_path' => 'مجلد النسخ الاحتياطي',
+        'shop_name' => 'اسم المحل',
+        'invoice_prefix' => 'بادئة الفواتير',
         _ => key,
       };
 
   static String _valueText(String key, Object? value) {
     if (value is num && key.endsWith('_piasters')) {
       return Money.format(value.toInt());
+    }
+    if (value is bool) {
+      return value ? 'نعم' : 'لا';
     }
     return '$value';
   }

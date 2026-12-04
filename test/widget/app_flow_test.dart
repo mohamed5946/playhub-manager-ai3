@@ -99,6 +99,13 @@ void main() {
       find.widgetWithText(TextFormField, 'تأكيد كلمة مرور المالك').first,
       'Owner-2026',
     );
+    // الخطوة الرابعة (v1.0.6، بند 17): أكواد الاستعادة — الكود
+    // المتغيّر يُعرض مرة واحدة، والكود الرئيسي اختياري.
+    await tester.tap(find.text('التالي'));
+    await settle(tester, rounds: 4);
+
+    expect(find.text('أكواد استعادة كلمة المرور'), findsOneWidget);
+    expect(find.byKey(const Key('variable-recovery-code')), findsOneWidget);
     await tester.tap(find.text('إنهاء الإعداد'));
 
     final users = UserRepository(database);

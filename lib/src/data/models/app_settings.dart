@@ -1,3 +1,25 @@
+/// نطاق خصم الولاء — على مبلغ اللعب وحده، أو على اللعب + الطلبات.
+/// الوقت الإضافي خارج النطاقين دائمًا: لا يُخصم أبدًا.
+enum LoyaltyDiscountScope {
+  play('play', 'مبلغ اللعب فقط'),
+  total('total', 'الإجمالي (اللعب + الطلبات)');
+
+  const LoyaltyDiscountScope(this.key, this.label);
+
+  final String key;
+  final String label;
+
+  static LoyaltyDiscountScope fromName(String? value) {
+    switch (value) {
+      case 'total':
+        return LoyaltyDiscountScope.total;
+      case 'play':
+      default:
+        return LoyaltyDiscountScope.play;
+    }
+  }
+}
+
 /// إعدادات المحل العامة.
 class AppSettings {
   const AppSettings({
@@ -7,6 +29,8 @@ class AppSettings {
     required this.backupRetentionCount,
     required this.backupFolderPath,
     required this.lastBackupDate,
+    this.loyaltyDiscountPercent = 0,
+    this.loyaltyDiscountScope = LoyaltyDiscountScope.play,
   });
 
   final String shopName;
@@ -16,6 +40,12 @@ class AppSettings {
   final String backupFolderPath;
   final DateTime? lastBackupDate;
 
+  /// نسبة خصم الولاء للعملاء المسجّلين بجوالهم (0–100) — 0 تعني مغلق.
+  final int loyaltyDiscountPercent;
+
+  /// نطاق خصم الولاء — اللعب وحده افتراضيًا.
+  final LoyaltyDiscountScope loyaltyDiscountScope;
+
   static const AppSettings defaults = AppSettings(
     shopName: 'PlayHub',
     invoicePrefix: 'INV',
@@ -23,6 +53,8 @@ class AppSettings {
     backupRetentionCount: 7,
     backupFolderPath: '',
     lastBackupDate: null,
+    loyaltyDiscountPercent: 0,
+    loyaltyDiscountScope: LoyaltyDiscountScope.play,
   );
 
   AppSettings copyWith({
@@ -32,6 +64,8 @@ class AppSettings {
     int? backupRetentionCount,
     String? backupFolderPath,
     DateTime? lastBackupDate,
+    int? loyaltyDiscountPercent,
+    LoyaltyDiscountScope? loyaltyDiscountScope,
   }) =>
       AppSettings(
         shopName: shopName ?? this.shopName,
@@ -40,6 +74,10 @@ class AppSettings {
         backupRetentionCount: backupRetentionCount ?? this.backupRetentionCount,
         backupFolderPath: backupFolderPath ?? this.backupFolderPath,
         lastBackupDate: lastBackupDate ?? this.lastBackupDate,
+        loyaltyDiscountPercent:
+            loyaltyDiscountPercent ?? this.loyaltyDiscountPercent,
+        loyaltyDiscountScope:
+            loyaltyDiscountScope ?? this.loyaltyDiscountScope,
       );
 
   factory AppSettings.fromMap(Map<String, Object?> map) => AppSettings(
@@ -51,6 +89,10 @@ class AppSettings {
         lastBackupDate: map['last_backup_date'] == null
             ? null
             : DateTime.parse(map['last_backup_date'] as String),
+        loyaltyDiscountPercent:
+            (map['loyalty_discount_percent'] as int? ?? 0),
+        loyaltyDiscountScope:
+            LoyaltyDiscountScope.fromName(map['loyalty_discount_scope'] as String?),
       );
 
   Map<String, Object?> toMap() => <String, Object?>{
@@ -60,5 +102,7 @@ class AppSettings {
         'backup_retention_count': backupRetentionCount,
         'backup_folder_path': backupFolderPath,
         'last_backup_date': lastBackupDate?.toIso8601String(),
+        'loyalty_discount_percent': loyaltyDiscountPercent,
+        'loyalty_discount_scope': loyaltyDiscountScope.key,
       };
 }

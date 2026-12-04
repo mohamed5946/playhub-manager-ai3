@@ -73,6 +73,20 @@ class UserRepository {
     return User.fromMap(rows.first);
   }
 
+  /// حساب المالك — الوحيد الذي تُستعاد كلمة مروره بأكواد الاستعادة.
+  Future<User?> findOwner() async {
+    final rows = await _db.query(
+      'users',
+      where: 'role = ?',
+      whereArgs: <Object?>[UserRole.owner.name],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return User.fromMap(rows.first);
+  }
+
   Future<List<User>> listUsers() async {
     final rows = await _db.query('users', orderBy: 'username ASC');
     return rows.map(User.fromMap).toList();

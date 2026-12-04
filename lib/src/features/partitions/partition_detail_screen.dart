@@ -5,6 +5,8 @@ import '../../core/app_colors.dart';
 import '../../core/utils/duration_text.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
@@ -49,15 +51,21 @@ class PartitionDetailScreen extends ConsumerWidget {
     return Scaffold(
       body: AppBackground(
         child: SafeArea(
-          child: Column(
-            children: <Widget>[
-              _Header(item: item),
-              Expanded(
-                child: item.hasSession
-                    ? _ActiveBody(item: item)
-                    : _IdleBody(item: item),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Column(
+                children: <Widget>[
+                  _Header(item: item),
+                  Expanded(
+                    child: item.hasSession
+                        ? _ActiveBody(item: item)
+                        : _IdleBody(item: item),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -146,7 +154,7 @@ class _IdleBody extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-    final request = await showModalBottomSheet<StartSessionRequest>(
+    final request = await showBlurredBottomSheet<StartSessionRequest>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
@@ -168,15 +176,14 @@ class _IdleBody extends ConsumerWidget {
           fixedMinutes: request.fixedMinutes,
           fixedAmount: request.fixedAmount,
           customerName: request.customerName,
+          customerMobile: request.customerMobile,
         );
     if (!context.mounted) {
       return;
     }
     if (!result.success) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-            SnackBar(content: Text(result.message ?? 'تعذّر البدء')));
+      showToast(context, result.message ?? 'تعذّر البدء',
+          type: AppToastType.error);
     }
   }
 
@@ -186,83 +193,55 @@ class _IdleBody extends ConsumerWidget {
 
     return StaggeredListView(
       itemCount: 1,
-      itemBuilder: (context, index) => GlassCard(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          children: <Widget>[
-            const Icon(
-              Icons.play_circle_outline,
-              size: 46,
-              color: AppColors.accent,
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'لا توجد جلسة على هذه الوحدة',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              partition.status.description,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+      itemBuilder: (context, index) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: GlassCard(
+            padding: const EdgeInsets.all(22),
+            child: Column(
               children: <Widget>[
-                GradientButton(
-                  compact: true,
-                  onPressed: partition.status == PartitionStatus.available
-                      ? () => _start(context, ref)
-                      : null,
-                  icon: Icons.play_arrow_rounded,
-                  child: const Text('بدء جلسة'),
+                const Icon(
+                  Icons.play_circle_outline,
+                  size: 46,
+                  color: AppColors.accent,
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'لا توجد جلسة على هذه الوحدة',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  partition.status.description,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    GradientButton(
+                      compact: true,
+                      onPressed: partition.status == PartitionStatus.available
+                          ? () => _start(context, ref)
+                          : null,
+                      icon: Icons.play_arrow_rounded,
+                      child: const Text('بدء جلسة'),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// شريحة "انتهت المدة" — تظهر عندما تنتهي المدة المحددة للجلسة الثابتة.
-class _FixedTimeEndedBanner extends StatelessWidget {
-  const _FixedTimeEndedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withOpacity(0.14),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.warning.withOpacity(0.45)),
-      ),
-      child: const Row(
-        children: <Widget>[
-          Icon(Icons.timer_off_outlined, size: 20, color: AppColors.warning),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'انتهت المدة المحددة للجلسة — الحساب وقف عند هذا الحد، ولا يمكن إضافة أصناف جديدة. أنهِ الجلسة وادفع لتحرير الوحدة.',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 12.5,
-                height: 1.5,
-              ),
-            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -277,7 +256,6 @@ class _ActiveBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = item.session!;
     final paused = session.status == SessionStatus.paused;
-    final timeEnded = item.fixedTimeEnded;
 
     final sections = <Widget>[
       GlassCard(
@@ -337,10 +315,16 @@ class _ActiveBody extends ConsumerWidget {
             if (session.fixedMinutes != null) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                'المدة المحددة: ${session.fixedMinutes} دقيقة — الحساب لا يزيد بعدها.',
-                style: const TextStyle(
-                  color: AppColors.textDisabled,
+                item.isOvertime
+                    ? 'تجاوزت المدة المحددة (${session.fixedMinutes} دقيقة) بـ ${item.overtimeMinutes} دقيقة — زيادة ${Money.format(item.overtimeAmount)} حتى الآن.'
+                    : 'المدة المحددة: ${session.fixedMinutes} دقيقة — بعدها يُحسَب وقت إضافي ببلوكات 15 دقيقة.',
+                style: TextStyle(
+                  color: item.isOvertime
+                      ? AppColors.warning
+                      : AppColors.textDisabled,
                   fontSize: 12,
+                  fontWeight:
+                      item.isOvertime ? FontWeight.w700 : FontWeight.w400,
                 ),
               ),
             ],
@@ -352,12 +336,27 @@ class _ActiveBody extends ConsumerWidget {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: <Widget>[
-            _AmountRow(
-              label: 'مبلغ اللعب',
-              value: item.playAmount,
-              color: AppColors.textPrimary,
-            ),
-            const SizedBox(height: 10),
+            if (item.isOvertime) ...<Widget>[
+              _AmountRow(
+                label: 'السعر الأساسي',
+                value: item.basePlayAmount,
+                color: AppColors.textPrimary,
+              ),
+              const SizedBox(height: 10),
+              _AmountRow(
+                label: 'الوقت الإضافي (${item.overtimeMinutes} دقيقة)',
+                value: item.overtimeAmount,
+                color: AppColors.warning,
+              ),
+              const SizedBox(height: 10),
+            ] else ...<Widget>[
+              _AmountRow(
+                label: 'مبلغ اللعب',
+                value: item.playAmount,
+                color: AppColors.textPrimary,
+              ),
+              const SizedBox(height: 10),
+            ],
             _AmountRow(
               label: 'الطلبات',
               value: item.extrasAmount,
@@ -403,14 +402,12 @@ class _ActiveBody extends ConsumerWidget {
         children: <Widget>[
           Expanded(
             child: FilledButton.icon(
-              onPressed: timeEnded
-                  ? null
-                  : () => showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => MenuSheet(sessionId: session.id),
-                      ),
+              onPressed: () => showBlurredBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => MenuSheet(sessionId: session.id),
+                  ),
               icon: const Icon(Icons.restaurant_menu, size: 19),
               label: const Text('إضافة من المنيو'),
             ),
@@ -433,16 +430,6 @@ class _ActiveBody extends ConsumerWidget {
       const SectionHeader(title: 'طلبات الجلسة'),
       _OrderList(sessionId: session.id),
     ];
-
-    if (timeEnded) {
-      sections.insert(
-        1,
-        const Padding(
-          padding: EdgeInsets.only(bottom: 14),
-          child: _FixedTimeEndedBanner(),
-        ),
-      );
-    }
 
     return StaggeredListView(
       itemCount: sections.length,
@@ -500,7 +487,7 @@ class _OrderList extends ConsumerWidget {
   /// قبل نهاية الجلسة؛ موافقة الأدمن محفوظة لتصحيحات ما بعد الدفع فقط.
   Future<void> _remove(
       BuildContext context, WidgetRef ref, OrderItem item) async {
-    final request = await showDialog<DeletionRequest>(
+    final request = await showBlurredDialog<DeletionRequest>(
       context: context,
       builder: (_) => const DeletionReasonDialog(
         title: 'حذف الصنف من الطلب',
@@ -516,9 +503,7 @@ class _OrderList extends ConsumerWidget {
     final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
     if (actorId == null) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لا يوجد مستخدم نشط')),
-        );
+        showToast(context, 'لا يوجد مستخدم نشط', type: AppToastType.error);
       }
       return;
     }

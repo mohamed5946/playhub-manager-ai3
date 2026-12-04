@@ -433,6 +433,28 @@ final List<Migration> appMigrations = <Migration>[
         'مدة الفاتورة المحفوظة + سعر ساعة اللعب الجماعي + التقريب بالدقيقة/النص ساعة/الساعة.',
     statements: _schemaV6,
   ),
+  const Migration(
+    version: 7,
+    description:
+        'أكواد الاستعادة وبوابة أدوات المطور: جدول security_codes — '
+        'بصمات Argon2id فقط، بلا نصوص صريحة.',
+    statements: _schemaV7,
+  ),
+  const Migration(
+    version: 8,
+    description:
+        'برنامج الولاء: جدول customers (الجوال مفتاح فريد، الزيارات، '
+        'إجمالي الخصومات) + جوال العميل على الجلسات والفواتير + '
+        'خصم الولاء على الفاتورة.',
+    statements: _schemaV8,
+  ),
+  const Migration(
+    version: 9,
+    description:
+        'الوقت الإضافي للجلسة الثابتة على الفاتورة: الدقائق الإضافية '
+        'والمبلغ وهل حُصّل أم أُعفي.',
+    statements: _schemaV9,
+  ),
 ];
 
 /// ترحيل v4 — إضافي فقط، لا يمسّ أي بيانات موجودة.
@@ -468,6 +490,64 @@ const List<String> _schemaV6 = <String>[
   'ALTER TABLE pricing_config ADD COLUMN multi_hourly_rate INTEGER NOT NULL DEFAULT 0',
   'UPDATE pricing_config SET multi_hourly_rate = base_hourly_rate',
   "UPDATE pricing_config SET rounding_mode = 'perMinute' WHERE rounding_mode IN ('exact', 'nearest5', 'nearest15')",
+];
+
+/// ترحيل v7 — إضافي فقط: جدول واحد لأكواد الأمان.
+///
+/// الصفوف (kind مفتاح أساسي):
+/// - `variable_recovery`: بصمة Argon2id للكود المتغيّر — يُستخدم مرة
+///   واحدة ثم يُستبدل بكود جديد فور نجاح الاستعادة.
+/// - `main_recovery`: بصمة Argon2id للكود الرئيسي — يكتبه المالك مرة
+///   عند الإعداد، ويبقى صالحًا بعد كل استخدام.
+/// - `recovery_lockout`: حالة القفل المشتركة لمحاولات الاستعادة (5
+///   محاولات فاشلة تقفل 15 دقيقة) — code_hash يبقى NULL هنا.
+/// - `dev_invite`: حالة القفل نفسها لبوابة أدوات المطور — code_hash
+///   يبقى NULL هنا، لأن بصمة كود الدعوة ثابتة في المصدر (RecoveryService)
+///   ولا تُخزَّن في قاعدة البيانات أبدًا.
+///
+/// لا يُخزَّن أي كود كنص صريح في أي مكان — البصمات فقط.
+const List<String> _schemaV7 = <String>[
+  '''
+CREATE TABLE IF NOT EXISTS security_codes (
+  kind TEXT PRIMARY KEY,
+  code_hash TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
+  updated_at TEXT NOT NULL
+)''',
+];
+
+/// ترحيل v8 — إضافي فقط: برنامج الولاء.
+///
+/// - جدول `customers`: عميل واحد لكل جوال (UNIQUE)؛ الزيارات تزيد
+///   مع كل جلسة للعميل، وإجمالي الخصومات يتراكم من فواتير الولاء.
+/// - `customer_mobile` على الجلسات والفواتير — يربط الجلسة بعميلها.
+/// - `loyalty_discount_piasters` على الفواتير — خصم الولاء وحده،
+///   منفصل عن الخصم اليدوي في `discount_amount`.
+const List<String> _schemaV8 = <String>[
+  '''
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT '',
+  mobile TEXT NOT NULL UNIQUE,
+  visits INTEGER NOT NULL DEFAULT 0,
+  total_discount_piasters INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)''',
+  'CREATE INDEX IF NOT EXISTS idx_customers_mobile ON customers(mobile)',
+  'ALTER TABLE sessions ADD COLUMN customer_mobile TEXT',
+  'ALTER TABLE invoices ADD COLUMN customer_mobile TEXT',
+  'ALTER TABLE invoices ADD COLUMN loyalty_discount_piasters INTEGER NOT NULL DEFAULT 0',
+];
+
+/// ترحيل v9 — إضافي فقط: الوقت الإضافي للجلسة الثابتة على الفاتورة.
+/// `overtime_charged` = 1 عند التحصيل، 0 عند الإعفاء؛ لا معنى له
+/// حين يكون الوقت الإضافي صفرًا.
+const List<String> _schemaV9 = <String>[
+  'ALTER TABLE invoices ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE invoices ADD COLUMN overtime_amount_piasters INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE invoices ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 0',
 ];
 
 /// أحدث إصدار من مخطط قاعدة البيانات.

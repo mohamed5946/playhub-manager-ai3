@@ -247,7 +247,7 @@ void main() {
     expect(second.playAmount, greaterThanOrEqualTo(first.playAmount));
   });
 
-  test('الجلسة الثابتة تتوقف عند مدتها ولا يزيد مبلغها بتجاوزها', () async {
+  test('الجلسة الثابتة بعد مدتها تُحسَب ببلوكات الوقت الإضافي', () async {
     final partitions = await fixture.partitions();
     final sessionId = await sessions.startSession(
       partitionId: partitions.first.id,
@@ -265,8 +265,12 @@ void main() {
       now: session.startedAt.add(const Duration(minutes: 90)),
     );
 
-    expect(charge.playAmount, 4000);
-    expect(charge.billedMinutes, 60);
-    expect(charge.fixedTimeEnded, isTrue);
+    // 30 دقيقة زيادة = بلوكان × 1500 قرش.
+    expect(charge.playAmount, 7000);
+    expect(charge.basePlayAmount, 4000);
+    expect(charge.billedMinutes, 90);
+    expect(charge.isOvertime, isTrue);
+    expect(charge.overtimeMinutes, 30);
+    expect(charge.overtimeAmountPiasters, 3000);
   });
 }

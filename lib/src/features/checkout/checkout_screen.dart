@@ -5,11 +5,13 @@ import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../data/models/diagnostics_entry.dart';
+import '../../data/models/app_settings.dart';
 import '../../data/models/invoice.dart';
 import '../../data/models/order_item.dart';
 import '../../data/models/payment_method.dart';
@@ -50,10 +52,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   String? _partitionName;
   String _shopName = 'PlayHub';
+  AppSettings _settings = AppSettings.defaults;
 
   /// الفاتورة المجمّدة لحظة فتح الشاشة.
   int? _frozenPlayAmount;
   int? _frozenExtrasTotal;
+
+  /// تفصيل اللعب المجمّد: السعر الأساسي بلا زيادة، والوقت الإضافي.
+  int? _frozenBasePlayAmount;
+  int? _frozenOvertimeMinutes;
+  int? _frozenOvertimeAmount;
+
+  /// هل يُحصَّل الوقت الإضافي؟ افتراضيًا نعم — الإعفاء اختيار صريح.
+  bool _chargeOvertime = true;
 
   bool _loading = true;
 
@@ -87,16 +98,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         : await ref
             .read(partitionRepositoryProvider)
             .findById(session.partitionId);
-    final shopName = (await ref
-            .read(settingsRepositoryProvider)
-            .loadAppSettings())
-        .shopName;
+    final settings =
+        await ref.read(settingsRepositoryProvider).loadAppSettings();
+    final shopName = settings.shopName;
     if (!mounted) {
       return;
     }
-    final playAmount = session == null
-        ? 0
-        : ref.read(sessionRepositoryProvider).liveCharge(session).playAmount;
+    final charge = session == null
+        ? null
+        : ref.read(sessionRepositoryProvider).liveCharge(session);
+    final playAmount = charge?.playAmount ?? 0;
     final extrasTotal =
         items.fold<int>(0, (sum, item) => sum + item.lineTotal);
     setState(() {
@@ -104,14 +115,42 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _items = items;
       _partitionName = partition?.name;
       _shopName = shopName;
+      _settings = settings;
       _frozenPlayAmount = playAmount;
       _frozenExtrasTotal = extrasTotal;
+      _frozenBasePlayAmount = charge?.basePlayAmount ?? playAmount;
+      _frozenOvertimeMinutes = charge?.overtimeMinutes ?? 0;
+      _frozenOvertimeAmount = charge?.overtimeAmountPiasters ?? 0;
       _loading = false;
     });
   }
 
-  /// مبلغ اللعب المجمّد لحظة فتح الشاشة.
-  int get _playAmount => _frozenPlayAmount ?? 0;
+  /// السعر الأساسي المجمّد — سعر المدة المحجوزة، بلا وقت إضافي.
+  int get _basePlay => _frozenBasePlayAmount ?? 0;
+
+  /// دقائق الوقت الإضافي المجمّدة.
+  int get _overtimeMinutes => _frozenOvertimeMinutes ?? 0;
+
+  /// مبلغ الوقت الإضافي المجمّد.
+  int get _overtimeAmount => _frozenOvertimeAmount ?? 0;
+
+  /// هل للجلسة وقت إضافي؟ يظهر اختيار التحصيل/الإعفاء فقط عندها.
+  bool get _hasOvertime => _overtimeAmount > 0;
+
+  /// مبلغ اللعب المحصَّل فعلًا: الأساسي + الوقت الإضافي إن حُصّل.
+  int get _playAmount =>
+      _basePlay + (_chargeOvertime ? _overtimeAmount : 0);
+
+  /// خصم الولاء — على السعر الأساسي وحده (أو الأساسي + الطلبات
+  /// حسب النطاق)، والوقت الإضافي لا يُخصم أبدًا؛ 0 بلا عميل أو بنسبة 0.
+  int get _loyaltyDiscount => ref.read(loyaltyServiceProvider).discountFor(
+        basePlayAmount: _basePlay,
+        extrasAmount: _ordersAmount,
+        percent: _settings.loyaltyDiscountPercent,
+        scope: _settings.loyaltyDiscountScope,
+        hasCustomer: _session?.customerMobile != null &&
+            _session!.customerMobile!.isNotEmpty,
+      );
 
   /// إجمالي الطلبات المجمّد لحظة فتح الشاشة.
   int get _ordersAmount => _frozenExtrasTotal ?? 0;
@@ -119,7 +158,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// الخصم — null لو الحقل فارغ أو غير صالح.
   int? get _discountAmount => Money.parsePiasters(_discount.text);
 
-  int get _total => Money.clampAtZero(_playAmount + _ordersAmount - (_discountAmount ?? 0));
+  /// الإجمالي المستحق — يتبع اختيار التحصيل/الإعفاء لحظيًا:
+  /// أساسي + (إضافي إن حُصّل) + طلبات − خصم ولاء − خصم يدوي.
+  int get _total => Money.clampAtZero(
+        _playAmount + _ordersAmount - _loyaltyDiscount - (_discountAmount ?? 0),
+      );
 
   /// الخصم للمالك والمدير فقط.
   bool get _canDiscount =>
@@ -128,6 +171,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   /// المبلغ المقدَّم نقدًا (كاش فقط) — null لو الحقل فارغ أو غير صالح.
   int? get _tendered => Money.parsePiasters(_cash.text);
+
+  /// المبلغ الذي يعرضه زر التأكيد — يتبع ما يكتبه الموظف لحظيًا:
+  /// كاش: النقدي المكتوب؛ إلكتروني: الإلكتروني المكتوب؛ مختلط: مجموع
+  /// المكتوب؛ والحقل الفارغ يعني الإجمالي.
+  int get _tenderedDisplay {
+    switch (_method) {
+      case PaymentMethod.cash:
+        return _tendered ?? _total;
+      case PaymentMethod.electronic:
+        return Money.parsePiasters(_electronic.text) ?? _total;
+      case PaymentMethod.mixed:
+        final cashValue = Money.parsePiasters(_cash.text);
+        final electronicValue = Money.parsePiasters(_electronic.text);
+        if (cashValue == null && electronicValue == null) {
+          return _total;
+        }
+        return (cashValue ?? 0) + (electronicValue ?? 0);
+    }
+  }
 
   /// الباقي للعميل عند الدفع النقدي.
   int get _changeDue {
@@ -140,6 +202,50 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
     final change = tendered - _total;
     return change > 0 ? change : 0;
+  }
+
+  /// تحذير الدفع الناقص — المدفوع والمطلوب والفرق، مع خيار المتابعة
+  /// رغم ذلك أو الرجوع لتعديل المبلغ.
+  Future<bool?> _warnUnderpayment(int tendered) {
+    final shortfall = _total - tendered;
+    return showBlurredDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('المبلغ المدفوع أقل من المبلغ المطلوب'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('المدفوع: ${Money.format(tendered)}'),
+            const SizedBox(height: 6),
+            Text('المطلوب: ${Money.format(_total)}'),
+            const SizedBox(height: 6),
+            Text(
+              'المتبقي: ${Money.format(shortfall)}',
+              style: const TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'الفاتورة ستُسجَّل بالمدفوع فقط، والجلسة تنتهي.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('تعديل المبلغ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('متابعة رغم ذلك'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _confirm() async {
@@ -163,7 +269,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       setState(() => _error = 'الخصم متاح للمالك والمدير فقط');
       return;
     }
-    if (discountAmount > _playAmount + _ordersAmount) {
+    if (discountAmount > _playAmount + _ordersAmount - _loyaltyDiscount) {
       setState(() => _error = 'الخصم أكبر من إجمالي الفاتورة');
       return;
     }
@@ -189,14 +295,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         }
         tendered = _tendered ?? _total;
         if (tendered < _total) {
-          setState(() {
-            _submitting = false;
-            _error = 'المبلغ المدفوع أقل من الإجمالي (${Money.format(_total)})';
-          });
-          return;
+          // الدفع الناقص لا يُرفض — تحذير أولًا، والموظف يقرر.
+          final proceed = await _warnUnderpayment(tendered);
+          if (proceed != true) {
+            if (!mounted) {
+              return;
+            }
+            setState(() => _submitting = false);
+            return;
+          }
+          cash = tendered;
+          electronic = 0;
+        } else {
+          cash = _total;
+          electronic = 0;
         }
-        cash = _total;
-        electronic = 0;
       } else if (_method == PaymentMethod.electronic) {
         final electronicValue = Money.parsePiasters(_electronic.text);
         if (_electronic.text.trim().isNotEmpty &&
@@ -253,6 +366,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   employeeId: employeeId,
                   frozenPlayAmount: _frozenPlayAmount,
                   frozenExtrasTotal: _frozenExtrasTotal,
+                  frozenBasePlayAmount: _frozenBasePlayAmount,
+                  frozenOvertimeMinutes: _frozenOvertimeMinutes,
+                  frozenOvertimeAmount: _frozenOvertimeAmount,
+                  overtimeCharged: _chargeOvertime,
+                  loyaltyDiscountAmount: _loyaltyDiscount,
                   executor: txn,
                 );
         await ref.read(auditServiceProvider).record(
@@ -263,7 +381,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               details:
                   'رقم الفاتورة: ${created.invoiceNumber} — الإجمالي: ${Money.format(created.totalAmount)} — الدفع: ${_method.label}'
                   '${discountAmount > 0 ? ' — الخصم: ${Money.format(discountAmount)}' : ''}'
-                  '${tendered != null && tendered > created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — الباقي: ${Money.format(tendered - created.totalAmount)}' : ''}',
+                  '${_loyaltyDiscount > 0 ? ' — خصم الولاء: ${Money.format(_loyaltyDiscount)}' : ''}'
+                  '${_hasOvertime ? ' — الوقت الإضافي: $_overtimeMinutes دقيقة — ${Money.format(_overtimeAmount)} (${_chargeOvertime ? 'تم التحصيل' : 'معفى'})' : ''}'
+                  '${tendered != null && tendered > created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — الباقي: ${Money.format(tendered - created.totalAmount)}' : ''}'
+                  '${tendered != null && tendered < created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — المتبقي: ${Money.format(created.totalAmount - tendered)}' : ''}',
               beforeJson: <String, Object?>{
                 'status': 'running',
                 'play_amount_piasters': _frozenPlayAmount,
@@ -273,6 +394,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 'status': 'ended',
                 'total_amount_piasters': created.totalAmount,
                 'discount_piasters': created.discountAmount,
+                if (_loyaltyDiscount > 0)
+                  'loyalty_discount_piasters': _loyaltyDiscount,
+                if (_hasOvertime) ...<String, Object?>{
+                  'overtime_minutes': _overtimeMinutes,
+                  'overtime_amount_piasters': _overtimeAmount,
+                  'overtime_charged': _chargeOvertime,
+                },
+                if (_session?.customerMobile != null)
+                  'customer_mobile': _session!.customerMobile,
               },
               executor: txn,
             );
@@ -328,10 +458,43 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: <Widget>[
-            _SummaryRow(
-              label: 'مبلغ اللعب',
-              value: _playAmount,
-            ),
+            if (_hasOvertime) ...<Widget>[
+              _SummaryRow(
+                label: 'السعر الأساسي',
+                value: _basePlay,
+              ),
+              const SizedBox(height: 8),
+              _SummaryRow(
+                label: 'الوقت الإضافي ($_overtimeMinutes دقيقة)',
+                value: _overtimeAmount,
+                color: AppColors.warning,
+              ),
+            ] else ...<Widget>[
+              _SummaryRow(
+                label: 'مبلغ اللعب',
+                value: _basePlay,
+              ),
+            ],
+            if (_loyaltyDiscount > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              _SummaryRow(
+                label:
+                    'خصم الولاء (${_settings.loyaltyDiscountPercent}%) — قبل الخصم',
+                value: _basePlay,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(height: 8),
+              _SummaryRow(
+                label: 'خصم الولاء',
+                value: -_loyaltyDiscount,
+                color: AppColors.warning,
+              ),
+              const SizedBox(height: 8),
+              _SummaryRow(
+                label: 'مبلغ اللعب بعد الخصم',
+                value: _basePlay - _loyaltyDiscount,
+              ),
+            ],
             const SizedBox(height: 8),
             _SummaryRow(
               label: 'الطلبات',
@@ -367,6 +530,61 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ],
         ),
       ),
+      if (_hasOvertime) ...<Widget>[
+        const SizedBox(height: 16),
+        const SectionHeader(title: 'الوقت الإضافي'),
+        GlassCard(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+          child: Column(
+            children: <Widget>[
+              CheckboxListTile(
+                value: _chargeOvertime,
+                onChanged: (value) =>
+                    setState(() => _chargeOvertime = true),
+                title: Text(
+                  'تحصيل الوقت الإضافي ($_overtimeMinutes دقيقة — ${Money.format(_overtimeAmount)})',
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: const Text(
+                  'العميل يدفع السعر الأساسي + الوقت الإضافي.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+              CheckboxListTile(
+                value: !_chargeOvertime,
+                onChanged: (value) =>
+                    setState(() => _chargeOvertime = false),
+                title: const Text(
+                  'إعفاء من الوقت الإضافي',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: const Text(
+                  'العميل يدفع السعر الأساسي فقط — الزيادة لا تُحصَّل.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ],
+          ),
+        ),
+      ],
       const SizedBox(height: 16),
       const SectionHeader(title: 'الخصم'),
       GlassCard(
@@ -443,7 +661,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             onPressed: _submitting ? null : _confirm,
             isLoading: _submitting,
             icon: Icons.check_circle_outline,
-            child: Text('تأكيد وإنهاء الجلسة — ${Money.format(_total)}'),
+            child: Text('تأكيد وإنهاء الجلسة — ${Money.format(_tenderedDisplay)}'),
           ),
         ],
       ),

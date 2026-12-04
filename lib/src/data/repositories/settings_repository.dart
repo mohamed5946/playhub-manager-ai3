@@ -58,6 +58,13 @@ class SettingsRepository {
           map['last_backup_date'] == null || map['last_backup_date']!.isEmpty
               ? null
               : DateTime.tryParse(map['last_backup_date']!),
+      loyaltyDiscountPercent:
+          (int.tryParse(map['loyalty_discount_percent'] ?? '') ??
+                  AppSettings.defaults.loyaltyDiscountPercent)
+              .clamp(0, 100),
+      loyaltyDiscountScope: LoyaltyDiscountScope.fromName(
+        map['loyalty_discount_scope'],
+      ),
     );
   }
 
@@ -69,6 +76,9 @@ class SettingsRepository {
       'backup_retention_count': settings.backupRetentionCount.toString(),
       'backup_folder_path': settings.backupFolderPath,
       'last_backup_date': settings.lastBackupDate?.toIso8601String() ?? '',
+      'loyalty_discount_percent':
+          settings.loyaltyDiscountPercent.toString(),
+      'loyalty_discount_scope': settings.loyaltyDiscountScope.key,
     };
     await _db.transaction((Transaction txn) async {
       for (final entry in entries.entries) {

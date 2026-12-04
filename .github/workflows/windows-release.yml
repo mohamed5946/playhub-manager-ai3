@@ -56,14 +56,14 @@ jobs:
       - name: التحقق من ملف التثبيت
         shell: pwsh
         run: |
-          $f = Get-Item "installer/output/PlayHub Manager - Mini Max AI.exe"
+          $f = Get-Item "installer/output/PlayHub.Manager.-.Mini.Max.AI.exe"
           Write-Host "Installer: $($f.Name) $($f.Length) bytes"
           $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
           Write-Host $hash
           # ملف البصمة المنشور مع الإصدار — المحدّث داخل البرنامج يقرأه
           # ويتحقق من المثبّت المنزّل قب�� تشغيله (W-18).
-          "$hash  $($f.Name)" | Out-File -Encoding ascii "installer/output/PlayHub Manager - Mini Max AI.exe.sha256"
-          Get-Content "installer/output/PlayHub Manager - Mini Max AI.exe.sha256"
+          "$hash  $($f.Name)" | Out-File -Encoding ascii "installer/output/PlayHub.Manager.-.Mini.Max.AI.exe.sha256"
+          Get-Content "installer/output/PlayHub.Manager.-.Mini.Max.AI.exe.sha256"
 
       - name: رفع ملفات البناء
         uses: actions/upload-artifact@v4
@@ -72,7 +72,7 @@ jobs:
           if-no-files-found: error
           path: |
             build/windows/x64/runner/Release/
-            installer/output/PlayHub Manager - Mini Max AI.exe
+            installer/output/PlayHub.Manager.-.Mini.Max.AI.exe
 
       # Real screenshots from the running program (best effort: never fails the build).
       # v1.0.5 captures (design Verification Plan): 01-receipt-duration,
@@ -82,12 +82,15 @@ jobs:
       # 11-first-login-popup, 12a-records-dev-off, 12b-records-dev-on,
       # 13-buttons. Copies (Copy-Item) reuse an identical screen; driven
       # captures are best effort — a missed click only loses that shot.
-      # Setup is a 3-step wizard, driven by keyboard Tab navigation (fields have
+      # Setup is a 4-step wizard, driven by keyboard Tab navigation (fields have
       # autofocus on step 0 / login; PasswordField has a visibility-toggle button
       # in the Tab order after each password field). Navigation is a RIGHT sidebar
       # (224px wide): item i center is at x = client-right - 112,
       # y = client-top + 99 + i*48. Order: 0 dashboard, 1 partitions, 2 sessions,
-      # 3 invoices, 4 products, 5 tournaments, 6 reports, 7 records, 8 settings.
+      # 3 invoices, 4 products, 5 tournaments, 6 reports, 7 records, 8 settings,
+      # 9 about (v1.0.6, open to all staff), 10 devtools (v1.0.6, invite-code gate).
+      # For staff, settings (ownerOnly) is hidden, so visible indices shift:
+      # about is 8 and devtools is 9 — the staff steps below use those.
       # All clicks are relative to the measured client rect; a screenshot is saved
       # after every stage so a missed click can be diagnosed and the coordinates
       # corrected.
@@ -222,14 +225,14 @@ jobs:
             Write-Host "window=($($wr.Left),$($wr.Top))-($($wr.Right),$($wr.Bottom)) client=($($pt.X),$($pt.Y)) ${w}x$hh center=($cx,$cy)"
             return @{ cl=$pt.X; ct=$pt.Y; cw=$w; ch=$hh; cx=$cx; cy=$cy }
           }
-          $setup = (Get-Item "$PWD\installer\output\PlayHub Manager - Mini Max AI.exe").FullName
+          $setup = (Get-Item "$PWD\installer\output\PlayHub.Manager.-.Mini.Max.AI.exe").FullName
           Write-Host "Setup exe: $setup"
           Write-Host 'Silent install...'
           try { Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait } catch { Write-Host "Install FAILED: $_"; exit 0 }
           $exe = 'C:\Program Files\PlayHub Manager\playhub_manager.exe'
           Write-Host "Installed exe exists: $(Test-Path $exe)"
           if (-not (Test-Path $exe)) { Write-Host 'INSTALL FAILED - exe not found'; exit 0 }
-          # Launch 1: first run -> 3-step Admin setup wizard.
+          # Launch 1: first run -> 4-step Admin setup wizard.
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 12
           Activate $proc
@@ -244,8 +247,15 @@ jobs:
           Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '60'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
           Start-Sleep -Seconds 2
           Shot '01d-step2.png'
-          # Step 2: Tab order: username, owner password, toggle, confirm, toggle, "السابق", "إنهاء الإعداد".
+          # Step 2: Tab order: username, owner password, toggle, confirm, toggle, "السابق", "التالي".
           Keys '{TAB}'; Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
+          Start-Sleep -Seconds 2
+          Shot '01e-step3.png'
+          # Step 3 (v1.0.6, item 17): recovery codes — the variable code is
+          # shown once (display text, not a field); the main-code field is
+          # left empty here. Tab order: main-code field, toggle, "السابق",
+          # "إنهاء الإعداد". The copy icon is not in the Tab order.
+          Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
           Start-Sleep -Seconds 10
           Shot '02-dashboard.png'
           # v1.0.5 (2): invoices BEFORE any checkout — empty list.
@@ -266,25 +276,38 @@ jobs:
           Shot '05-start-sheet.png'
           # Fixed type tile — click it at its PAYG-mode position (the sheet
           # only grows AFTER the tap, so bottom-anchored math is wrong here).
-          ClickAt $cx ($ct + 353)
+          # v1.0.6: the sheet grew (loyalty mobile field, item 14) — the
+          # Fixed tile centre moved up to $ct+290 (measured: client top is
+          # 23, tile centre is screen y~313). The old 353 hit VIP instead.
+          ClickAt $cx ($ct + 290)
           Start-Sleep -Seconds 2
           Shot '05b-fixed-selected.png'
           # Fixed minutes (right half, RTL) + amount (left half), then "ابدأ الجلسة".
           # NOTE: the sheet is only ~600px wide and centered — the fields sit
           # at x ~793 (minutes) and ~487 (amount); wider clicks hit the scrim
-          # and dismiss the sheet.
-          ClickAt ($cx + 153) ($ct + 465); Keys '1'
-          ClickAt ($cx - 153) ($ct + 465); Keys '30'
+          # and dismiss the sheet. v1.0.6: the grown sheet's fixed row centre
+          # is screen y~422 (client top is 23) — measured from the 05b shot;
+          # 367 was 30px too high and the typing went nowhere.
+          ClickAt ($cx + 153) ($ct + 399); Keys '1'
+          ClickAt ($cx - 153) ($ct + 399); Keys '30'
           Shot '05c-fixed-filled.png'
           ClickAt $cx ($ct + $ch - 40)
           Start-Sleep -Seconds 3
           Shot '06-session-started.png'
-          # Wait for the 1-minute Fixed session to expire, then the banner shows.
-          Write-Host 'Waiting 75s for the Fixed session to expire...'
-          Start-Sleep -Seconds 75
-          Shot '07-expired-chip.png'
-          # Back to the partitions grid.
-          ClickAt ($cl + $cw - 28) ($ct + 28)
+          # Wait for the 1-minute Fixed session to pass its booked time,
+          # then the overtime alert shows on the card. 135s (not 75s):
+          # at 75s the session is only 15s past booked = 0 whole overtime
+          # minutes = 0 EGP, so the alert would show zeros. At 135s the
+          # elapsed time is 2:15 -> 1 whole overtime minute = 1 block x
+          # 15 EGP (hourly 60 / 4), total 30 + 15 = 45 EGP on the alert.
+          Write-Host 'Waiting 135s for the Fixed session to accrue overtime...'
+          Start-Sleep -Seconds 135
+          Shot '07-overtime-alert.png'
+          # Back to the partitions grid — the detail back arrow (top-right
+          # of the centred 880px column, v1.0.6 Batch 3). Screen ~(1040, 61),
+          # client top is 23, so ($cl+1040, $ct+38). The old top-right
+          # corner click misses since the page is centred now.
+          ClickAt ($cl + 1040) ($ct + 38)
           Start-Sleep -Seconds 2
           Shot '08-partitions.png'
           # Partition card 2 -> start a pay-as-you-go session.
@@ -308,13 +331,16 @@ jobs:
           ClickAt $cx ($ct + 186)
           Start-Sleep -Seconds 2
           Shot '13-menu-added.png'
-          # Dismiss the menu sheet (click the scrim above it).
-          ClickAt $cx ($ct + 50)
+          # Dismiss the menu sheet with Escape (v1.0.6: the blurred
+          # bottom sheet's scrim tap proved unreliable on the real runner;
+          # Escape pops the route — verified by widget test).
+          Keys '{ESC}'
           Start-Sleep -Seconds 2
           Shot '14-detail-with-item.png'
           # v1.0.5 (4): back to the grid — the active PAYG card now shows
           # the long amounts line (play + orders) inside the card.
-          ClickAt ($cl + $cw - 28) ($ct + 28)
+          # Same centred-column back arrow as above (screen ~(1040, 61)).
+          ClickAt ($cl + 1040) ($ct + 38)
           Start-Sleep -Seconds 2
           Shot '04-partition-card-amounts.png'
           # Re-enter partition 2's detail to finish checkout.
@@ -341,11 +367,16 @@ jobs:
           try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
           Start-Sleep -Seconds 2
           # Launch 2: relaunch -> login screen (proves the admin/owner row works after restart).
+          # v1.0.6: login opens with the 8s video intro (muted, once) — the
+          # card fades in on the right only after it ends, so the wait
+          # before typing must cover video + startup + the 600ms card fade.
           $proc2 = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 10
+          Start-Sleep -Seconds 6
           Activate $proc2
           $g2 = ClientGeom $proc2.MainWindowHandle
           $cx = $g2.cx; $cy = $g2.cy; $cl = $g2.cl; $ct = $g2.ct; $cw = $g2.cw; $ch = $g2.ch
+          Shot '17a-login-video.png'
+          Start-Sleep -Seconds 8
           Shot '17-login.png'
           Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{ENTER}'
           Start-Sleep -Seconds 6
@@ -494,6 +525,20 @@ jobs:
           ClickAt $cx ($cy + 137)
           Start-Sleep -Seconds 6
           Shot '18c-dashboard-mostafa.png'
+          # v1.0.6: About page — open as mostafa (staff) to prove it is
+          # visible to non-owners. Staff see NO settings (ownerOnly), so
+          # the visible order shifts: about is index 8, devtools index 9.
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 8*48)
+          Start-Sleep -Seconds 2
+          Shot '27-about.png'
+          # v1.0.6: dev tools (item 8, sidebar item 10 for owners, 9 for
+          # staff since settings is hidden) — tapping it opens the
+          # invite-code gate (blurred dialog).
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 9*48)
+          Start-Sleep -Seconds 2
+          Shot '28-dev-tools-gate.png'
+          Keys '{ESC}'
+          Start-Sleep -Seconds 1
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
           # v1.0.5 copies: hero = dashboard, login = login, buttons = checkout.
           Copy-Item screenshots\02-dashboard.png screenshots\09-hero.png
@@ -510,37 +555,44 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.5
-          name: PlayHub Manager - Mini Max AI v1.0.5
+          tag_name: v1.0.6
+          name: PlayHub Manager - Mini Max AI v1.0.6
           prerelease: true
           files: |
-            installer/output/PlayHub Manager - Mini Max AI.exe
-            installer/output/PlayHub Manager - Mini Max AI.exe.sha256
+            installer/output/PlayHub.Manager.-.Mini.Max.AI.exe
+            installer/output/PlayHub.Manager.-.Mini.Max.AI.exe.sha256
           body: |
-            PlayHub Manager v1.0.5 — the 13 field fixes Mohamed ordered
-            after testing v1.0.4 on his laptop.
-            Invoices show the billed duration (المدة: N دقيقة), the invoices
-            list refreshes live after checkout, and the invoices filter is
-            day/week/month with a date picker for a single day.
-            Pricing is now single-player (فردي) + multiplayer (مالتي) hourly
-            rates with a rounding choice (per-minute / per-half-hour /
-            per-hour); the old per-partition rate still wins when set, VIP
-            1.5x applies on top of the chosen rate.
-            Settings unlock is a small dialog (invoice-modal size) asking for
-            a manager name + password, verified against the users table with
-            the same 5-attempt / 15-minute lockout as login. First login
-            shows a small popup (name + new password) over the normal program
-            instead of a full blocking screen.
-            Records filters are dropdowns (employee / period / day, with
-            quick day picks inside the day menu). Diagnostics + audit are
-            hidden unless developer mode is on (owner-only checkbox in
-            Settings → الأمان والتدقيق, default off).
-            Dashboard hero keeps the full photo (aspect fit), login image is
-            static and fully visible, partition cards keep long amount lines
-            inside, and page buttons are compact and content-sized.
-            Employees created in Settings now appear in the list immediately
-            (the stale-list bug is fixed).
-            Same base as v1.0.4: dark navy #0B1220, Primary Blue #4C83F6,
+            PlayHub Manager v1.0.6 — the 18 fixes and features Mohamed ordered
+            after testing v1.0.5 on his laptop.
+            Partition card amounts stay inside the card at any window size and
+            Windows text scaling; lists animate once on first entry and never
+            flicker while scrolling; the dashboard hero is smaller with nothing
+            cropped; partition details open smaller (split-view) and the empty
+            state is smaller too.
+            Checkout shows the tendered amount live on the confirm button and
+            warns after confirming when paid is less than required.
+            Notifications are Windows-style toasts (no bottom bar).
+            Login opens with the PlayHub video intro (plays once, muted, freezes
+            on its last frame), then the login card slides in on the right; the
+            new logo and app background are in.
+            The in-app updater now reads the releases list (prereleases included)
+            and the published dotted installer name.
+            Invoice date picker uses Western digits (0-9); activity rows show
+            formatted amounts.
+            Loyalty program: optional customer name + mobile at session start,
+            manager-set discount % (play amount by default, switchable to total),
+            returning customers matched by mobile, before/after discount on the
+            invoice, and a Customers page.
+            All dialogs are small/fitted and blur their background.
+            New About page (حول البرنامج, open to all staff) with the offline /
+            SQLite info and a contact-the-developer button.
+            Password recovery: a per-install variable code (shown once at setup)
+            plus an owner main code typed once per install — both Argon2id-hashed
+            in the local DB only, single-use, same 5-attempt / 15-minute lockout,
+            forced password change after. No email/SMS, no master backdoor.
+            Developer tools screen (diagnostics log) locked by Mohamed's invite
+            code; program info stays open to all staff.
+            Same base as v1.0.5: dark navy #0B1220, Primary Blue #4C83F6,
             Cyan #55C8D9, Cairo font, right sidebar navigation, POS product
             grid, live sessions, invoices, tournaments and reports screens,
             in-app updater, and PIN login for employees.

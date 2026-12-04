@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_colors.dart';
 import '../../../core/widgets/app_background.dart';
+import '../../../core/widgets/blurred_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/gradient_button.dart';
@@ -61,7 +62,7 @@ class _List extends ConsumerWidget {
             GradientButton(
               compact: true,
               onPressed: () async {
-                final created = await showDialog<bool>(
+                final created = await showBlurredDialog<bool>(
                   context: context,
                   builder: (_) => const EmployeeEditorDialog(),
                 );
@@ -141,7 +142,7 @@ class _UserRow extends ConsumerWidget {
           IconButton(
             tooltip: 'تعديل',
             onPressed: () async {
-              final saved = await showDialog<bool>(
+              final saved = await showBlurredDialog<bool>(
                 context: context,
                 builder: (_) => EmployeeEditorDialog(existing: user),
               );

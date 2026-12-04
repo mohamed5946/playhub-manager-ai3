@@ -27,6 +27,7 @@ class Session {
     this.fixedAmount,
     this.invoiceId,
     this.customerName,
+    this.customerMobile,
     this.updatedAt,
   });
 
@@ -40,10 +41,11 @@ class Session {
   final DateTime? pausedAt;
   final int pausedSeconds;
 
-  /// المدة المحددة مسبقًا للجلسة الثابتة — حسابها يتوقف عند هذا الحد.
+  /// المدة المحددة مسبقًا للجلسة الثابتة — ما بعدها وقت إضافي ببلوكات،
+  /// لا وقف للحساب.
   final int? fixedMinutes;
 
-  /// سعر الجلسة الثابتة بالأقروش — لا يزيد بتجاوز المدة.
+  /// سعر الجلسة الثابتة بالأقروش — سعر المدة المحجوزة، بلا زيادة.
   final int? fixedAmount;
 
   /// السعر المحفوظ داخل الجلسة — لا يغيّره تعديل الأسعار لاحقًا.
@@ -59,6 +61,9 @@ class Session {
   final int playersCount;
   final int? invoiceId;
   final String? customerName;
+
+  /// جوال العميل — يربط الجلسة بعميل برنامج الولاء.
+  final String? customerMobile;
   final DateTime? updatedAt;
 
   bool get isActive =>
@@ -94,6 +99,7 @@ class Session {
         playersCount: (map['players_count'] as int? ?? 1),
         invoiceId: map['invoice_id'] as int?,
         customerName: map['customer_name'] as String?,
+        customerMobile: map['customer_mobile'] as String?,
         updatedAt: map['updated_at'] == null
             ? null
             : DateTime.parse(map['updated_at'] as String),
@@ -122,6 +128,7 @@ class Session {
         'players_count': playersCount,
         'invoice_id': invoiceId,
         'customer_name': customerName,
+        'customer_mobile': customerMobile,
         'updated_at': updatedAt?.toIso8601String(),
       };
 }

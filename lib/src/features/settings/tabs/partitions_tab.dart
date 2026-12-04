@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_background.dart';
+import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/blurred_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/staggered_list.dart';
@@ -70,7 +72,7 @@ class _List extends ConsumerWidget {
                 if (!context.mounted) {
                   return;
                 }
-                await showDialog<bool>(
+                await showBlurredDialog<bool>(
                   context: context,
                   builder: (_) =>
                       PartitionEditorDialog(suggestedNumber: next),
@@ -109,21 +111,15 @@ class _PartitionRow extends ConsumerWidget {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content:
-                Text('لا يمكن تعطيل وحدة عليها جلسة نشطة — أنهِ الجلسة أولًا.'),
-          ),
-        );
+      showToast(context, 'لا يمكن تعطيل وحدة عليها جلسة نشطة — أنهِ الجلسة أولًا.',
+          type: AppToastType.warning);
       return;
     }
     final hasHistory = await repository.hasFinancialHistory(partition.id);
     if (!context.mounted) {
       return;
     }
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showBlurredDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('تعطيل الوحدة'),
@@ -218,7 +214,7 @@ class _PartitionRow extends ConsumerWidget {
           ),
           IconButton(
             tooltip: 'تعديل',
-            onPressed: () => showDialog<bool>(
+            onPressed: () => showBlurredDialog<bool>(
               context: context,
               builder: (_) => PartitionEditorDialog(existing: partition),
             ),

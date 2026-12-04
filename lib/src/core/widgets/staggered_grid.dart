@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../app_constants.dart';
 import 'staggered_entrance.dart';
 
-/// شبكة تدخل بطاقاتها بحركة متدرجة بترتيب القراءة، وتعيد الحركة
-/// عند تغيّر اتجاه التمرير (نزولًا أو طلوعًا).
-class StaggeredGrid extends StatefulWidget {
+/// شبكة تدخل بطاقاتها بحركة متدرجة بترتيب القراءة، مرة واحدة
+/// عند أول ظهور — التمرير في أي اتجاه لا يعيد الحركة أبدًا.
+///
+/// الخلايا بلا نسبة أبعاد ثابتة: كل بطاقة تأخذ ارتفاع محتواها،
+/// فلا يقصّ المحتوى أبدًا مهما كبّر المستخدم الخط.
+class StaggeredGrid extends StatelessWidget {
   const StaggeredGrid({
     super.key,
     required this.itemCount,
@@ -24,88 +27,45 @@ class StaggeredGrid extends StatefulWidget {
   final Duration spacing;
   final Duration duration;
   final EdgeInsetsGeometry padding;
+
+  /// محفوظ للتوافق مع المواقع القديمة — لم يعد يحدّد ارتفاع الخلية.
   final double aspectRatio;
   final ScrollController? controller;
 
   @override
-  State<StaggeredGrid> createState() => _StaggeredGridState();
-}
-
-class _StaggeredGridState extends State<StaggeredGrid> {
-  late final ScrollController _controller =
-      widget.controller ?? ScrollController();
-
-  bool _ownsController = false;
-
-  int _cycle = 0;
-
-  StaggerDirection _direction = StaggerDirection.down;
-
-  double _lastOffset = 0;
-
-  double _travel = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _ownsController = widget.controller == null;
-    _controller.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_onScroll);
-    if (_ownsController) {
-      _controller.dispose();
-    }
-    super.dispose();
-  }
-
-  void _onScroll() {
-    if (!_controller.hasClients) {
-      return;
-    }
-    final offset = _controller.offset;
-    final delta = offset - _lastOffset;
-    _lastOffset = offset;
-    if (delta.abs() < 0.5) {
-      return;
-    }
-    final next = delta > 0 ? StaggerDirection.down : StaggerDirection.up;
-    if (next == _direction) {
-      _travel = 0;
-      return;
-    }
-    _travel += delta.abs();
-    if (_travel >= 56) {
-      _travel = 0;
-      setState(() {
-        _direction = next;
-        _cycle += 1;
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      controller: _controller,
-      padding: widget.padding,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: widget.crossAxisCount,
-        childAspectRatio: widget.aspectRatio,
-        crossAxisSpacing: 14,
-        mainAxisSpacing: 14,
-      ),
-      itemCount: widget.itemCount,
-      itemBuilder: (context, index) => StaggeredEntrance(
-        key: ValueKey<String>('grid-$_cycle-$index'),
-        index: index,
-        direction: _direction,
-        duration: widget.duration,
-        spacing: widget.spacing,
-        child: widget.itemBuilder(context, index),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final horizontalPadding = padding.resolve(TextDirection.ltr).horizontal;
+        final spacingTotal = 14.0 * (crossAxisCount - 1);
+        final cardWidth = (available - horizontalPadding - spacingTotal) /
+            crossAxisCount;
+        return SingleChildScrollView(
+          controller: controller,
+          padding: padding,
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: <Widget>[
+              for (var index = 0; index < itemCount; index++)
+                SizedBox(
+                  width: cardWidth,
+                  child: StaggeredEntrance(
+                    key: ValueKey<String>('stagger-grid-$index'),
+                    index: index,
+                    direction: StaggerDirection.down,
+                    duration: duration,
+                    spacing: spacing,
+                    child: itemBuilder(context, index),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

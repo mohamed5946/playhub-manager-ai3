@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/date_time_format.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/password_field.dart';
@@ -54,10 +55,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _showMessage(String message, {AppToastType type = AppToastType.info}) {
+    showToast(context, message, type: type);
   }
 
   Future<void> _pickPhoto() async {
@@ -83,7 +82,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
     setState(() => _savingProfile = false);
     if (result.success) {
-      _showMessage('تم حفظ بيانات حسابك');
+      _showMessage('تم حفظ بيانات حسابك', type: AppToastType.success);
     } else {
       setState(() => _profileError = result.message);
     }
@@ -96,7 +95,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       return;
     }
     if (result.success) {
-      _showMessage('تم حذف الصورة');
+      _showMessage('تم حذف الصورة', type: AppToastType.success);
     } else {
       setState(() => _profileError = result.message);
     }
@@ -120,7 +119,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       _currentPasswordController.clear();
       _newPasswordController.clear();
       _confirmPasswordController.clear();
-      _showMessage('تم تغيير كلمة المرور');
+      _showMessage('تم تغيير كلمة المرور', type: AppToastType.success);
     } else {
       setState(() => _passwordError = result.message);
     }
@@ -144,7 +143,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       _pinPasswordController.clear();
       _pinController.clear();
       setState(() => _clearPin = false);
-      _showMessage(_clearPin ? 'تم إلغاء رقم الموظف' : 'تم تغيير رقم الموظف');
+      _showMessage(_clearPin ? 'تم إلغاء رقم الموظف' : 'تم تغيير رقم الموظف', type: AppToastType.success);
     } else {
       setState(() => _pinError = result.message);
     }

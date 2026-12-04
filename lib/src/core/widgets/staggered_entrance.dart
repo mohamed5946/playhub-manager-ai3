@@ -14,6 +14,9 @@ enum StaggerDirection {
 }
 
 /// عنصر يدخل بحركة متدرجة: تلاشٍ وانزلاق متأخر حسب ترتيبه في القائمة.
+///
+/// الحركة تلعب مرة واحدة فقط عند أول بناء للعنصر؛ التمرير بعيدًا
+/// والعودة لا يعيدها أبدًا — العنصر يبقى حيًا بعد بنائه.
 class StaggeredEntrance extends StatefulWidget {
   const StaggeredEntrance({
     super.key,
@@ -37,7 +40,7 @@ class StaggeredEntrance extends StatefulWidget {
 }
 
 class _StaggeredEntranceState extends State<StaggeredEntrance>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
@@ -61,6 +64,9 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
   ).animate(
     CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
   );
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -89,6 +95,7 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return FadeTransition(
       opacity: _fade,
       child: SlideTransition(position: _slide, child: widget.child),

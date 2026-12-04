@@ -3,15 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_constants.dart';
 import '../../data/models/diagnostics_entry.dart';
 import '../../data/models/user_role.dart';
+import '../../data/services/recovery_service.dart';
 import '../../providers.dart';
 import 'auth_state.dart';
 
 /// نتيجة عملية دخول أو إعداد.
 class AuthResult {
-  const AuthResult({required this.success, this.message});
+  const AuthResult({
+    required this.success,
+    this.message,
+    this.variableCode,
+    this.recoveryKind,
+  });
 
   final bool success;
   final String? message;
+
+  /// الكود المتغيّر للاستعادة كما يُعرض مرة واحدة — بعد الإعداد
+  /// الأولي أو بعد استعادة بالكود المتغيّر.
+  final String? variableCode;
+
+  /// نوع كود الاستعادة الذي نجح التحقق منه (`variable` أو `main`).
+  final RecoveryCodeKind? recoveryKind;
 }
 
 /// تحكم المصادقة: الدخول، تغيير كلمة المرور الإجباري، وفتح الإعدادات.
@@ -364,6 +377,8 @@ class AuthController extends AsyncNotifier<AuthState> {
     required String ownerUsername,
     required String ownerPassword,
     required String ownerPasswordConfirmation,
+    String? variableCode,
+    String? mainRecoveryCode,
   }) async {
     _update(_current.copyWith(busy: true, clearError: true));
 
@@ -396,6 +411,16 @@ class AuthController extends AsyncNotifier<AuthState> {
         message: 'عدد الـ Partitions يجب ألا يقل عن واحد',
       );
     }
+    final trimmedMain = mainRecoveryCode?.trim() ?? '';
+    if (trimmedMain.isNotEmpty &&
+        RecoveryService.normalizeCode(trimmedMain).length <
+            RecoveryService.minMainCodeLength) {
+      return const AuthResult(
+        success: false,
+        message:
+            'الكود الرئيسي للاستعادة يجب ألا يقل عن ${RecoveryService.minMainCodeLength} أحرف أو أرقام',
+      );
+    }
 
     try {
       final setup = ref.read(setupServiceProvider);
@@ -405,6 +430,8 @@ class AuthController extends AsyncNotifier<AuthState> {
         baseHourlyRate: baseHourlyRate,
         ownerUsername: ownerUsername.trim(),
         ownerPassword: ownerPassword,
+        variableCode: variableCode,
+        mainRecoveryCode: trimmedMain.isEmpty ? null : trimmedMain,
       );
       if (!result.success) {
         return _fail(result.message ?? 'تعذّر إتمام الإعداد الأولي');
@@ -427,7 +454,7 @@ class AuthController extends AsyncNotifier<AuthState> {
           clearError: true,
         ),
       );
-      return const AuthResult(success: true);
+      return AuthResult(success: true, variableCode: result.variableCode);
     } catch (error) {
       await ref.read(diagnosticsServiceProvider).log(
             level: DiagnosticsLevel.error,
@@ -437,6 +464,112 @@ class AuthController extends AsyncNotifier<AuthState> {
           );
       return _fail('تعذّر إتمام الإعداد الأولي — حاول مرة أخرى');
     }
+  }
+
+  /// التحقق من كود استعادة (متغيّر أو رئيسي) من شاشة الدخول —
+  /// لا يستهلك الكود؛ الاستهلاك عند إتمام تغيير كلمة المرور.
+  Future<AuthResult> verifyRecoveryCode(String code) async {
+    final recovery = ref.read(recoveryServiceProvider);
+    if (await recovery.isRecoveryLocked()) {
+      return const AuthResult(
+        success: false,
+        message: 'الاستعادة مقفلة مؤقتًا بعد محاولات فاشلة — حاول بعد 15 دقيقة',
+      );
+    }
+    final kind = await recovery.verifyRecoveryCode(code);
+    if (kind == null) {
+      return const AuthResult(
+        success: false,
+        message: 'كود الاستعادة غير صحيح',
+      );
+    }
+    return AuthResult(success: true, recoveryKind: kind);
+  }
+
+  /// إتمام الاستعادة بعد التحقق من الكود: تعيين كلمة مرور جديدة
+  /// لحساب المالك مباشرة (لا يوجد مستخدم مسجّل دخوله هنا)، وتسجيل
+  /// العملية في التدقيق. الكود المتغيّر يُستهلك ويُصدر كود جديد
+  /// يُعرض مرة واحدة؛ الكود الرئيسي يبقى صالحًا.
+  Future<AuthResult> completeRecovery({
+    required RecoveryCodeKind kind,
+    required String newPassword,
+    required String confirmation,
+  }) async {
+    if (newPassword != confirmation) {
+      return const AuthResult(
+        success: false,
+        message: 'كلمتا المرور غير متطابقتين',
+      );
+    }
+    if (newPassword.length < AppConstants.minPasswordLength) {
+      return const AuthResult(
+        success: false,
+        message:
+            'كلمة المرور يجب ألا تقل عن ${AppConstants.minPasswordLength} أحرف',
+      );
+    }
+    final repository = ref.read(userRepositoryProvider);
+    final owner = await repository.findOwner();
+    if (owner == null) {
+      return const AuthResult(
+        success: false,
+        message: 'تعذّرت الاستعادة — حساب المالك غير موجود',
+      );
+    }
+    try {
+      final hash = await ref.read(passwordServiceProvider).hash(newPassword);
+      await repository.setPasswordHash(
+        owner.id,
+        hash,
+        mustChangePassword: false,
+      );
+      await repository.resetFailedAttempts(owner.id);
+      String? newVariableCode;
+      if (kind == RecoveryCodeKind.variable) {
+        newVariableCode =
+            await ref.read(recoveryServiceProvider).consumeVariableCode();
+      }
+      await ref.read(auditServiceProvider).record(
+            action: 'استعادة كلمة مرور المالك',
+            actor: owner.username,
+            actorUserId: owner.id,
+            entityType: 'user',
+            entityId: owner.id,
+            details: kind == RecoveryCodeKind.variable
+                ? 'بالكود المتغيّر — أُصدر كود جديد'
+                : 'بالكود الرئيسي — الكود يبقى صالحًا',
+          );
+      return AuthResult(success: true, variableCode: newVariableCode);
+    } catch (error) {
+      await ref.read(diagnosticsServiceProvider).log(
+            level: DiagnosticsLevel.error,
+            category: 'auth',
+            message: 'فشل إتمام استعادة كلمة المرور',
+            details: error.toString(),
+          );
+      return _fail('تعذّرت الاستعادة — حاول مرة أخرى');
+    }
+  }
+
+  /// التحقق من كود دعوة أدوات المطور — النجاح يفتح الأدوات
+  /// للجلسة فقط.
+  Future<AuthResult> verifyDevInvite(String code) async {
+    final recovery = ref.read(recoveryServiceProvider);
+    if (await recovery.isDevInviteLocked()) {
+      return const AuthResult(
+        success: false,
+        message: 'بوابة أدوات المطور مقفلة مؤقتًا — حاول بعد 15 دقيقة',
+      );
+    }
+    final valid = await recovery.verifyDevInvite(code);
+    if (!valid) {
+      return const AuthResult(
+        success: false,
+        message: 'كود الدعوة غير صحيح',
+      );
+    }
+    _update(_current.copyWith(devToolsUnlocked: true, clearError: true));
+    return const AuthResult(success: true);
   }
 
   /// فتح الإعدادات باسم مدير وكلمة مروره — يتحقق من جدول المستخدمين

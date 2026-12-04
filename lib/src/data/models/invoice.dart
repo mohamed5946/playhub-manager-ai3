@@ -18,8 +18,13 @@ class Invoice {
     this.employeeId,
     this.discountReason,
     this.customerName,
+    this.customerMobile,
     this.tenderedAmount,
     this.durationMinutes,
+    this.overtimeMinutes = 0,
+    this.overtimeAmountPiasters = 0,
+    this.overtimeCharged = true,
+    this.loyaltyDiscountPiasters = 0,
   });
 
   final int id;
@@ -58,6 +63,26 @@ class Invoice {
   /// NULL للفواتير القديمة (تُشتق من الجلسة عند العرض).
   final int? durationMinutes;
 
+  /// دقائق الوقت الإضافي للجلسة الثابتة (0 لو لا يوجد).
+  final int overtimeMinutes;
+
+  /// مبلغ الوقت الإضافي بالأقروش (0 لو لا يوجد).
+  final int overtimeAmountPiasters;
+
+  /// هل حُصّل الوقت الإضافي؟ false تعني أُعفي العميل منه.
+  /// لا معنى له حين يكون الوقت الإضافي صفرًا.
+  final bool overtimeCharged;
+
+  /// خصم الولاء بالأقروش — منفصل عن الخصم اليدوي (0 لو لا يوجد).
+  final int loyaltyDiscountPiasters;
+
+  /// السعر الأساسي للعب — مبلغ اللعب بلا وقت إضافي محصَّل.
+  int get basePlayAmount => overtimeCharged
+      ? playAmount - overtimeAmountPiasters
+      : playAmount;
+
+  /// جوال العميل في برنامج الولاء (NULL لو الجلسة بلا جوال).
+
   /// الباقي للعميل بالأقروش (0 لو لا يوجد).
   int get changeDue {
     final tendered = tenderedAmount;
@@ -68,8 +93,18 @@ class Invoice {
     return change > 0 ? change : 0;
   }
 
+  /// ما دُفع فعلًا: النقدي + الإلكتروني.
+  int get paidAmount => cashAmount + electronicAmount;
+
+  /// ما بقي على العميل بعد الدفع (0 لو اكتمل الدفع).
+  int get remainingAmount {
+    final remaining = totalAmount - paidAmount;
+    return remaining > 0 ? remaining : 0;
+  }
+
   final String? discountReason;
   final String? customerName;
+  final String? customerMobile;
   final DateTime createdAt;
 
   factory Invoice.fromMap(Map<String, Object?> map) => Invoice(
@@ -90,6 +125,13 @@ class Invoice {
         durationMinutes: map['duration_minutes'] as int?,
         discountReason: map['discount_reason'] as String?,
         customerName: map['customer_name'] as String?,
+        customerMobile: map['customer_mobile'] as String?,
+        overtimeMinutes: (map['overtime_minutes'] as int? ?? 0),
+        overtimeAmountPiasters:
+            (map['overtime_amount_piasters'] as int? ?? 0),
+        overtimeCharged: (map['overtime_charged'] as int? ?? 0) == 1,
+        loyaltyDiscountPiasters:
+            (map['loyalty_discount_piasters'] as int? ?? 0),
         createdAt: DateTime.parse(map['created_at'] as String),
       );
 
@@ -110,6 +152,11 @@ class Invoice {
         'duration_minutes': durationMinutes,
         'discount_reason': discountReason,
         'customer_name': customerName,
+        'customer_mobile': customerMobile,
+        'overtime_minutes': overtimeMinutes,
+        'overtime_amount_piasters': overtimeAmountPiasters,
+        'overtime_charged': overtimeCharged ? 1 : 0,
+        'loyalty_discount_piasters': loyaltyDiscountPiasters,
         'created_at': createdAt.toIso8601String(),
       };
 }

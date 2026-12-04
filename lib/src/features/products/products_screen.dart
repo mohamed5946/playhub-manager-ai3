@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
@@ -256,18 +258,13 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
   Future<void> _addToSession(Product product) async {
     if (_sessionId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('اختر جلسة شغالة من الأعلى أولًا'),
-        ),
-      );
+      showToast(context, 'اختر جلسة شغالة من الأعلى أولًا',
+          type: AppToastType.warning);
       return;
     }
     final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
     if (actorId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا يوجد مستخدم نشط')),
-      );
+      showToast(context, 'لا يوجد مستخدم نشط', type: AppToastType.error);
       return;
     }
     final sessionId = _sessionId!;
@@ -308,13 +305,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     ref.invalidate(orderItemsProvider(sessionId));
     await ref.read(liveSessionsProvider.notifier).reload();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'أُضيف ${product.name} إلى ${_sessionPartitionName ?? 'الجلسة'}',
-          ),
-          duration: const Duration(seconds: 2),
-        ),
+      showToast(
+        context,
+        'أُضيف ${product.name} إلى ${_sessionPartitionName ?? 'الجلسة'}',
+        type: AppToastType.success,
+        duration: const Duration(seconds: 2),
       );
     }
   }
@@ -398,7 +393,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   }
 
   Future<void> _openEditor(Product? product) async {
-    await showDialog<void>(
+    await showBlurredDialog<void>(
       context: context,
       builder: (_) => ProductEditorDialog(existing: product),
     );

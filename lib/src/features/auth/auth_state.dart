@@ -7,6 +7,7 @@ class AuthState {
     this.setupRequired = false,
     this.passwordChangeRequired = false,
     this.settingsUnlocked = false,
+    this.devToolsUnlocked = false,
     this.busy = false,
     this.error,
   });
@@ -23,6 +24,10 @@ class AuthState {
   /// الإعدادات مفتوحة بباسورد الأدمن.
   final bool settingsUnlocked;
 
+  /// أدوات المطور مفتوحة بكود الدعوة — للجلسة فقط، تُقفل عند
+  /// تسجيل الخروج أو إعادة تشغيل البرنامج.
+  final bool devToolsUnlocked;
+
   /// عملية جارية.
   final bool busy;
 
@@ -37,6 +42,7 @@ class AuthState {
     bool? setupRequired,
     bool? passwordChangeRequired,
     bool? settingsUnlocked,
+    bool? devToolsUnlocked,
     bool? busy,
     String? error,
     bool clearError = false,
@@ -47,6 +53,7 @@ class AuthState {
         passwordChangeRequired:
             passwordChangeRequired ?? this.passwordChangeRequired,
         settingsUnlocked: settingsUnlocked ?? this.settingsUnlocked,
+        devToolsUnlocked: devToolsUnlocked ?? this.devToolsUnlocked,
         busy: busy ?? this.busy,
         error: clearError ? null : (error ?? this.error),
       );

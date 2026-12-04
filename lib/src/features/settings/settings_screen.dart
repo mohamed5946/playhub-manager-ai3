@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/staggered_entrance.dart';
 import '../auth/auth_controller.dart';
@@ -53,7 +54,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _unlock() async {
-    final opened = await showDialog<bool>(
+    final opened = await showBlurredDialog<bool>(
       context: context,
       builder: (_) => const AdminUnlockDialog(),
     );

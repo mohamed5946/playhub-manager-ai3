@@ -53,6 +53,20 @@ class InvoiceReceipt extends StatelessWidget {
                         fontSize: 12.5,
                       ),
                     ),
+                    if (invoice.customerName != null ||
+                        invoice.customerMobile != null)
+                      Text(
+                        <String>[
+                          if (invoice.customerName != null)
+                            'العميل: ${invoice.customerName}',
+                          if (invoice.customerMobile != null)
+                            invoice.customerMobile!,
+                        ].join(' • '),
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -115,9 +129,36 @@ class InvoiceReceipt extends StatelessWidget {
               ),
             const Divider(height: 18),
           ],
-          _Row(label: 'مبلغ اللعب', value: invoice.playAmount),
+          if (invoice.overtimeAmountPiasters > 0) ...<Widget>[
+            _Row(label: 'السعر الأساسي', value: invoice.basePlayAmount),
+            const SizedBox(height: 6),
+            if (invoice.overtimeCharged)
+              _Row(
+                label:
+                    'الوقت الإضافي (${invoice.overtimeMinutes} دقيقة) — تم التحصيل',
+                value: invoice.overtimeAmountPiasters,
+                color: AppColors.warning,
+              )
+            else
+              _Row(
+                label:
+                    'الوقت الإضافي (${invoice.overtimeMinutes} دقيقة) — معفى من ${Money.format(invoice.overtimeAmountPiasters)}',
+                value: 0,
+                color: AppColors.warning,
+              ),
+          ] else ...<Widget>[
+            _Row(label: 'مبلغ اللعب', value: invoice.playAmount),
+          ],
           const SizedBox(height: 6),
           _Row(label: 'الطلبات', value: invoice.extrasAmount),
+          if (invoice.loyaltyDiscountPiasters > 0) ...<Widget>[
+            const SizedBox(height: 6),
+            _Row(
+              label: 'خصم الولاء',
+              value: -invoice.loyaltyDiscountPiasters,
+              color: AppColors.warning,
+            ),
+          ],
           if (invoice.discountAmount > 0) ...<Widget>[
             const SizedBox(height: 6),
             _Row(
@@ -138,6 +179,21 @@ class InvoiceReceipt extends StatelessWidget {
             large: true,
             color: AppColors.accent,
           ),
+          if (invoice.remainingAmount > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            _Row(
+              label: 'المدفوع',
+              value: invoice.paidAmount,
+              small: true,
+            ),
+            const SizedBox(height: 4),
+            _Row(
+              label: 'المتبقي',
+              value: invoice.remainingAmount,
+              small: true,
+              color: AppColors.danger,
+            ),
+          ],
           if (invoice.tenderedAmount != null &&
               invoice.tenderedAmount! > invoice.totalAmount) ...<Widget>[
             const SizedBox(height: 8),

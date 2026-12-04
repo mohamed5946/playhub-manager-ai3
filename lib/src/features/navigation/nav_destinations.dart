@@ -66,4 +66,20 @@ const List<NavDestination> navDestinations = <NavDestination>[
     label: 'الإعدادات',
     ownerOnly: true,
   ),
+  NavDestination(
+    id: 'about',
+    icon: Icons.info_outlined,
+    label: 'حول البرنامج',
+  ),
+  NavDestination(
+    id: 'devtools',
+    icon: Icons.build_outlined,
+    label: 'أدوات المطور',
+  ),
+  NavDestination(
+    id: 'customers',
+    icon: Icons.people_outline,
+    label: 'العملاء',
+    ownerOnly: true,
+  ),
 ];
