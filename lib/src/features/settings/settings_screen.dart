@@ -19,6 +19,7 @@ import 'tabs/pricing_tab.dart';
 import 'tabs/products_tab.dart';
 import 'tabs/security_tab.dart';
 import 'tabs/shop_tab.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// إعدادات الأدمن — لا تظهر لأي موظف، ومفتوحة بباسورد الأدمن فقط.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -118,10 +119,16 @@ class _Locked extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: onUnlock,
-                  icon: const Icon(Icons.lock_open_outlined, size: 19),
-                  label: const Text('فتح الإعدادات'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    GradientButton(
+                      compact: true,
+                      onPressed: onUnlock,
+                      icon: Icons.lock_open_outlined,
+                      child: const Text('فتح الإعدادات'),
+                    ),
+                  ],
                 ),
               ],
             ),

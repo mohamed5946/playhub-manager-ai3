@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/filter_dropdown.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
@@ -12,15 +13,71 @@ import '../../data/models/invoice.dart';
 import '../../data/models/order_item.dart';
 import '../../providers.dart';
 import '../checkout/invoice_receipt.dart';
+import 'invoices_providers.dart';
+
+/// فترة فلتر الفواتير — نوافذ متدحرجة تنتهي الآن، واليوم يوم تقويمي.
+enum InvoicePeriod { day, week, month }
+
+extension InvoicePeriodLabel on InvoicePeriod {
+  String get label => switch (this) {
+        InvoicePeriod.day => 'يوم',
+        InvoicePeriod.week => 'أسبوع',
+        InvoicePeriod.month => 'شهر',
+      };
+}
 
 /// شاشة الفواتير — كل الفواتير المكتملة، الأحدث أولًا.
 /// الضغط على فاتورة يعرض إيصالها الكامل (لعب + طلبات + خصم + إجمالي).
-class InvoicesScreen extends ConsumerWidget {
+class InvoicesScreen extends ConsumerStatefulWidget {
   const InvoicesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final invoicesAsync = ref.watch(_invoicesProvider);
+  ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
+}
+
+class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
+  InvoicePeriod _period = InvoicePeriod.month;
+  DateTime _selectedDay = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
+
+  static DateTime _startOfDay(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  bool _inPeriod(Invoice invoice) {
+    final now = DateTime.now();
+    final created = invoice.createdAt;
+    switch (_period) {
+      case InvoicePeriod.day:
+        final from = _selectedDay;
+        return !created.isBefore(from) &&
+            created.isBefore(from.add(const Duration(days: 1)));
+      case InvoicePeriod.week:
+        return !created.isBefore(_startOfDay(now.subtract(const Duration(days: 6))));
+      case InvoicePeriod.month:
+        return !created
+            .isBefore(_startOfDay(now.subtract(const Duration(days: 29))));
+    }
+  }
+
+  Future<void> _pickDay() async {
+    final today = _startOfDay(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDay,
+      firstDate: DateTime(2024),
+      lastDate: today,
+    );
+    if (picked != null) {
+      setState(() => _selectedDay = _startOfDay(picked));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invoicesAsync = ref.watch(invoicesProvider);
 
     return AppBackground(
       child: invoicesAsync.when(
@@ -38,34 +95,73 @@ class InvoicesScreen extends ConsumerWidget {
               message: 'عند إنهاء أول جلسة ودفعها ستظهر فاتورتها هنا.',
             );
           }
-          return StaggeredListView(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 40),
-            itemCount: invoices.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return const Padding(
-                  padding: EdgeInsets.only(bottom: 14),
-                  child: SectionHeader(
-                    title: 'الفواتير',
-                    icon: Icons.receipt_long_outlined,
-                  ),
-                );
-              }
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _InvoiceCard(invoice: invoices[index - 1]),
-              );
-            },
+          final filtered =
+              invoices.where(_inPeriod).toList(growable: false);
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
+                child: Row(
+                  children: <Widget>[
+                    const Expanded(
+                      child: SectionHeader(
+                        title: 'الفواتير',
+                        icon: Icons.receipt_long_outlined,
+                      ),
+                    ),
+                    FilterDropdown<InvoicePeriod>(
+                      label: 'الفترة',
+                      valueLabel: _period == InvoicePeriod.day
+                          ? '${_period.label} ${_selectedDay.day}/${_selectedDay.month}/${_selectedDay.year}'
+                          : _period.label,
+                      currentValue: _period,
+                      entries: <FilterEntry<InvoicePeriod>>[
+                        for (final period in InvoicePeriod.values)
+                          FilterEntry<InvoicePeriod>.item(
+                            value: period,
+                            label: period.label,
+                          ),
+                      ],
+                      onSelected: (period) =>
+                          setState(() => _period = period),
+                    ),
+                    if (_period == InvoicePeriod.day) ...<Widget>[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'اختر يوم',
+                        onPressed: _pickDay,
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'لا توجد فواتير في هذه الفترة',
+                        message: 'جرّب فترة أوسع.',
+                      )
+                    : StaggeredListView(
+                        padding: const EdgeInsets.fromLTRB(22, 8, 22, 40),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _InvoiceCard(invoice: filtered[index]),
+                        ),
+                      ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 }
-
-final _invoicesProvider = FutureProvider<List<Invoice>>(
-  (Ref ref) => ref.watch(invoiceRepositoryProvider).listRecent(limit: 200),
-);
 
 class _InvoiceCard extends StatelessWidget {
   const _InvoiceCard({required this.invoice});
@@ -135,8 +231,7 @@ class _InvoiceCard extends StatelessWidget {
   }
 
   Future<void> _showReceipt(BuildContext context) async {
-    final container =
-        ProviderScope.containerOf(context, listen: false);
+    final container = ProviderScope.containerOf(context, listen: false);
     final items = invoice.sessionId == null
         ? const <OrderItem>[]
         : await container
@@ -146,6 +241,20 @@ class _InvoiceCard extends StatelessWidget {
             .read(settingsRepositoryProvider)
             .loadAppSettings())
         .shopName;
+    // الفواتير القديمة بلا مدة محفوظة — تُشتق من جلستها؛
+    // الجلسة غائبة تعني لا سطر مدة.
+    var duration = invoice.durationMinutes;
+    if (duration == null && invoice.sessionId != null) {
+      final session = await container
+          .read(sessionRepositoryProvider)
+          .findById(invoice.sessionId!);
+      if (session != null) {
+        duration = container
+            .read(sessionRepositoryProvider)
+            .liveCharge(session, now: session.endedAt ?? DateTime.now())
+            .billedMinutes;
+      }
+    }
     if (!context.mounted) {
       return;
     }
@@ -164,6 +273,7 @@ class _InvoiceCard extends StatelessWidget {
               invoice: invoice,
               items: items,
               shopName: shopName,
+              durationMinutes: duration,
             ),
           ),
         ),

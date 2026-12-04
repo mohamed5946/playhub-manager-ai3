@@ -21,6 +21,7 @@ import 'live_partition_state.dart';
 import 'live_sessions_controller.dart';
 import 'session_actions_controller.dart';
 import 'start_session_sheet.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// شاشة خاصة بوحدة واحدة: العدّاد الحي والمبلغ والطلبات وأزرار التشغيل.
 class PartitionDetailScreen extends ConsumerWidget {
@@ -214,12 +215,18 @@ class _IdleBody extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: partition.status == PartitionStatus.available
-                  ? () => _start(context, ref)
-                  : null,
-              icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: const Text('بدء جلسة'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: partition.status == PartitionStatus.available
+                      ? () => _start(context, ref)
+                      : null,
+                  icon: Icons.play_arrow_rounded,
+                  child: const Text('بدء جلسة'),
+                ),
+              ],
             ),
           ],
         ),

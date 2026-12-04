@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/utils/date_time_format.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/filter_dropdown.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../core/widgets/user_avatar.dart';
@@ -45,13 +46,7 @@ class _Content extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sections = <Widget>[
-      if (!state.isSelfOnly) _EmployeeChips(state: state),
-      const SizedBox(height: 12),
-      _PeriodSelector(state: state),
-      if (state.period == ActivityPeriod.day) ...<Widget>[
-        const SizedBox(height: 10),
-        _DayPicker(state: state),
-      ],
+      _Filters(state: state),
       const SizedBox(height: 12),
       Text(
         '${state.totalCount} إجراء في الفترة',
@@ -95,139 +90,10 @@ class _Content extends ConsumerWidget {
   }
 }
 
-class _EmployeeChips extends ConsumerWidget {
-  const _EmployeeChips({required this.state});
-
-  final EmployeeActivityState state;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(employeeActivityProvider.notifier);
-    final chips = <Widget>[
-      _Chip(
-        label: 'الكل',
-        selected: state.selectedEmployeeId == null,
-        onTap: () => controller.selectEmployee(null),
-      ),
-      for (final user in state.activeEmployees)
-        _EmployeeChip(
-          user: user,
-          selected: state.selectedEmployeeId == user.id,
-          onTap: () => controller.selectEmployee(user.id),
-        ),
-    ];
-    if (state.formerEmployees.isNotEmpty) {
-      chips.add(
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Text(
-            'موظفون سابقون:',
-            style: TextStyle(
-              color: AppColors.textDisabled,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      );
-      for (final user in state.formerEmployees) {
-        chips.add(
-          _EmployeeChip(
-            user: user,
-            selected: state.selectedEmployeeId == user.id,
-            onTap: () => controller.selectEmployee(user.id),
-          ),
-        );
-      }
-    }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(children: chips),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-      ),
-    );
-  }
-}
-
-class _EmployeeChip extends StatelessWidget {
-  const _EmployeeChip({
-    required this.user,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final User user;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: ChoiceChip(
-        avatar: UserAvatar(
-          photoPath: user.photoPath,
-          displayName: user.displayName,
-          radius: 11,
-          fontSize: 10,
-        ),
-        label: Text(
-          user.displayName.isEmpty ? user.username : user.displayName,
-        ),
-        selected: selected,
-        onSelected: (_) => onTap(),
-      ),
-    );
-  }
-}
-
-class _PeriodSelector extends ConsumerWidget {
-  const _PeriodSelector({required this.state});
-
-  final EmployeeActivityState state;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(employeeActivityProvider.notifier);
-    return SegmentedButton<ActivityPeriod>(
-      segments: <ButtonSegment<ActivityPeriod>>[
-        for (final period in ActivityPeriod.values)
-          ButtonSegment<ActivityPeriod>(
-            value: period,
-            label: Text(period.label),
-          ),
-      ],
-      selected: <ActivityPeriod>{state.period},
-      onSelectionChanged: (selected) =>
-          controller.selectPeriod(selected.first),
-    );
-  }
-}
-
-class _DayPicker extends ConsumerWidget {
-  const _DayPicker({required this.state});
+/// فلاتر النشاط — ثلاث قوائم منسدلة: الموظف والفترة واليوم.
+/// اختيارات اليوم السريعة تعيش داخل قائمة اليوم نفسها.
+class _Filters extends ConsumerWidget {
+  const _Filters({required this.state});
 
   final EmployeeActivityState state;
 
@@ -254,40 +120,111 @@ class _DayPicker extends ConsumerWidget {
       }
     }
 
+    String employeeLabel(int? id) {
+      if (id == null) {
+        return 'الكل';
+      }
+      for (final user in state.employees) {
+        if (user.id == id) {
+          return user.displayName.isEmpty ? user.username : user.displayName;
+        }
+      }
+      return 'الكل';
+    }
+
+    String dayLabel(DateTime day) {
+      if (day == today) {
+        return 'النهاردة';
+      }
+      if (day == yesterday) {
+        return 'امبارح';
+      }
+      if (day == dayBefore) {
+        return 'أول امبارح';
+      }
+      return formatDate(day);
+    }
+
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 10,
+      runSpacing: 10,
       children: <Widget>[
-        _Chip(
-          label: 'النهاردة',
-          selected: state.selectedDay == today,
-          onTap: () => controller.selectDay(today),
-        ),
-        _Chip(
-          label: 'امبارح',
-          selected: state.selectedDay == yesterday,
-          onTap: () => controller.selectDay(yesterday),
-        ),
-        _Chip(
-          label: 'أول امبارح',
-          selected: state.selectedDay == dayBefore,
-          onTap: () => controller.selectDay(dayBefore),
-        ),
-        ActionChip(
-          avatar: const Icon(Icons.calendar_month_outlined, size: 16),
-          label: Text(
-            state.selectedDay == today ||
-                    state.selectedDay == yesterday ||
-                    state.selectedDay == dayBefore
-                ? 'اختر يوم'
-                : formatDate(state.selectedDay),
+        if (!state.isSelfOnly)
+          FilterDropdown<int?>(
+            label: 'الموظف',
+            valueLabel: employeeLabel(state.selectedEmployeeId),
+            currentValue: state.selectedEmployeeId,
+            entries: <FilterEntry<int?>>[
+              const FilterEntry<int?>.item(value: null, label: 'الكل'),
+              for (final user in state.activeEmployees)
+                FilterEntry<int?>.item(
+                  value: user.id,
+                  label: user.displayName.isEmpty
+                      ? user.username
+                      : user.displayName,
+                ),
+              if (state.formerEmployees.isNotEmpty) ...<FilterEntry<int?>>[
+                const FilterEntry<int?>.header('موظفون سابقون'),
+                for (final user in state.formerEmployees)
+                  FilterEntry<int?>.item(
+                    value: user.id,
+                    label: user.displayName.isEmpty
+                        ? user.username
+                        : user.displayName,
+                  ),
+              ],
+            ],
+            onSelected: (id) => controller.selectEmployee(id),
           ),
-          onPressed: pickAnyDay,
+        FilterDropdown<ActivityPeriod>(
+          label: 'الفترة',
+          valueLabel: state.period.label,
+          currentValue: state.period,
+          entries: <FilterEntry<ActivityPeriod>>[
+            for (final period in ActivityPeriod.values)
+              FilterEntry<ActivityPeriod>.item(
+                value: period,
+                label: period.label,
+              ),
+          ],
+          onSelected: (period) => controller.selectPeriod(period),
         ),
+        if (state.period == ActivityPeriod.day)
+          FilterDropdown<DateTime?>(
+            label: 'اليوم',
+            valueLabel: dayLabel(state.selectedDay),
+            currentValue: state.selectedDay,
+            entries: <FilterEntry<DateTime?>>[
+              FilterEntry<DateTime?>.action(
+                label: 'النهاردة',
+                onTap: () => controller.selectDay(today),
+              ),
+              FilterEntry<DateTime?>.action(
+                label: 'امبارح',
+                onTap: () => controller.selectDay(yesterday),
+              ),
+              FilterEntry<DateTime?>.action(
+                label: 'أول امبارح',
+                onTap: () => controller.selectDay(dayBefore),
+              ),
+              const FilterEntry<DateTime?>.divider(),
+              FilterEntry<DateTime?>.action(
+                label: 'اختر يوم',
+                icon: Icons.calendar_month_outlined,
+                onTap: pickAnyDay,
+              ),
+            ],
+            onSelected: (day) {
+              if (day != null) {
+                controller.selectDay(day);
+              }
+            },
+          ),
       ],
     );
   }
 }
+
 
 class _EntriesList extends StatelessWidget {
   const _EntriesList({required this.state});
@@ -414,6 +351,7 @@ class _EntryRow extends ConsumerWidget {
                 invoice: invoice,
                 items: items,
                 shopName: shopName,
+                durationMinutes: invoice.durationMinutes,
               ),
             ),
           ),

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -142,8 +141,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                // الخلفية: مشهد واحد متصل على الصفحة كلها.
-                const _FloatingBackground(),
+                // الخلفية: مشهد واحد متصل على الصفحة كلها — ثابت
+                // وظاهر كاملًا بلا حركة وبلا قصّ.
+                Image.asset(
+                  'assets/images/login_bg_wide.jpg',
+                  fit: BoxFit.contain,
+                  width: double.infinity,
+                  height: double.infinity,
+                ),
                 // تدرّج خفيف لقراءة البطاقة — اليمين أغمق قليلًا حيث
                 // البطاقة، واليسار أغمق حيث عمق المشهد.
                 Container(
@@ -242,60 +247,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       ),
     );
-  }
-}
-
-/// خلفية الدخول — مشهد واحد متصل (login_bg_wide.jpg، 1920×1080)
-/// يغطي الصفحة كلها مع حركة طفو بطيئة وناعمة بلا أي تقطيع:
-/// إزاحة رأسية جيبية ±7 بكسل مع تكبير 1.07 حتى لا تظهر حواف الصورة أبدًا.
-/// المحاذاة للأسفل حتى تبقى شرائط الصورة السفلية ظاهرة دائمًا (لا قصّ).
-class _FloatingBackground extends StatefulWidget {
-  const _FloatingBackground();
-
-  @override
-  State<_FloatingBackground> createState() => _FloatingBackgroundState();
-}
-
-class _FloatingBackgroundState extends State<_FloatingBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 5200),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final image = Image.asset(
-      'assets/images/login_bg_wide.jpg',
-      fit: BoxFit.cover,
-      alignment: Alignment.bottomCenter,
-      width: double.infinity,
-      height: double.infinity,
-    );
-    final floating = AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final angle = _controller.value * 2 * math.pi;
-        return Transform.translate(
-          offset: Offset(0, 7 * math.sin(angle)),
-          child: Transform.scale(scale: 1.07, child: child),
-        );
-      },
-      child: image,
-    );
-    return ClipRect(child: floating);
   }
 }
 
@@ -510,14 +461,20 @@ class _LoginCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Focus(
-              focusNode: submitFocus,
-              child: GradientButton(
-                onPressed: busy ? null : onSubmit,
-                isLoading: busy,
-                icon: Icons.login,
-                child: Text(pinMode ? 'دخول بالـ PIN' : 'دخول'),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Focus(
+                  focusNode: submitFocus,
+                  child: GradientButton(
+                    compact: true,
+                    onPressed: busy ? null : onSubmit,
+                    isLoading: busy,
+                    icon: Icons.login,
+                    child: Text(pinMode ? 'دخول بالـ PIN' : 'دخول'),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             const Row(
@@ -538,18 +495,21 @@ class _LoginCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: busy ? null : onTogglePinMode,
-              icon: Icon(
-                pinMode ? Icons.lock_outline : Icons.pin_outlined,
-                size: 18,
-              ),
-              label: Text(
-                pinMode ? 'الدخول بكلمة المرور' : 'دخول برقم الموظف PIN',
-              ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 46),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  secondary: true,
+                  onPressed: busy ? null : onTogglePinMode,
+                  icon: pinMode ? Icons.lock_outline : Icons.pin_outlined,
+                  child: Text(
+                    pinMode
+                        ? 'الدخول بكلمة المرور'
+                        : 'دخول برقم الموظف PIN',
+                  ),
+                ),
+              ],
             ),
           ],
         ),

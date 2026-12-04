@@ -7,6 +7,7 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../data/models/session_type.dart';
 import '../../providers.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// طلب بدء جلسة بما يختاره الموظف.
 class StartSessionRequest {
@@ -222,10 +223,16 @@ class _StartSessionSheetState extends ConsumerState<StartSessionSheet> {
               ),
             ],
             const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _submit,
-              icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: const Text('ابدأ الجلسة'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _submit,
+                  icon: Icons.play_arrow_rounded,
+                  child: const Text('ابدأ الجلسة'),
+                ),
+              ],
             ),
           ],
         ),

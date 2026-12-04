@@ -11,6 +11,7 @@ import '../../../core/widgets/staggered_list.dart';
 import '../../../providers.dart';
 import '../../auth/auth_controller.dart';
 import '../settings_providers.dart';
+import '../../../core/widgets/gradient_button.dart';
 
 /// تبويب النسخ الاحتياطي والاستعادة.
 class BackupTab extends ConsumerStatefulWidget {
@@ -243,10 +244,16 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     contentPadding: EdgeInsets.zero,
                   ),
                   const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _save,
-                    icon: const Icon(Icons.save_outlined, size: 19),
-                    label: const Text('حفظ'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      GradientButton(
+                        compact: true,
+                        onPressed: _save,
+                        icon: Icons.save_outlined,
+                        child: const Text('حفظ'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -284,16 +291,29 @@ class _BackupTabState extends ConsumerState<BackupTab> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _backupNow,
-                    icon: const Icon(Icons.backup_outlined, size: 19),
-                    label: const Text('نسخة احتياطية الآن'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      GradientButton(
+                        compact: true,
+                        onPressed: _busy ? null : _backupNow,
+                        icon: Icons.backup_outlined,
+                        child: const Text('نسخة احتياطية الآن'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _restore,
-                    icon: const Icon(Icons.settings_backup_restore, size: 19),
-                    label: const Text('استعادة من ملف نسخة'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      GradientButton(
+                        compact: true,
+                        secondary: true,
+                        onPressed: _busy ? null : _restore,
+                        icon: Icons.settings_backup_restore,
+                        child: const Text('استعادة من ملف نسخة'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   const Text(

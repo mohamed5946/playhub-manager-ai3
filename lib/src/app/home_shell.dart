@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/auth_controller.dart';
+import '../features/auth/first_login_password_dialog.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/navigation/nav_destinations.dart';
@@ -29,6 +30,33 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+
+  /// نافذة تغيير كلمة المرور عند أول دخول ظهرت مرة في هذا الدخول.
+  bool _firstLoginDialogShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowFirstLoginDialog());
+  }
+
+  /// يعرض نافذة تغيير كلمة المرور مرة واحدة لكل دخول، فوق الهيكل
+  /// العادي، ولا يمكن إغلاقها قبل الحفظ.
+  Future<void> _maybeShowFirstLoginDialog() async {
+    if (_firstLoginDialogShown || !mounted) {
+      return;
+    }
+    final auth = ref.read(authControllerProvider).valueOrNull;
+    if (auth == null || !auth.passwordChangeRequired) {
+      return;
+    }
+    _firstLoginDialogShown = true;
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const FirstLoginPasswordDialog(),
+    );
+  }
 
   void _select(int index) {
     if (index != _index) {
@@ -67,6 +95,17 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final destinations = _visibleDestinations();
     final index = _index.clamp(0, destinations.length - 1);
+    // إعادة تعيين كلمة مرور المالك أثناء الجلسة تُظهر النافذة
+    // عند أول تحديث للحالة بعدها.
+    final passwordChangeRequired = ref
+            .watch(authControllerProvider)
+            .valueOrNull
+            ?.passwordChangeRequired ??
+        false;
+    if (passwordChangeRequired && !_firstLoginDialogShown) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _maybeShowFirstLoginDialog());
+    }
 
     return Scaffold(
       body: Row(

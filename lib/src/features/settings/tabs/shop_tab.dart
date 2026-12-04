@@ -9,6 +9,7 @@ import '../../../core/widgets/staggered_list.dart';
 import '../../../providers.dart';
 import '../settings_providers.dart';
 import '../../auth/auth_controller.dart';
+import '../../../core/widgets/gradient_button.dart';
 
 /// حقل للعرض فقط — لا يُعدَّل من هنا.
 class _ReadOnlyField extends StatelessWidget {
@@ -136,10 +137,16 @@ class _ShopTabState extends ConsumerState<ShopTab> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.save_outlined, size: 19),
-              label: const Text('حفظ'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _save,
+                  icon: Icons.save_outlined,
+                  child: const Text('حفظ'),
+                ),
+              ],
             ),
             if (_message != null) ...<Widget>[
               const SizedBox(height: 10),

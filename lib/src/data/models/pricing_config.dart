@@ -6,6 +6,7 @@ import 'rounding_mode.dart';
 class PricingConfig {
   const PricingConfig({
     required this.baseHourlyRate,
+    required this.multiHourlyRate,
     required this.roundingMode,
     required this.minMinutes,
     required this.minAmount,
@@ -18,6 +19,10 @@ class PricingConfig {
 
   /// السعر الفردي الأساسي بالأقروش لكل ساعة.
   final int baseHourlyRate;
+
+  /// سعر ساعة اللعب الجماعي (لاعبان أو أكثر) بالأقروش — سعر الجلسة
+  /// كاملة لا سعر اللاعب الواحد.
+  final int multiHourlyRate;
 
   final RoundingMode roundingMode;
 
@@ -43,7 +48,8 @@ class PricingConfig {
 
   static const PricingConfig empty = PricingConfig(
     baseHourlyRate: 0,
-    roundingMode: RoundingMode.exact,
+    multiHourlyRate: 0,
+    roundingMode: RoundingMode.perMinute,
     minMinutes: 0,
     minAmount: 0,
     vipMultiplier: 1.5,
@@ -55,6 +61,7 @@ class PricingConfig {
 
   PricingConfig copyWith({
     int? baseHourlyRate,
+    int? multiHourlyRate,
     RoundingMode? roundingMode,
     int? minMinutes,
     int? minAmount,
@@ -66,6 +73,7 @@ class PricingConfig {
   }) =>
       PricingConfig(
         baseHourlyRate: baseHourlyRate ?? this.baseHourlyRate,
+        multiHourlyRate: multiHourlyRate ?? this.multiHourlyRate,
         roundingMode: roundingMode ?? this.roundingMode,
         minMinutes: minMinutes ?? this.minMinutes,
         minAmount: minAmount ?? this.minAmount,
@@ -78,8 +86,11 @@ class PricingConfig {
 
   factory PricingConfig.fromMap(Map<String, Object?> map) => PricingConfig(
         baseHourlyRate: map['base_hourly_rate'] as int,
+        // قواعد قديمة بلا عمود مالتي — يساوي الفردي حتى لا يتغيّر السعر.
+        multiHourlyRate: (map['multi_hourly_rate'] as int?) ??
+            (map['base_hourly_rate'] as int),
         roundingMode:
-            RoundingMode.fromName(map['rounding_mode'] as String? ?? 'exact'),
+            RoundingMode.fromName(map['rounding_mode'] as String? ?? 'perMinute'),
         minMinutes: (map['min_minutes'] as int? ?? 0),
         minAmount: map['min_amount'] as int? ?? 0,
         vipMultiplier: (map['vip_multiplier'] as num? ?? 1.5).toDouble(),
@@ -93,6 +104,7 @@ class PricingConfig {
   Map<String, Object?> toMap() => <String, Object?>{
         'id': 1,
         'base_hourly_rate': baseHourlyRate,
+        'multi_hourly_rate': multiHourlyRate,
         'rounding_mode': roundingMode.name,
         'min_minutes': minMinutes,
         'min_amount': minAmount,

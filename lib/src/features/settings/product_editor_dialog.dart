@@ -7,6 +7,7 @@ import '../../core/widgets/app_text_field.dart';
 import '../../data/models/product.dart';
 import '../../data/models/product_category.dart';
 import '../menu/products_controller.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// إضافة أو تعديل منتج — الأدمن وحده يفتح هذه النافذة.
 class ProductEditorDialog extends ConsumerStatefulWidget {
@@ -146,15 +147,16 @@ class _ProductEditorDialogState extends ConsumerState<ProductEditorDialog> {
               ),
             ],
             const SizedBox(height: 18),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: _busy
-                  ? const SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('حفظ'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _busy ? null : _save,
+                  isLoading: _busy,
+                  child: const Text('حفظ'),
+                ),
+              ],
             ),
           ],
         ),

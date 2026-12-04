@@ -13,6 +13,7 @@ import '../../core/widgets/staggered_list.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../auth/auth_controller.dart';
 import 'account_controller.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// صفحة الحساب — تُفتح بالنقر على الصورة في بطاقة الترحيب أو الشريط
 /// العلوي. ثلاث مناطق حفظ مستقلة: حفظ رئيسي (الصورة + الاسم)،
@@ -314,16 +315,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: _savingProfile ? null : _saveProfile,
-              icon: _savingProfile
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined, size: 18),
-              label: const Text('حفظ'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _savingProfile ? null : _saveProfile,
+                  isLoading: _savingProfile,
+                  icon: Icons.save_outlined,
+                  child: const Text('حفظ'),
+                ),
+              ],
             ),
           ],
         ),
@@ -361,16 +363,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: _savingPassword ? null : _savePassword,
-              icon: _savingPassword
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.lock_outline, size: 18),
-              label: const Text('تغيير كلمة المرور'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _savingPassword ? null : _savePassword,
+                  isLoading: _savingPassword,
+                  icon: Icons.lock_outline,
+                  child: const Text('تغيير كلمة المرور'),
+                ),
+              ],
             ),
           ],
         ),
@@ -433,16 +436,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: _savingPin ? null : _savePin,
-              icon: _savingPin
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.pin_outlined, size: 18),
-              label: Text(_clearPin ? 'إلغاء رقم الموظف' : 'تغيير رقم الموظف'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _savingPin ? null : _savePin,
+                  isLoading: _savingPin,
+                  icon: Icons.pin_outlined,
+                  child: Text(
+                    _clearPin ? 'إلغاء رقم الموظف' : 'تغيير رقم الموظف',
+                  ),
+                ),
+              ],
             ),
           ],
         ),

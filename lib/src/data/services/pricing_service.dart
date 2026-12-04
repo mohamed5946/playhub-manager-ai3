@@ -1,5 +1,4 @@
 import '../../core/utils/money.dart';
-import '../models/group_play_mode.dart';
 import '../models/pricing_config.dart';
 import '../models/room_class.dart';
 import '../models/rounding_mode.dart';
@@ -31,7 +30,10 @@ class SessionCharge {
 class PricingService {
   const PricingService();
 
-  /// السعر المطبّق على الجلسة بالأقروش: سعر الوحدة إن وُجد، وإلا السعر الأساسي العام.
+  /// السعر المطبّق على الجلسة بالأقروش — ترتيب الأولوية:
+  /// سعر الوحدة الخاص يفوز مباشرة (بلا VIP وبلا فردي/مالتي)،
+  /// وإلا فردي (لاعب واحد) أو مالتي (أكثر من لاعب)،
+  /// ومعامل VIP فوق السعر المختار لجلسات VIP فقط.
   int effectiveHourlyRate({
     required PricingConfig config,
     required SessionType sessionType,
@@ -39,38 +41,14 @@ class PricingService {
     int? partitionHourlyRate,
     int players = 1,
   }) {
-    final hasOwnRate = partitionHourlyRate != null && partitionHourlyRate > 0;
-    int base;
-    if (hasOwnRate) {
-      base = partitionHourlyRate;
-    } else if (sessionType == SessionType.vip || roomClass == RoomClass.vip) {
-      base = Money.ceilMul(config.baseHourlyRate, config.vipMultiplier);
-    } else {
-      base = config.baseHourlyRate;
+    if (partitionHourlyRate != null && partitionHourlyRate > 0) {
+      return partitionHourlyRate;
     }
-
-    final extraPlayers = players > 1 ? players - 1 : 0;
-    if (extraPlayers == 0) {
-      return base;
+    final base =
+        players > 1 ? config.multiHourlyRate : config.baseHourlyRate;
+    if (sessionType == SessionType.vip || roomClass == RoomClass.vip) {
+      return Money.ceilMul(base, config.vipMultiplier);
     }
-
-    switch (config.groupPlayMode) {
-      case GroupPlayMode.none:
-        break;
-      case GroupPlayMode.fixedAmount:
-        base += config.groupPlayAmount * extraPlayers;
-        break;
-      case GroupPlayMode.percent:
-        base += Money.ceilMul(
-          base,
-          config.groupPlayPercent / 100 * extraPlayers,
-        );
-        break;
-      case GroupPlayMode.independentRate:
-        base += config.groupPlayHourlyRate * extraPlayers;
-        break;
-    }
-
     return base;
   }
 
@@ -98,19 +76,10 @@ class PricingService {
     }
 
     final minutes = elapsed.inMilliseconds / 60000.0;
-    int billed;
-    switch (roundingMode) {
-      case RoundingMode.exact:
-        billed = minutes.ceil();
-        break;
-      case RoundingMode.nearest5:
-        // التقريب دائمًا لفوق إلى أقرب خطوة (W-07): 6 دقائق ← 10، لا 5.
-        billed = (minutes / 5).ceil() * 5;
-        break;
-      case RoundingMode.nearest15:
-        billed = (minutes / 15).ceil() * 15;
-        break;
-    }
+    // التقريب دائمًا لفوق إلى أقرب خطوة (1 / 30 / 60 دقيقة):
+    // 31 دقيقة بالنص ساعة ← 60، لا 30.
+    final step = roundingMode.stepMinutes;
+    var billed = (minutes / step).ceil() * step;
     if (billed < minMinutes) {
       billed = minMinutes;
     }

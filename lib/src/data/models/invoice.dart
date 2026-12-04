@@ -19,6 +19,7 @@ class Invoice {
     this.discountReason,
     this.customerName,
     this.tenderedAmount,
+    this.durationMinutes,
   });
 
   final int id;
@@ -53,6 +54,10 @@ class Invoice {
   /// NULL للفواتير القديمة وللدفع غير النقدي.
   final int? tenderedAmount;
 
+  /// الدقائق المحاسَب عليها في الفاتورة — تُحفظ لحظة الإصدار.
+  /// NULL للفواتير القديمة (تُشتق من الجلسة عند العرض).
+  final int? durationMinutes;
+
   /// الباقي للعميل بالأقروش (0 لو لا يوجد).
   int get changeDue {
     final tendered = tenderedAmount;
@@ -82,6 +87,7 @@ class Invoice {
         cashAmount: map['cash_amount'] as int,
         electronicAmount: map['electronic_amount'] as int,
         tenderedAmount: map['tendered_amount'] as int?,
+        durationMinutes: map['duration_minutes'] as int?,
         discountReason: map['discount_reason'] as String?,
         customerName: map['customer_name'] as String?,
         createdAt: DateTime.parse(map['created_at'] as String),
@@ -101,6 +107,7 @@ class Invoice {
         'cash_amount': cashAmount,
         'electronic_amount': electronicAmount,
         'tendered_amount': tenderedAmount,
+        'duration_minutes': durationMinutes,
         'discount_reason': discountReason,
         'customer_name': customerName,
         'created_at': createdAt.toIso8601String(),

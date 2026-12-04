@@ -209,10 +209,14 @@ class _PartitionCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    'لعب ${Money.format(item.playAmount)} • طلبات ${Money.format(item.extrasAmount)}',
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 11.5),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      'لعب ${Money.format(item.playAmount)} • طلبات ${Money.format(item.extrasAmount)}',
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 11.5),
+                    ),
                   ),
                 ],
               ],

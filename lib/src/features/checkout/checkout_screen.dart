@@ -6,6 +6,7 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/glass_card.dart';
+import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../data/models/diagnostics_entry.dart';
@@ -15,6 +16,7 @@ import '../../data/models/payment_method.dart';
 import '../../data/models/session.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
+import '../invoices/invoices_providers.dart';
 import '../partitions/live_sessions_controller.dart';
 import 'invoice_receipt.dart';
 
@@ -277,6 +279,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         return created;
       });
       await ref.read(liveSessionsProvider.notifier).reload();
+      // الفاتورة الجديدة تظهر في صفحة الفواتير فورًا بلا إعادة تشغيل.
+      ref.invalidate(invoicesProvider);
 
       if (!mounted) {
         return;
@@ -431,18 +435,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
       ],
       const SizedBox(height: 18),
-      FilledButton.icon(
-        onPressed: _submitting ? null : _confirm,
-        icon: _submitting
-            ? const SizedBox(
-                width: 17,
-                height: 17,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.check_circle_outline, size: 20),
-        label: Text(
-          'تأكيد وإنهاء الجلسة — ${Money.format(_total)}',
-        ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: <Widget>[
+          GradientButton(
+            compact: true,
+            onPressed: _submitting ? null : _confirm,
+            isLoading: _submitting,
+            icon: Icons.check_circle_outline,
+            child: Text('تأكيد وإنهاء الجلسة — ${Money.format(_total)}'),
+          ),
+        ],
       ),
       const SizedBox(height: 8),
       Text(
@@ -738,13 +741,20 @@ class _ReceiptView extends StatelessWidget {
                       invoice: invoice,
                       items: items,
                       shopName: shopName,
+                      durationMinutes: invoice.durationMinutes,
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: onDone,
-                  child: const Text('رجوع إلى الجهاز'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    GradientButton(
+                      compact: true,
+                      onPressed: onDone,
+                      child: const Text('رجوع إلى الجهاز'),
+                    ),
+                  ],
                 ),
               ],
             ),

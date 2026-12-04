@@ -9,6 +9,7 @@ import '../../data/models/user.dart';
 import '../../data/models/user_role.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// إنشاء حساب موظف أو إعادة تعيين كلمة مروره.
 class EmployeeEditorDialog extends ConsumerStatefulWidget {
@@ -333,15 +334,16 @@ class _EmployeeEditorDialogState extends ConsumerState<EmployeeEditorDialog> {
               ),
             ],
             const SizedBox(height: 18),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: _busy
-                  ? const SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(isNew ? 'إنشاء الحساب' : 'حفظ'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _busy ? null : _save,
+                  isLoading: _busy,
+                  child: Text(isNew ? 'إنشاء الحساب' : 'حفظ'),
+                ),
+              ],
             ),
           ],
         ),

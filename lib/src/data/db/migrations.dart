@@ -427,6 +427,12 @@ final List<Migration> appMigrations = <Migration>[
         'المبلغ المقدَّم نقدًا في الفاتورة (tendered) لحساب الباقي للعميل.',
     statements: _schemaV5,
   ),
+  const Migration(
+    version: 6,
+    description:
+        'مدة الفاتورة المحفوظة + سعر ساعة اللعب الجماعي + التقريب بالدقيقة/النص ساعة/الساعة.',
+    statements: _schemaV6,
+  ),
 ];
 
 /// ترحيل v4 — إضافي فقط، لا يمسّ أي بيانات موجودة.
@@ -450,6 +456,18 @@ const List<String> _schemaV4 = <String>[
 /// NULL للفواتير القديمة والدفع الإلكتروني/المختلط الدقيق.
 const List<String> _schemaV5 = <String>[
   'ALTER TABLE invoices ADD COLUMN tendered_amount INTEGER',
+];
+
+/// ترحيل v6 — إضافي فقط، بلا حذف:
+/// - `duration_minutes` في الفواتير (NULL للفواتير القديمة — تُشتق من الجلسة).
+/// - `multi_hourly_rate` في قواعد التسعير — يبدأ مساويًا للسعر الفردي
+///   حتى لا يتغيّر سعر أي محل بعد الترقية.
+/// - قيم التقريب القديمة (`exact`/`nearest5`/`nearest15`) تصبح `perMinute`.
+const List<String> _schemaV6 = <String>[
+  'ALTER TABLE invoices ADD COLUMN duration_minutes INTEGER',
+  'ALTER TABLE pricing_config ADD COLUMN multi_hourly_rate INTEGER NOT NULL DEFAULT 0',
+  'UPDATE pricing_config SET multi_hourly_rate = base_hourly_rate',
+  "UPDATE pricing_config SET rounding_mode = 'perMinute' WHERE rounding_mode IN ('exact', 'nearest5', 'nearest15')",
 ];
 
 /// أحدث إصدار من مخطط قاعدة البيانات.

@@ -6,8 +6,8 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_background.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/glass_card.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/staggered_list.dart';
-import '../../../data/models/group_play_mode.dart';
 import '../../../data/models/pricing_config.dart';
 import '../../../data/models/rounding_mode.dart';
 import '../../../providers.dart';
@@ -30,16 +30,12 @@ class PricingTab extends ConsumerStatefulWidget {
 
 class _PricingTabState extends ConsumerState<PricingTab> {
   final TextEditingController _rate = TextEditingController();
+  final TextEditingController _multiRate = TextEditingController();
   final TextEditingController _minMinutes = TextEditingController();
   final TextEditingController _minAmount = TextEditingController();
   final TextEditingController _vipMultiplier = TextEditingController();
-  final TextEditingController _groupAmount = TextEditingController();
-  final TextEditingController _groupPercent = TextEditingController();
-  final TextEditingController _groupRate = TextEditingController();
 
-  RoundingMode _rounding = RoundingMode.exact;
-
-  GroupPlayMode _groupMode = GroupPlayMode.none;
+  RoundingMode _rounding = RoundingMode.perMinute;
 
   bool _loaded = false;
 
@@ -49,12 +45,10 @@ class _PricingTabState extends ConsumerState<PricingTab> {
   @override
   void dispose() {
     _rate.dispose();
+    _multiRate.dispose();
     _minMinutes.dispose();
     _minAmount.dispose();
     _vipMultiplier.dispose();
-    _groupAmount.dispose();
-    _groupPercent.dispose();
-    _groupRate.dispose();
     super.dispose();
   }
 
@@ -64,25 +58,20 @@ class _PricingTabState extends ConsumerState<PricingTab> {
     }
     _loaded = true;
     _rate.text = Money.number(config.baseHourlyRate);
+    _multiRate.text = Money.number(config.multiHourlyRate);
     _minMinutes.text = config.minMinutes.toString();
     _minAmount.text = Money.number(config.minAmount);
     _vipMultiplier.text = config.vipMultiplier.toString();
-    _groupAmount.text = Money.number(config.groupPlayAmount);
-    _groupPercent.text = config.groupPlayPercent.toString();
-    _groupRate.text = Money.number(config.groupPlayHourlyRate);
     _rounding = config.roundingMode;
-    _groupMode = config.groupPlayMode;
   }
 
   Future<void> _save() async {
     final current = await ref.read(settingsRepositoryProvider).loadPricing();
     final baseRate = Money.parsePiasters(_rate.text);
+    final multiRate = Money.parsePiasters(_multiRate.text);
     final minAmount = Money.parsePiasters(_minAmount.text);
-    final groupAmount = Money.parsePiasters(_groupAmount.text);
-    final groupRate = Money.parsePiasters(_groupRate.text);
     final minMinutes = int.tryParse(_minMinutes.text.trim());
     final multiplier = _parseRatio(_vipMultiplier.text);
-    final groupPercent = _parseRatio(_groupPercent.text);
     // القيم غير الصالحة تُرفض برسالة بدل الحفظ الصامت بالقيمة القديمة (W-12).
     // كل فحص يرجع مباشرة حتى تُرفع القيمة المفحوصة إلى غير-nullable.
     void fail(String message) {
@@ -94,7 +83,11 @@ class _PricingTabState extends ConsumerState<PricingTab> {
       }
     }
     if (baseRate == null || baseRate <= 0) {
-      fail('السعر الأساسي غير صالح — أدخل مبلغًا أكبر من صفر');
+      fail('السعر الفردي غير صالح — أدخل مبلغًا أكبر من صفر');
+      return;
+    }
+    if (multiRate == null || multiRate <= 0) {
+      fail('سعر اللعب الجماعي غير صالح — أدخل مبلغًا أكبر من صفر');
       return;
     }
     if (minMinutes == null || minMinutes < 0) {
@@ -109,29 +102,14 @@ class _PricingTabState extends ConsumerState<PricingTab> {
       fail('معامل VIP يجب أن يكون أكبر من صفر');
       return;
     }
-    if (groupAmount == null || groupAmount < 0) {
-      fail('المبلغ الإضافي الجماعي غير صالح');
-      return;
-    }
-    if (groupPercent < 0) {
-      fail('النسبة الجماعية غير صالحة');
-      return;
-    }
-    if (groupRate == null || groupRate < 0) {
-      fail('سعر الساعة الجماعي غير صالح');
-      return;
-    }
     await ref.read(settingsRepositoryProvider).savePricing(
           current.copyWith(
             baseHourlyRate: baseRate,
+            multiHourlyRate: multiRate,
             roundingMode: _rounding,
             minMinutes: minMinutes,
             minAmount: minAmount,
             vipMultiplier: multiplier,
-            groupPlayMode: _groupMode,
-            groupPlayAmount: groupAmount,
-            groupPlayPercent: groupPercent,
-            groupPlayHourlyRate: groupRate,
           ),
         );
     await ref.read(auditServiceProvider).record(
@@ -142,9 +120,10 @@ class _PricingTabState extends ConsumerState<PricingTab> {
               ref.read(authControllerProvider).valueOrNull?.user?.id,
           entityType: 'pricing',
           details:
-              'السعر الأساسي: ${Money.format(baseRate)} / ساعة — التقريب: ${_rounding.label}',
+              'السعر الفردي: ${Money.format(baseRate)} / ساعة — المالتي: ${Money.format(multiRate)} / ساعة — التقريب: ${_rounding.label}',
           beforeJson: <String, Object?>{
             'base_hourly_rate_piasters': current.baseHourlyRate,
+            'multi_hourly_rate_piasters': current.multiHourlyRate,
             'rounding_mode': current.roundingMode.name,
             'min_minutes': current.minMinutes,
             'min_amount_piasters': current.minAmount,
@@ -152,6 +131,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
           },
           afterJson: <String, Object?>{
             'base_hourly_rate_piasters': baseRate,
+            'multi_hourly_rate_piasters': multiRate,
             'rounding_mode': _rounding.name,
             'min_minutes': minMinutes,
             'min_amount_piasters': minAmount,
@@ -183,7 +163,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   const Text(
-                    'السعر الفردي الأساسي',
+                    'أسعار اللعب',
                     style: TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 15,
@@ -192,7 +172,7 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'سعر الساعة للاعب واحد. كل الأسعار الأخرى تُبنى منه، والوحدة ممكن يكون لها سعرها الخاص.',
+                    'سعر الساعة للجلسة كاملة — فردي للاعب واحد، ومالتي لأكثر من لاعب. الوحدة ممكن يكون لها سعرها الخاص.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12.5,
@@ -202,7 +182,14 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                   const SizedBox(height: 14),
                   AppTextField(
                     controller: _rate,
-                    label: 'سعر الساعة (EGP)',
+                    label: 'سعر الساعة فردي (EGP)',
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    controller: _multiRate,
+                    label: 'سعر الساعة مالتي (EGP)',
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -248,70 +235,6 @@ class _PricingTabState extends ConsumerState<PricingTab> {
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            GlassCard(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const Text(
-                    'قواعد اللعب الجماعي',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<GroupPlayMode>(
-                    value: _groupMode,
-                    dropdownColor: AppColors.surfaceElevated,
-                    decoration: const InputDecoration(
-                      labelText: 'قاعدة اللاعب الإضافي',
-                    ),
-                    items: <DropdownMenuItem<GroupPlayMode>>[
-                      for (final mode in GroupPlayMode.values)
-                        DropdownMenuItem<GroupPlayMode>(
-                          value: mode,
-                          child: Text(mode.label),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _groupMode = value);
-                      }
-                    },
-                  ),
-                  if (_groupMode != GroupPlayMode.none) ...<Widget>[
-                    const SizedBox(height: 14),
-                    if (_groupMode == GroupPlayMode.fixedAmount)
-                      AppTextField(
-                        controller: _groupAmount,
-                        label: 'مبلغ إضافي لكل لاعب (EGP/ساعة)',
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                      ),
-                    if (_groupMode == GroupPlayMode.percent)
-                      AppTextField(
-                        controller: _groupPercent,
-                        label: 'نسبة إضافية لكل لاعب (٪)',
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                      ),
-                    if (_groupMode == GroupPlayMode.independentRate)
-                      AppTextField(
-                        controller: _groupRate,
-                        label: 'سعر ساعة مستقل لكل لاعب (EGP)',
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                      ),
-                  ],
                   const SizedBox(height: 14),
                   AppTextField(
                     controller: _vipMultiplier,
@@ -325,10 +248,16 @@ class _PricingTabState extends ConsumerState<PricingTab> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.save_outlined, size: 19),
-              label: const Text('حفظ قواعد التسعير'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _save,
+                  icon: Icons.save_outlined,
+                  child: const Text('حفظ قواعد التسعير'),
+                ),
+              ],
             ),
             if (_message != null) ...<Widget>[
               const SizedBox(height: 10),

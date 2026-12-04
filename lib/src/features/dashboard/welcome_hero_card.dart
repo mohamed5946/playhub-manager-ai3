@@ -28,8 +28,49 @@ class WelcomeHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ارتفاع البطاقة يتبع نسبة الصورة (1078×374 ≈ 2.88:1) فيظهر
+    // المشهد كاملًا بلا قصّ وبلا فراغات.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        return SizedBox(
+          height: width / 2.88,
+          child: _HeroBody(
+            userName: userName,
+            roleLabel: roleLabel,
+            dateText: dateText,
+            onShowDevices: onShowDevices,
+            photoPath: photoPath,
+            onAvatarTap: onAvatarTap,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeroBody extends StatelessWidget {
+  const _HeroBody({
+    required this.userName,
+    required this.roleLabel,
+    required this.dateText,
+    required this.onShowDevices,
+    this.photoPath,
+    this.onAvatarTap,
+  });
+
+  final String userName;
+  final String roleLabel;
+  final String dateText;
+  final VoidCallback onShowDevices;
+  final String? photoPath;
+  final VoidCallback? onAvatarTap;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      height: 210,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.outline),
