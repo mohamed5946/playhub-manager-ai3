@@ -61,6 +61,8 @@ void main() {
 
     final pricing = await settings.loadPricing();
     expect(pricing.baseHourlyRate, 6000);
+    // مالتي يبدأ من سعر الساعة الحالي في التثبيت الجديد (D3).
+    expect(pricing.multiHourlyRate, 6000);
 
     expect(await settings.isSetupComplete(), isTrue);
   });

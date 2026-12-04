@@ -186,6 +186,12 @@ jobs:
           function Keys([string]$s) {
             try { [System.Windows.Forms.SendKeys]::SendWait($s); Start-Sleep -Milliseconds 400 } catch { Write-Host "SendKeys FAILED ($s): $_" }
           }
+          # Paste text via the clipboard: SendKeys typing drops leading
+          # characters after a Tab focus change (seen in the employee
+          # dialog: 'Mostafa' -> 'ostafa'); a paste is one atomic op.
+          function TypeText([string]$s) {
+            try { Set-Clipboard -Value $s; Start-Sleep -Milliseconds 200; Keys '^v' } catch { Write-Host "TypeText FAILED ($s): $_" }
+          }
           function Activate([System.Diagnostics.Process]$pr) {
             for ($i=0; $i -lt 20 -and $pr.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $pr.Refresh() }
             if ($pr.MainWindowHandle -ne 0) {
@@ -361,7 +367,7 @@ jobs:
           Copy-Item screenshots\20-invoices.png screenshots\02-invoices-live-after.png
           # v1.0.5 (3): filter dropdown is at the LEFT end of the filter row
           # (RTL: SectionHeader expands from the right); menu items يوم/أسبوع/شهر.
-          ClickAt ($cl + 153) ($ct + 88)
+          ClickAt ($cl + 77) ($ct + 88)
           Start-Sleep -Seconds 2
           Shot '03-invoice-filter-menu.png'
           ClickAt ($cl + 125) ($ct + 130)
@@ -412,11 +418,11 @@ jobs:
           # Tabs are isScrollable, RTL start = right edge; centres from the
           # right: pricing ~145, employees ~332, security ~520.
           # v1.0.5 (5): pricing with فردي + مالتي + rounding dropdown.
-          ClickAt ($cl + $cw - 369) ($ct + 124)
+          ClickAt ($cl + $cw - 360) ($ct + 124)
           Start-Sleep -Seconds 2
           Shot '05-pricing.png'
           # v1.0.5 (6): create cashier Mostafa via the employees tab UI.
-          ClickAt ($cl + $cw - 556) ($ct + 124)
+          ClickAt ($cl + $cw - 513) ($ct + 124)
           Start-Sleep -Seconds 2
           Shot '24e-employees.png'
           ClickAt ($cl + 110) ($ct + 188)
@@ -426,22 +432,22 @@ jobs:
           # Tab order: username -> display -> role -> password -> eye -> PIN.
           ClickAt $cx ($cy - 120)
           Start-Sleep -Seconds 1
-          Keys 'mostafa'
+          TypeText 'mostafa'
           Keys '{TAB}'
-          Keys 'Mostafa'
-          Keys '{TAB}'
-          Keys '{TAB}'
-          Keys 'TempPass123'
+          TypeText 'Mostafa'
           Keys '{TAB}'
           Keys '{TAB}'
-          Keys '1234'
-          ClickAt $cx ($cy + 228)
+          TypeText 'TempPass123'
+          Keys '{TAB}'
+          Keys '{TAB}'
+          TypeText '1234'
+          ClickAt $cx ($cy + 188)
           Start-Sleep -Seconds 6
           Shot '06-employees-mostafa.png'
           # v1.0.5 (12b): developer mode on — security tab, wheel to max
           # scroll (checkbox is the last section), then Records shows
           # all three tabs.
-          ClickAt ($cl + $cw - 744) ($ct + 124)
+          ClickAt ($cl + $cw - 685) ($ct + 124)
           Start-Sleep -Seconds 2
           Wheel 10
           Start-Sleep -Seconds 2
@@ -457,16 +463,16 @@ jobs:
           ClickAt ($cl + 28) ($ct + 31)
           Start-Sleep -Seconds 3
           Shot '17b-login-again.png'
-          Keys 'mostafa'
+          TypeText 'mostafa'
           Keys '{TAB}'
-          Keys 'TempPass123'
+          TypeText 'TempPass123'
           Keys '{ENTER}'
           Start-Sleep -Seconds 4
           Shot '11-first-login-popup.png'
           # Password field is autofocused: new password, confirm, save.
-          Keys 'NewPass123'
+          TypeText 'NewPass123'
           Keys '{TAB}'
-          Keys 'NewPass123'
+          TypeText 'NewPass123'
           Keys '{TAB}'
           Keys '{ENTER}'
           Start-Sleep -Seconds 6
