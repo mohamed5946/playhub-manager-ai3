@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/utils/duration_text.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
@@ -49,15 +50,21 @@ class PartitionDetailScreen extends ConsumerWidget {
     return Scaffold(
       body: AppBackground(
         child: SafeArea(
-          child: Column(
-            children: <Widget>[
-              _Header(item: item),
-              Expanded(
-                child: item.hasSession
-                    ? _ActiveBody(item: item)
-                    : _IdleBody(item: item),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Column(
+                children: <Widget>[
+                  _Header(item: item),
+                  Expanded(
+                    child: item.hasSession
+                        ? _ActiveBody(item: item)
+                        : _IdleBody(item: item),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -146,7 +153,7 @@ class _IdleBody extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-    final request = await showModalBottomSheet<StartSessionRequest>(
+    final request = await showBlurredBottomSheet<StartSessionRequest>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
@@ -186,49 +193,54 @@ class _IdleBody extends ConsumerWidget {
 
     return StaggeredListView(
       itemCount: 1,
-      itemBuilder: (context, index) => GlassCard(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          children: <Widget>[
-            const Icon(
-              Icons.play_circle_outline,
-              size: 46,
-              color: AppColors.accent,
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'لا توجد جلسة على هذه الوحدة',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              partition.status.description,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+      itemBuilder: (context, index) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: GlassCard(
+            padding: const EdgeInsets.all(22),
+            child: Column(
               children: <Widget>[
-                GradientButton(
-                  compact: true,
-                  onPressed: partition.status == PartitionStatus.available
-                      ? () => _start(context, ref)
-                      : null,
-                  icon: Icons.play_arrow_rounded,
-                  child: const Text('بدء جلسة'),
+                const Icon(
+                  Icons.play_circle_outline,
+                  size: 46,
+                  color: AppColors.accent,
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'لا توجد جلسة على هذه الوحدة',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  partition.status.description,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    GradientButton(
+                      compact: true,
+                      onPressed: partition.status == PartitionStatus.available
+                          ? () => _start(context, ref)
+                          : null,
+                      icon: Icons.play_arrow_rounded,
+                      child: const Text('بدء جلسة'),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -405,7 +417,7 @@ class _ActiveBody extends ConsumerWidget {
             child: FilledButton.icon(
               onPressed: timeEnded
                   ? null
-                  : () => showModalBottomSheet<void>(
+                  : () => showBlurredBottomSheet<void>(
                         context: context,
                         isScrollControlled: true,
                         backgroundColor: Colors.transparent,
@@ -500,7 +512,7 @@ class _OrderList extends ConsumerWidget {
   /// قبل نهاية الجلسة؛ موافقة الأدمن محفوظة لتصحيحات ما بعد الدفع فقط.
   Future<void> _remove(
       BuildContext context, WidgetRef ref, OrderItem item) async {
-    final request = await showDialog<DeletionRequest>(
+    final request = await showBlurredDialog<DeletionRequest>(
       context: context,
       builder: (_) => const DeletionReasonDialog(
         title: 'حذف الصنف من الطلب',

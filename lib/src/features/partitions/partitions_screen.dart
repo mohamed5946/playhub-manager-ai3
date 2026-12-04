@@ -66,7 +66,6 @@ class _Grid extends ConsumerWidget {
     return StaggeredGrid(
       itemCount: items.length,
       crossAxisCount: columns,
-      aspectRatio: width >= 1100 ? 1.35 : 1.15,
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
       itemBuilder: (context, index) {
         final item = items[index];

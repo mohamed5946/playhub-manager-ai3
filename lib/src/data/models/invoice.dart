@@ -68,6 +68,15 @@ class Invoice {
     return change > 0 ? change : 0;
   }
 
+  /// ما دُفع فعلًا: النقدي + الإلكتروني.
+  int get paidAmount => cashAmount + electronicAmount;
+
+  /// ما بقي على العميل بعد الدفع (0 لو اكتمل الدفع).
+  int get remainingAmount {
+    final remaining = totalAmount - paidAmount;
+    return remaining > 0 ? remaining : 0;
+  }
+
   final String? discountReason;
   final String? customerName;
   final DateTime createdAt;

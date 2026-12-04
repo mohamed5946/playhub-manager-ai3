@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
+import '../../core/widgets/western_date_picker.dart';
 import '../../data/models/tournament.dart';
 import '../../providers.dart';
 import '../../core/widgets/gradient_button.dart';
@@ -81,7 +83,7 @@ class TournamentsScreen extends ConsumerWidget {
   }
 
   Future<void> _openCreateDialog(BuildContext context, WidgetRef ref) async {
-    await showDialog<void>(
+    await showBlurredDialog<void>(
       context: context,
       builder: (_) => const _CreateTournamentDialog(),
     );
@@ -188,7 +190,7 @@ class _TournamentCard extends ConsumerWidget {
   }
 
   Future<void> _openDetail(BuildContext context, WidgetRef ref) async {
-    await showDialog<void>(
+    await showBlurredDialog<void>(
       context: context,
       builder: (_) => _TournamentDetailDialog(tournament: tournament),
     );
@@ -313,7 +315,7 @@ class _CreateTournamentDialogState
                 ),
                 TextButton(
                   onPressed: () async {
-                    final picked = await showDatePicker(
+                    final picked = await showWesternDatePicker(
                       context: context,
                       initialDate: DateTime.now(),
                       firstDate: DateTime.now(),

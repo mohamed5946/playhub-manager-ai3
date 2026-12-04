@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/widgets/blurred_dialog.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/first_login_password_dialog.dart';
 import '../features/dashboard/dashboard_screen.dart';
@@ -51,7 +52,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       return;
     }
     _firstLoginDialogShown = true;
-    await showDialog<bool>(
+    await showBlurredDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const FirstLoginPasswordDialog(),

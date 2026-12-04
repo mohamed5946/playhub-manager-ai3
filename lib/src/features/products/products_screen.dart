@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
@@ -398,7 +399,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   }
 
   Future<void> _openEditor(Product? product) async {
-    await showDialog<void>(
+    await showBlurredDialog<void>(
       context: context,
       builder: (_) => ProductEditorDialog(existing: product),
     );

@@ -28,15 +28,16 @@ class WelcomeHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ارتفاع البطاقة يتبع نسبة الصورة (1078×374 ≈ 2.88:1) فيظهر
-    // المشهد كاملًا بلا قصّ وبلا فراغات.
+    // بطاقة مدمجة: ارتفاعها نحو خُمس عرضها (190–240px عند 1280px)،
+    // فتبقى المشهد واضحًا بلا قصّ وبلا فراغات.
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
+        final height = (width / 5).clamp(190.0, 240.0);
         return SizedBox(
-          height: width / 2.88,
+          height: height,
           child: _HeroBody(
             userName: userName,
             roleLabel: roleLabel,
@@ -106,7 +107,7 @@ class _HeroBody extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -117,7 +118,7 @@ class _HeroBody extends StatelessWidget {
                       child: UserAvatar(
                         photoPath: photoPath,
                         displayName: userName,
-                        radius: 21,
+                        radius: 18,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -131,7 +132,7 @@ class _HeroBody extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.textPrimary,
-                              fontSize: 15,
+                              fontSize: 14,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -139,7 +140,7 @@ class _HeroBody extends StatelessWidget {
                             roleLabel,
                             style: const TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -185,35 +186,35 @@ class _HeroBody extends StatelessWidget {
                   _greeting(),
                   style: const TextStyle(
                     color: AppColors.accent,
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 const Text(
                   'مرحباً بك في PlayHub Manager',
                   style: TextStyle(
                     color: AppColors.textPrimary,
-                    fontSize: 21,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 const Text(
                   'إدارة احترافية لمحل الألعاب',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
                     ElevatedButton.icon(
                       onPressed: onShowDevices,
-                      icon: const Icon(Icons.sports_esports, size: 18),
+                      icon: const Icon(Icons.sports_esports, size: 16),
                       label: const Text('عرض الأجهزة'),
                     ),
                     const SizedBox(width: 12),

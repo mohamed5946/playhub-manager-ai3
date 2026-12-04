@@ -157,22 +157,24 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              widget.existing == null
-                  ? 'إضافة Partition جديد'
-                  : 'تعديل ${widget.existing!.name}',
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                widget.existing == null
+                    ? 'إضافة Partition جديد'
+                    : 'تعديل ${widget.existing!.name}',
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
             const SizedBox(height: 6),
             const Text(
               'كل Partition غرفة واحدة بها جهاز PlayStation واحد.',
@@ -283,6 +285,7 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

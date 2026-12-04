@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../core/widgets/section_header.dart';
@@ -129,6 +130,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// المبلغ المقدَّم نقدًا (كاش فقط) — null لو الحقل فارغ أو غير صالح.
   int? get _tendered => Money.parsePiasters(_cash.text);
 
+  /// المبلغ الذي يعرضه زر التأكيد — يتبع ما يكتبه الموظف لحظيًا:
+  /// كاش: النقدي المكتوب؛ إلكتروني: الإلكتروني المكتوب؛ مختلط: مجموع
+  /// المكتوب؛ والحقل الفارغ يعني الإجمالي.
+  int get _tenderedDisplay {
+    switch (_method) {
+      case PaymentMethod.cash:
+        return _tendered ?? _total;
+      case PaymentMethod.electronic:
+        return Money.parsePiasters(_electronic.text) ?? _total;
+      case PaymentMethod.mixed:
+        final cashValue = Money.parsePiasters(_cash.text);
+        final electronicValue = Money.parsePiasters(_electronic.text);
+        if (cashValue == null && electronicValue == null) {
+          return _total;
+        }
+        return (cashValue ?? 0) + (electronicValue ?? 0);
+    }
+  }
+
   /// الباقي للعميل عند الدفع النقدي.
   int get _changeDue {
     if (_method != PaymentMethod.cash) {
@@ -140,6 +160,50 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
     final change = tendered - _total;
     return change > 0 ? change : 0;
+  }
+
+  /// تحذير الدفع الناقص — المدفوع والمطلوب والفرق، مع خيار المتابعة
+  /// رغم ذلك أو الرجوع لتعديل المبلغ.
+  Future<bool?> _warnUnderpayment(int tendered) {
+    final shortfall = _total - tendered;
+    return showBlurredDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('المبلغ المدفوع أقل من المبلغ المطلوب'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('المدفوع: ${Money.format(tendered)}'),
+            const SizedBox(height: 6),
+            Text('المطلوب: ${Money.format(_total)}'),
+            const SizedBox(height: 6),
+            Text(
+              'المتبقي: ${Money.format(shortfall)}',
+              style: const TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'الفاتورة ستُسجَّل بالمدفوع فقط، والجلسة تنتهي.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('تعديل المبلغ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('متابعة رغم ذلك'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _confirm() async {
@@ -189,14 +253,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         }
         tendered = _tendered ?? _total;
         if (tendered < _total) {
-          setState(() {
-            _submitting = false;
-            _error = 'المبلغ المدفوع أقل من الإجمالي (${Money.format(_total)})';
-          });
-          return;
+          // الدفع الناقص لا يُرفض — تحذير أولًا، والموظف يقرر.
+          final proceed = await _warnUnderpayment(tendered);
+          if (proceed != true) {
+            if (!mounted) {
+              return;
+            }
+            setState(() => _submitting = false);
+            return;
+          }
+          cash = tendered;
+          electronic = 0;
+        } else {
+          cash = _total;
+          electronic = 0;
         }
-        cash = _total;
-        electronic = 0;
       } else if (_method == PaymentMethod.electronic) {
         final electronicValue = Money.parsePiasters(_electronic.text);
         if (_electronic.text.trim().isNotEmpty &&
@@ -263,7 +334,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               details:
                   'رقم الفاتورة: ${created.invoiceNumber} — الإجمالي: ${Money.format(created.totalAmount)} — الدفع: ${_method.label}'
                   '${discountAmount > 0 ? ' — الخصم: ${Money.format(discountAmount)}' : ''}'
-                  '${tendered != null && tendered > created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — الباقي: ${Money.format(tendered - created.totalAmount)}' : ''}',
+                  '${tendered != null && tendered > created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — الباقي: ${Money.format(tendered - created.totalAmount)}' : ''}'
+                  '${tendered != null && tendered < created.totalAmount ? ' — المقدَّم: ${Money.format(tendered)} — المتبقي: ${Money.format(created.totalAmount - tendered)}' : ''}',
               beforeJson: <String, Object?>{
                 'status': 'running',
                 'play_amount_piasters': _frozenPlayAmount,
@@ -443,7 +515,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             onPressed: _submitting ? null : _confirm,
             isLoading: _submitting,
             icon: Icons.check_circle_outline,
-            child: Text('تأكيد وإنهاء الجلسة — ${Money.format(_total)}'),
+            child: Text('تأكيد وإنهاء الجلسة — ${Money.format(_tenderedDisplay)}'),
           ),
         ],
       ),

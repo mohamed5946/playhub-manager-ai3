@@ -138,6 +138,21 @@ class InvoiceReceipt extends StatelessWidget {
             large: true,
             color: AppColors.accent,
           ),
+          if (invoice.remainingAmount > 0) ...<Widget>[
+            const SizedBox(height: 8),
+            _Row(
+              label: 'المدفوع',
+              value: invoice.paidAmount,
+              small: true,
+            ),
+            const SizedBox(height: 4),
+            _Row(
+              label: 'المتبقي',
+              value: invoice.remainingAmount,
+              small: true,
+              color: AppColors.danger,
+            ),
+          ],
           if (invoice.tenderedAmount != null &&
               invoice.tenderedAmount! > invoice.totalAmount) ...<Widget>[
             const SizedBox(height: 8),

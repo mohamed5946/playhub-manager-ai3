@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/app_constants.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/gradient_button.dart';
 import '../../providers.dart';
 import 'auth_controller.dart';
@@ -103,7 +104,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   //    البيانات وإعادة الإعداد الأولي) — كل السجلات تُفقد. لهذا تطلب
   //    صفحة الإعداد الأولي من المالك الاحتفاظ بكلمة المرور في مكان آمن.
   void _showForgotPassword() {
-    showDialog<void>(
+    showBlurredDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('نسيت كلمة المرور؟'),

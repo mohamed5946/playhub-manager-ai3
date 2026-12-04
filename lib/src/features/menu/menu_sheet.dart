@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
+import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/staggered_list.dart';
@@ -150,7 +151,7 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
   /// حذف ناعم لسطر الطلب: سبب إلزامي + تدقيق (W-40) — بلا موافقة أدمن
   /// قبل نهاية الجلسة؛ موافقة الأدمن محفوظة لتصحيحات ما بعد الدفع فقط.
   Future<void> _remove(OrderItem item) async {
-    final request = await showDialog<DeletionRequest>(
+    final request = await showBlurredDialog<DeletionRequest>(
       context: context,
       builder: (_) => const DeletionReasonDialog(
         title: 'حذف الصنف من الطلب',
