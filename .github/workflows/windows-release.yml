@@ -320,7 +320,10 @@ jobs:
           Wheel 4
           Start-Sleep -Seconds 1
           Shot '15b-checkout-scrolled.png'
-          ClickAt $cx ($ct + 583)
+          # v1.0.5 (13): the confirm button is a compact end-aligned
+          # GradientButton — left end of the content (measured from the
+          # v1.0.5 PR run shot 16-invoice.png: centre ~ (cl+140, ct+565)).
+          ClickAt ($cl + 140) ($ct + 565)
           Start-Sleep -Seconds 4
           Shot '16-invoice.png'
           # v1.0.5 (1): the checkout receipt shows the billed duration.
@@ -395,7 +398,84 @@ jobs:
           ClickAt ($cl + $cw - 112) ($ct + 99 + 8*48)
           Start-Sleep -Seconds 2
           Shot '24-settings-locked.png'
+          # ---- v1.0.5 settings captures (admin is still signed in) ----
+          # v1.0.5 (7): unlock dialog. Button centre measured from the
+          # v1.0.5 PR run shot 24-settings-locked.png: (cl+528, ct+413).
+          ClickAt ($cl + 528) ($ct + 413)
+          Start-Sleep -Seconds 2
+          Shot '07-unlock-dialog.png'
+          # Password field is autofocused; the name defaults to the admin.
+          Keys 'AdminPass123'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 3
+          Shot '24b-settings-open.png'
+          # Tabs are isScrollable, RTL start = right edge; centres from the
+          # right: pricing ~145, employees ~332, security ~520.
+          # v1.0.5 (5): pricing with فردي + مالتي + rounding dropdown.
+          ClickAt ($cl + $cw - 369) ($ct + 124)
+          Start-Sleep -Seconds 2
+          Shot '05-pricing.png'
+          # v1.0.5 (6): create cashier Mostafa via the employees tab UI.
+          ClickAt ($cl + $cw - 556) ($ct + 124)
+          Start-Sleep -Seconds 2
+          Shot '24e-employees.png'
+          ClickAt ($cl + 110) ($ct + 188)
+          Start-Sleep -Seconds 2
+          Shot '06b-create-dialog.png'
+          # No field is autofocused: click the username field first.
+          # Tab order: username -> display -> role -> password -> eye -> PIN.
+          ClickAt $cx ($cy - 120)
+          Start-Sleep -Seconds 1
+          Keys 'mostafa'
+          Keys '{TAB}'
+          Keys 'Mostafa'
+          Keys '{TAB}'
+          Keys '{TAB}'
+          Keys 'TempPass123'
+          Keys '{TAB}'
+          Keys '{TAB}'
+          Keys '1234'
+          ClickAt $cx ($cy + 228)
+          Start-Sleep -Seconds 6
+          Shot '06-employees-mostafa.png'
+          # v1.0.5 (12b): developer mode on — security tab, wheel to max
+          # scroll (checkbox is the last section), then Records shows
+          # all three tabs.
+          ClickAt ($cl + $cw - 744) ($ct + 124)
+          Start-Sleep -Seconds 2
+          Wheel 10
+          Start-Sleep -Seconds 2
+          Shot '24c-security-scrolled.png'
+          ClickAt ($cl + $cw - 270) ($ct + 595)
+          Start-Sleep -Seconds 3
+          Shot '24d-dev-mode-on.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 7*48)
+          Start-Sleep -Seconds 3
+          Shot '12b-records-dev-on.png'
+          # v1.0.5 (11): sign out, sign in as mostafa (mustChangePassword) —
+          # the small first-login popup appears over the normal program.
+          ClickAt ($cl + 28) ($ct + 31)
+          Start-Sleep -Seconds 3
+          Shot '17b-login-again.png'
+          Keys 'mostafa'
+          Keys '{TAB}'
+          Keys 'TempPass123'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 4
+          Shot '11-first-login-popup.png'
+          # Password field is autofocused: new password, confirm, save.
+          Keys 'NewPass123'
+          Keys '{TAB}'
+          Keys 'NewPass123'
+          Keys '{TAB}'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 6
+          Shot '18c-dashboard-mostafa.png'
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
+          # v1.0.5 copies: hero = dashboard, login = login, buttons = checkout.
+          Copy-Item screenshots\02-dashboard.png screenshots\09-hero.png
+          Copy-Item screenshots\17-login.png screenshots\10-login.png
+          Copy-Item screenshots\15-checkout.png screenshots\13-buttons.png
           Get-ChildItem screenshots | Select-Object Name, Length | Format-Table | Out-String | Write-Host
       - uses: actions/upload-artifact@v4
         if: always()
