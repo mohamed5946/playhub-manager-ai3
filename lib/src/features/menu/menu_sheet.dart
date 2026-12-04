@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
@@ -65,12 +66,13 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
 
   Future<void> _add(Product product) async {
     if (_timeEnded) {
-      _showMessage('انتهت المدة المحددة للجلسة — لا يمكن إضافة أصناف جديدة.');
+      _showMessage('انتهت المدة المحددة للجلسة — لا يمكن إضافة أصناف جديدة.',
+          type: AppToastType.warning);
       return;
     }
     final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
     if (actorId == null) {
-      _showMessage('لا يوجد مستخدم نشط');
+      _showMessage('لا يوجد مستخدم نشط', type: AppToastType.error);
       return;
     }
     final before = _items
@@ -166,7 +168,7 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
     }
     final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
     if (actorId == null) {
-      _showMessage('لا يوجد مستخدم نشط');
+      _showMessage('لا يوجد مستخدم نشط', type: AppToastType.error);
       return;
     }
     final database = ref.read(appDatabaseProvider).database;
@@ -196,10 +198,8 @@ class _MenuSheetState extends ConsumerState<MenuSheet> {
     await ref.read(liveSessionsProvider.notifier).reload();
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _showMessage(String message, {AppToastType type = AppToastType.info}) {
+    showToast(context, message, type: type);
   }
 
   int get _total => _items

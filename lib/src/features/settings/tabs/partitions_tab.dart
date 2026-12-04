@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_background.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/blurred_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_card.dart';
@@ -110,14 +111,8 @@ class _PartitionRow extends ConsumerWidget {
       if (!context.mounted) {
         return;
       }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content:
-                Text('لا يمكن تعطيل وحدة عليها جلسة نشطة — أنهِ الجلسة أولًا.'),
-          ),
-        );
+      showToast(context, 'لا يمكن تعطيل وحدة عليها جلسة نشطة — أنهِ الجلسة أولًا.',
+          type: AppToastType.warning);
       return;
     }
     final hasHistory = await repository.hasFinancialHistory(partition.id);

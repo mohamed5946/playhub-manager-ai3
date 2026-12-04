@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_background.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/blurred_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_card.dart';
@@ -94,12 +95,8 @@ class _List extends ConsumerWidget {
                 if (!context.mounted) {
                   return;
                 }
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                        content: Text('تمت إضافة $count صنف — عدّل الأسعار')),
-                  );
+                showToast(context, 'تمت إضافة $count صنف — عدّل الأسعار',
+                    type: AppToastType.success);
               },
               icon: const Icon(Icons.auto_awesome_outlined, size: 18),
               label: const Text('قائمة بداية'),
@@ -178,11 +175,7 @@ class _ProductRow extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('تم حذف الصنف — باقٍ في السجل مع السبب')),
-      );
+    showToast(context, 'تم حذف الصنف — باقٍ في السجل مع السبب');
   }
 
   @override

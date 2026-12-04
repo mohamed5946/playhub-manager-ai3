@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/widgets/blurred_dialog.dart';
+import '../features/about/about_screen.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/first_login_password_dialog.dart';
 import '../features/dashboard/dashboard_screen.dart';
@@ -174,6 +175,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         return const RecordsScreen();
       case 'settings':
         return const SettingsScreen();
+      case 'about':
+        return const AboutScreen();
       default:
         return const DashboardScreen();
     }

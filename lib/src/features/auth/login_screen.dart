@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,18 +9,27 @@ import '../../core/app_colors.dart';
 import '../../core/app_constants.dart';
 import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/gradient_button.dart';
+import '../../data/models/diagnostics_entry.dart';
 import '../../providers.dart';
 import 'auth_controller.dart';
+import 'login_intro.dart';
 
 /// صفحة الدخول — خلفية واحدة متصلة (full-bleed):
-/// مشهد مقهى الألعاب (الدراع على المنصة المضيئة، login_bg_wide.jpg)
-/// يمتد على الصفحة كلها، وبطاقة الدخول شريحة زجاجية (frosted glass)
-/// تطفو فوقه يمينًا — لا شاشة مقسومة لنصفين.
+/// فيديو المقدمة (login_intro.mp4) يلعب مرة واحدة صامتًا بملء الشاشة
+/// عند فتح الصفحة، ثم يتجمد على إطاره الأخير وتظهر بطاقة الدخول
+/// يمينًا (RTL) بحركة تلاشٍ وانزلاق. أي نقرة تخطّي تُوقف الفيديو
+/// وتُظهر البطاقة فورًا. إن فشل الفيديو تُعرض الصورة الثابتة
+/// (login_last_frame.png) بدلًا منه وتُظهر البطاقة فورًا، ويُسجَّل
+/// الفشل في سجل التشخيص بالسبب الدقيق.
 /// أسفل: شريط بالإصدار والتاريخ والوقت الحي. بطاقة الدخول: اسم مستخدم،
 /// كلمة مرور، دخول، نسيت كلمة المرور، تذكرني checkbox، دخول برقم الموظف.
 /// ملحوظة RTL: أول عنصر في الـ Row يظهر يمينًا.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.introFactory});
+
+  /// مصنع مقبض الفيديو — قابل للحقن في الاختبارات حتى لا يُشغَّل
+  /// فيديو حقيقي داخل `flutter test`. الافتراضي: الفيديو الحقيقي.
+  final LoginIntroHandle Function()? introFactory;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -34,10 +44,107 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscureSecret = true;
   bool _pinMode = false;
 
+  /// مقبض فيديو المقدمة — null بعد التخطي أو عند فشل الفيديو.
+  LoginIntroHandle? _intro;
+
+  /// الفيديو جاهز ويُعرض خلف البطاقة.
+  bool _introReady = false;
+
+  /// البطاقة ظاهرة (بعد انتهاء الفيديو أو التخطي أو الفشل).
+  bool _cardVisible = false;
+
   @override
   void initState() {
     super.initState();
     _loadRememberedUsername();
+    _startIntro();
+  }
+
+  /// تشغيل المقدمة: تهيئة ثم لعب مرة واحدة. أي فشل (تهيئة أو
+  /// تشغيل) يسجَّل في سجل التشخيص وتُعرض الصورة الثابتة بدلًا منه.
+  Future<void> _startIntro() async {
+    final handle = (widget.introFactory ?? () => RealLoginIntroHandle())();
+    _intro = handle;
+    handle.onFinished = _onIntroFinished;
+    bool ready = false;
+    try {
+      ready = await handle.initialize();
+    } catch (error) {
+      await _logVideoFailure(error);
+    }
+    if (!mounted) {
+      return;
+    }
+    if (!ready) {
+      await _logVideoFailure('لم تكتمل تهيئة فيديو المقدمة');
+      _showFallback();
+      return;
+    }
+    setState(() => _introReady = true);
+    try {
+      await handle.play();
+    } catch (error) {
+      await _logVideoFailure(error);
+      if (mounted) {
+        _showFallback();
+      }
+    }
+  }
+
+  /// انتهى الفيديو: يبقى إطاره الأخير خلف البطاقة وتظهر البطاقة.
+  void _onIntroFinished() {
+    if (!mounted || _cardVisible) {
+      return;
+    }
+    setState(() => _cardVisible = true);
+  }
+
+  /// أي نقرة أثناء المقدمة: إيقاف الفيديو وإظهار البطاقة فورًا
+  /// فوق الصورة الثابتة (الإطار الأخير).
+  Future<void> _skipIntro() async {
+    if (_cardVisible) {
+      return;
+    }
+    final handle = _intro;
+    _intro = null;
+    if (handle != null) {
+      await handle.dispose();
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _introReady = false;
+      _cardVisible = true;
+    });
+  }
+
+  /// فشل الفيديو: الصورة الثابتة خلفية والبطاقة ظاهرة فورًا.
+  void _showFallback() {
+    if (!mounted) {
+      return;
+    }
+    final handle = _intro;
+    _intro = null;
+    unawaited(handle?.dispose());
+    setState(() {
+      _introReady = false;
+      _cardVisible = true;
+    });
+  }
+
+  Future<void> _logVideoFailure(Object error) async {
+    try {
+      await ref.read(diagnosticsServiceProvider).log(
+            level: DiagnosticsLevel.error,
+            category: 'login_video',
+            message:
+                'تعذّر تشغيل فيديو مقدمة الدخول — عُرضت الصورة الثابتة بدلًا منه',
+            details: error.toString(),
+          );
+    } catch (_) {
+      // سجل التشخيص لا يُسقط الدخول عند أي خلل.
+    }
   }
 
   Future<void> _loadRememberedUsername() async {
@@ -54,6 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
+    unawaited(_intro?.dispose());
     _usernameController.dispose();
     _secretController.dispose();
     _passwordFocus.dispose();
@@ -139,38 +247,48 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: Column(
         children: <Widget>[
           Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                // الخلفية: مشهد واحد متصل على الصفحة كلها — ثابت
-                // وظاهر كاملًا بلا حركة وبلا قصّ.
-                Image.asset(
-                  'assets/images/login_bg_wide.jpg',
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
-                // تدرّج خفيف لقراءة البطاقة — اليمين أغمق قليلًا حيث
-                // البطاقة، واليسار أغمق حيث عمق المشهد.
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerRight,
-                      end: Alignment.centerLeft,
-                      colors: <Color>[
-                        Color(0x33050A14),
-                        Color(0x00050A14),
-                        Color(0x40050A14),
-                      ],
-                      stops: <double>[0.0, 0.55, 1.0],
+            child: GestureDetector(
+              // أي نقرة أثناء المقدمة تخطّي — بعد ظهور البطاقة لا أثر لها.
+              onTap: _skipIntro,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  // الخلفية: الفيديو أثناء المقدمة وبعد انتهائه
+                  // (متجمد على إطاره الأخير)، والصورة الثابتة
+                  // للإطار الأخير عند الفشل أو التخطي.
+                  if (_introReady && _intro != null)
+                    _intro!.buildView()
+                  else
+                    Image.asset(
+                      'assets/images/login_last_frame.png',
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    ),
+                  // تدرّج خفيف لقراءة البطاقة — اليمين أغمق قليلًا حيث
+                  // البطاقة، واليسار أغمق حيث عمق المشهد.
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                        colors: <Color>[
+                          Color(0x33050A14),
+                          Color(0x00050A14),
+                          Color(0x40050A14),
+                        ],
+                        stops: <double>[0.0, 0.55, 1.0],
+                      ),
                     ),
                   ),
-                ),
-                if (wide)
-                  _wideLayout(busy, errorMessage)
-                else
-                  _narrowLayout(busy, errorMessage),
-              ],
+                  if (_cardVisible)
+                    _CardEntrance(
+                      child: wide
+                          ? _wideLayout(busy, errorMessage)
+                          : _narrowLayout(busy, errorMessage),
+                    ),
+                ],
+              ),
             ),
           ),
           const _BottomBar(),
@@ -251,8 +369,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-/// بطاقة الدخول — مثل الصورة المرجعية: حدود زرقاء متوهجة، أيقونة يد تحكم،
-/// عنوان ترحيب، ثم الحقول وزر الدخول وفاصل «أو» وزر الـ PIN.
+/// دخول البطاقة بعد المقدمة: تلاشٍ + انزلاق خفيف من جهة اليمين
+/// (جهة البطاقة في RTL) خلال 600ms.
+class _CardEntrance extends StatelessWidget {
+  const _CardEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(24 * (1 - value), 0),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// بطاقة الدخول — مثل الصورة المرجعية: حدود زرقاء متوهجة، شعار
 class _LoginCard extends StatelessWidget {
   const _LoginCard({
     required this.usernameController,
@@ -313,20 +455,13 @@ class _LoginCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: AppColors.primaryGradient,
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.sports_esports,
-                    size: 26,
-                    color: Colors.white,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.cover,
                   ),
                 ),
                 const SizedBox(width: 12),

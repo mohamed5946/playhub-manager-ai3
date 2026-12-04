@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 
-/// خلفية التطبيق: تدرّج داكن هادئ مع توهج Electric Blue خفيف.
+/// خلفية التطبيق: صورة أجهزة التحكم المضبّبة على كحلي داكن
+/// (app_bg.jpg) مع التدرّج الداكن والتوهج فوقها — والتدرّج وحده
+/// هو البديل إن فشلت الصورة.
 class AppBackground extends StatelessWidget {
   const AppBackground({super.key, required this.child});
 
@@ -24,6 +26,14 @@ class AppBackground extends StatelessWidget {
       ),
       child: Stack(
         children: <Widget>[
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/app_bg.jpg',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
+            ),
+          ),
           Positioned(
             top: -140,
             right: -90,

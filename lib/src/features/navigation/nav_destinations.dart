@@ -66,4 +66,9 @@ const List<NavDestination> navDestinations = <NavDestination>[
     label: 'الإعدادات',
     ownerOnly: true,
   ),
+  NavDestination(
+    id: 'about',
+    icon: Icons.info_outlined,
+    label: 'حول البرنامج',
+  ),
 ];

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/glass_card.dart';
@@ -397,9 +398,8 @@ class _TournamentDetailDialogState
         .participantCount(widget.tournament.id);
     if (count >= widget.tournament.maxParticipants) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('وصلت البطولة للعدد الأقصى')),
-        );
+        showToast(context, 'وصلت البطولة للعدد الأقصى',
+            type: AppToastType.warning);
       }
       return;
     }

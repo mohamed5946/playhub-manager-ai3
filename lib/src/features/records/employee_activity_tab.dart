@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/utils/date_time_format.dart';
 import '../../core/utils/money.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/filter_dropdown.dart';
@@ -300,9 +301,7 @@ class _EntryRow extends ConsumerWidget {
         return;
       }
       if (session == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('السجل غير موجود')),
-        );
+        showToast(context, 'السجل غير موجود', type: AppToastType.error);
         return;
       }
       await Navigator.of(context).push(
@@ -321,9 +320,7 @@ class _EntryRow extends ConsumerWidget {
         return;
       }
       if (invoice == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('السجل غير موجود')),
-        );
+        showToast(context, 'السجل غير موجود', type: AppToastType.error);
         return;
       }
       final items = invoice.sessionId == null

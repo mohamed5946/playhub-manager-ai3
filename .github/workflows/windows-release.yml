@@ -87,7 +87,8 @@ jobs:
       # in the Tab order after each password field). Navigation is a RIGHT sidebar
       # (224px wide): item i center is at x = client-right - 112,
       # y = client-top + 99 + i*48. Order: 0 dashboard, 1 partitions, 2 sessions,
-      # 3 invoices, 4 products, 5 tournaments, 6 reports, 7 records, 8 settings.
+      # 3 invoices, 4 products, 5 tournaments, 6 reports, 7 records, 8 settings,
+      # 9 about (v1.0.6, open to all staff).
       # All clicks are relative to the measured client rect; a screenshot is saved
       # after every stage so a missed click can be diagnosed and the coordinates
       # corrected.
@@ -341,11 +342,16 @@ jobs:
           try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
           Start-Sleep -Seconds 2
           # Launch 2: relaunch -> login screen (proves the admin/owner row works after restart).
+          # v1.0.6: login opens with the 8s video intro (muted, once) — the
+          # card fades in on the right only after it ends, so the wait
+          # before typing must cover video + startup + the 600ms card fade.
           $proc2 = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 10
+          Start-Sleep -Seconds 6
           Activate $proc2
           $g2 = ClientGeom $proc2.MainWindowHandle
           $cx = $g2.cx; $cy = $g2.cy; $cl = $g2.cl; $ct = $g2.ct; $cw = $g2.cw; $ch = $g2.ch
+          Shot '17a-login-video.png'
+          Start-Sleep -Seconds 8
           Shot '17-login.png'
           Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{ENTER}'
           Start-Sleep -Seconds 6
@@ -494,6 +500,11 @@ jobs:
           ClickAt $cx ($cy + 137)
           Start-Sleep -Seconds 6
           Shot '18c-dashboard-mostafa.png'
+          # v1.0.6: About page (item 9, last sidebar item) — open as
+          # mostafa (staff) to prove it is visible to non-owners.
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 9*48)
+          Start-Sleep -Seconds 2
+          Shot '27-about.png'
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
           # v1.0.5 copies: hero = dashboard, login = login, buttons = checkout.
           Copy-Item screenshots\02-dashboard.png screenshots\09-hero.png

@@ -56,9 +56,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('قائمة الوجهات تشمل الشاشات التسع بالترتيب المعتمد',
+  testWidgets('قائمة الوجهات تشمل الشاشات العشر بالترتيب المعتمد',
       (tester) async {
-    expect(navDestinations.length, 9);
+    expect(navDestinations.length, 10);
     expect(
       navDestinations.map((item) => item.id).toList(),
       <String>[
@@ -71,9 +71,16 @@ void main() {
         'reports',
         'records',
         'settings',
+        'about',
       ],
     );
-    expect(navDestinations.last.ownerOnly, isTrue);
+    expect(
+      navDestinations
+          .firstWhere((item) => item.id == 'settings')
+          .ownerOnly,
+      isTrue,
+    );
+    expect(navDestinations.last.ownerOnly, isFalse);
   });
 
   testWidgets('الحركة المتدرجة تُظهر العنصر بعد انتهائها', (tester) async {

@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/utils/duration_text.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/blurred_dialog.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/section_header.dart';
@@ -180,10 +181,8 @@ class _IdleBody extends ConsumerWidget {
       return;
     }
     if (!result.success) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-            SnackBar(content: Text(result.message ?? 'تعذّر البدء')));
+      showToast(context, result.message ?? 'تعذّر البدء',
+          type: AppToastType.error);
     }
   }
 
@@ -528,9 +527,7 @@ class _OrderList extends ConsumerWidget {
     final actorId = ref.read(authControllerProvider).valueOrNull?.user?.id;
     if (actorId == null) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لا يوجد مستخدم نشط')),
-        );
+        showToast(context, 'لا يوجد مستخدم نشط', type: AppToastType.error);
       }
       return;
     }

@@ -158,25 +158,6 @@ class _ShopTabState extends ConsumerState<ShopTab> {
               ),
             ],
             const SizedBox(height: 18),
-            const GlassCard(
-              padding: EdgeInsets.all(16),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.info_outline, size: 17, color: AppColors.accent),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'كل البيانات محفوظة في ملف SQLite واحد على جهاز المحل، ولا يحتاج البرنامج إنترنت في أي خطوة.',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.5,
-                        height: 1.6,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ];
 
           return StaggeredListView(
