@@ -5,6 +5,7 @@ import '../../../core/app_colors.dart';
 import '../../../core/widgets/app_background.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/glass_card.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/staggered_list.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../data/models/user.dart';
@@ -54,13 +55,24 @@ class _List extends ConsumerWidget {
     final sections = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-        child: FilledButton.icon(
-          onPressed: () => showDialog<bool>(
-            context: context,
-            builder: (_) => const EmployeeEditorDialog(),
-          ),
-          icon: const Icon(Icons.person_add_alt, size: 19),
-          label: const Text('إنشاء حساب موظف'),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: <Widget>[
+            GradientButton(
+              compact: true,
+              onPressed: () async {
+                final created = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const EmployeeEditorDialog(),
+                );
+                if (created == true) {
+                  ref.invalidate(userListProvider);
+                }
+              },
+              icon: Icons.person_add_alt,
+              child: const Text('إنشاء حساب موظف'),
+            ),
+          ],
         ),
       ),
       for (var index = 0; index < users.length; index++)
@@ -128,10 +140,15 @@ class _UserRow extends ConsumerWidget {
           ),
           IconButton(
             tooltip: 'تعديل',
-            onPressed: () => showDialog<bool>(
-              context: context,
-              builder: (_) => EmployeeEditorDialog(existing: user),
-            ),
+            onPressed: () async {
+              final saved = await showDialog<bool>(
+                context: context,
+                builder: (_) => EmployeeEditorDialog(existing: user),
+              );
+              if (saved == true) {
+                ref.invalidate(userListProvider);
+              }
+            },
             icon: const Icon(Icons.edit_outlined, size: 18),
             color: AppColors.textSecondary,
           ),

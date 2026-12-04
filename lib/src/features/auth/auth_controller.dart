@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_constants.dart';
 import '../../data/models/diagnostics_entry.dart';
+import '../../data/models/user_role.dart';
 import '../../providers.dart';
 import 'auth_state.dart';
 
@@ -15,6 +16,11 @@ class AuthResult {
 
 /// تحكم المصادقة: الدخول، تغيير كلمة المرور الإجباري، وفتح الإعدادات.
 class AuthController extends AsyncNotifier<AuthState> {
+  /// كلمة المرور المستخدمة في آخر دخول بكلمة مرور — في الذاكرة فقط،
+  /// ليتحقق تغيير كلمة المرور عند أول دخول أن الجديدة مختلفة عن
+  /// المؤقتة. تُمسح بعد تغيير كلمة المرور أو تسجيل الخروج.
+  String? _lastSignInPassword;
+
   @override
   Future<AuthState> build() async {
     final exists =
@@ -93,6 +99,7 @@ class AuthController extends AsyncNotifier<AuthState> {
 
       await repository.resetFailedAttempts(user.id);
       await repository.setLastLogin(user.id);
+      _lastSignInPassword = password;
       await audit.record(
         action: 'دخول',
         actor: trimmed,
@@ -118,7 +125,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         message: 'خطأ أثناء محاولة الدخول',
         details: error.toString(),
       );
-      return _fail('تعذّر إتمام الدخول — راجع السجل التشخيصي');
+      return _fail('تعذّر إتمام الدخول — حاول مرة أخرى');
     }
   }
 
@@ -190,6 +197,7 @@ class AuthController extends AsyncNotifier<AuthState> {
 
       await repository.resetFailedAttempts(user.id);
       await repository.setLastLogin(user.id);
+      _lastSignInPassword = null;
       await audit.record(
         action: 'دخول برقم الموظف',
         actor: trimmed,
@@ -215,7 +223,7 @@ class AuthController extends AsyncNotifier<AuthState> {
         message: 'خطأ أثناء محاولة الدخول برقم الموظف',
         details: error.toString(),
       );
-      return _fail('تعذّر إتمام الدخول — راجع السجل التشخيصي');
+      return _fail('تعذّر إتمام الدخول — حاول مرة أخرى');
     }
   }
 
@@ -286,6 +294,7 @@ class AuthController extends AsyncNotifier<AuthState> {
             mustChangePassword: false,
           );
       await ref.read(userRepositoryProvider).resetFailedAttempts(user.id);
+      _lastSignInPassword = null;
       await ref.read(auditServiceProvider).record(
             action: 'تغيير كلمة مرور موظف',
             actor: user.username,
@@ -314,6 +323,33 @@ class AuthController extends AsyncNotifier<AuthState> {
           );
       return _fail('تعذّر حفظ كلمة المرور');
     }
+  }
+
+  /// تغيير كلمة المرور عند أول دخول من النافذة الصغيرة — يحفظ الاسم
+  /// المعروض أولًا إن تغيّر، ثم يغيّر كلمة المرور مع التحقق أنها
+  /// مختلفة عن المؤقتة (بكلمة مرور الدخول المحفوظة في الذاكرة).
+  Future<AuthResult> changeFirstLoginPassword(
+    String newPassword,
+    String confirmation, {
+    String? displayName,
+  }) async {
+    final user = _current.user;
+    if (user == null) {
+      return const AuthResult(success: false, message: 'لا يوجد حساب نشط');
+    }
+    final trimmedName = displayName?.trim() ?? '';
+    if (trimmedName.isNotEmpty && trimmedName != user.displayName) {
+      await ref.read(userRepositoryProvider).updateUser(
+            user.id,
+            displayName: trimmedName,
+          );
+      await refreshCurrentUser();
+    }
+    return changePassword(
+      newPassword,
+      confirmation,
+      currentPassword: _lastSignInPassword,
+    );
   }
 
   /// الإعداد الأول: باسورد الأدمن + عدد الـ Partitions + سعر الساعة + حساب المالك.
@@ -399,41 +435,64 @@ class AuthController extends AsyncNotifier<AuthState> {
             message: 'فشل الإعداد الأولي',
             details: error.toString(),
           );
-      return _fail('تعذّر إتمام الإعداد الأولي — راجع السجل التشخيصي');
+      return _fail('تعذّر إتمام الإعداد الأولي — حاول مرة أخرى');
     }
   }
 
-  /// فتح الإعدادات بباسورد الأدمن.
-  Future<AuthResult> unlockSettings(String adminPassword) async {
+  /// فتح الإعدادات باسم مدير وكلمة مروره — يتحقق من جدول المستخدمين
+  /// (مالك أو مدير نشط فقط)، بعدّاد القفل نفسه المستخدم في الدخول:
+  /// 5 محاولات فاشلة تقفل الحساب 15 دقيقة. كل فشل — كلمة مرور خاطئة
+  /// أو حساب مقفل أو معطّل — يرجع الخطأ العام نفسه بلا تسرّب للدور.
+  Future<AuthResult> unlockSettings(int userId, String password) async {
+    const genericError = 'اسم أو كلمة مرور غير صحيحة';
     final repository = ref.read(userRepositoryProvider);
-    final hash = await repository.adminPasswordHash();
-    if (hash == null) {
-      return const AuthResult(
-          success: false, message: 'لم يُنشأ باسورد الأدمن بعد');
-    }
-    final valid =
-        await ref.read(passwordServiceProvider).verify(adminPassword, hash);
-    if (!valid) {
+    final target = await repository.findById(userId);
+    final currentUser = _current.user;
+    if (target == null ||
+        (target.role != UserRole.owner &&
+            target.role != UserRole.manager) ||
+        !target.isActive) {
       await ref.read(auditServiceProvider).record(
             action: 'محاولة فتح الإعدادات',
-            actor: _current.user?.username ?? '—',
-            actorUserId: _current.user?.id,
-            details: 'باسورد الأدمن غير صحيح',
+            actor: currentUser?.username ?? '—',
+            actorUserId: currentUser?.id,
+            details: 'محاولة فتح باسم غير مصرّح',
+          );
+      return const AuthResult(success: false, message: genericError);
+    }
+    if (target.isLocked) {
+      await ref.read(auditServiceProvider).record(
+            action: 'محاولة فتح الإعدادات',
+            actor: currentUser?.username ?? '—',
+            actorUserId: currentUser?.id,
+            details: 'محاولة فتح باسم ${target.username} — الحساب مقفل',
+          );
+      return const AuthResult(success: false, message: genericError);
+    }
+    final valid =
+        await ref.read(passwordServiceProvider).verify(password, target.passwordHash);
+    if (!valid) {
+      await repository.registerFailedAttempt(target.id);
+      await ref.read(auditServiceProvider).record(
+            action: 'محاولة فتح الإعدادات',
+            actor: currentUser?.username ?? '—',
+            actorUserId: currentUser?.id,
+            details: 'محاولة فتح باسم ${target.username} — كلمة مرور خاطئة',
           );
       await ref.read(diagnosticsServiceProvider).log(
             level: DiagnosticsLevel.warning,
             category: 'security',
-            message: 'محاولة فتح الإعدادات بباسورد غير صحيح',
+            message: 'محاولة فتح الإعدادات بكلمة مرور غير صحيحة',
           );
-      return const AuthResult(
-          success: false, message: 'باسورد الأدمن غير صحيح');
+      return const AuthResult(success: false, message: genericError);
     }
+    await repository.resetFailedAttempts(target.id);
     _update(_current.copyWith(settingsUnlocked: true, clearError: true));
     await ref.read(auditServiceProvider).record(
           action: 'فتح الإعدادات',
-          actor: _current.user?.username ?? 'الأدمن',
-          actorUserId: _current.user?.id,
-          details: 'تم فتح الإعدادات بباسورد الأدمن',
+          actor: target.username,
+          actorUserId: target.id,
+          details: 'تم فتح الإعدادات باسم المدير',
         );
     return const AuthResult(success: true);
   }
@@ -472,6 +531,7 @@ class AuthController extends AsyncNotifier<AuthState> {
 
   /// تسجيل الخروج.
   Future<void> signOut() async {
+    _lastSignInPassword = null;
     final current = _current;
     if (current.user != null) {
       await ref.read(auditServiceProvider).record(

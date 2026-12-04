@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:playhub_manager/src/data/models/group_play_mode.dart';
 import 'package:playhub_manager/src/data/models/pricing_config.dart';
 import 'package:playhub_manager/src/data/models/room_class.dart';
 import 'package:playhub_manager/src/data/models/rounding_mode.dart';
@@ -11,25 +10,24 @@ void main() {
 
   /// كل المبالغ بالأقروش: 60 جنيهًا في الساعة = 6000 قرش.
   PricingConfig config({
-    RoundingMode rounding = RoundingMode.exact,
+    RoundingMode rounding = RoundingMode.perMinute,
+    int baseRate = 6000,
+    int multiRate = 9000,
     int minMinutes = 0,
     int minAmount = 0,
     double vipMultiplier = 1.5,
-    GroupPlayMode groupMode = GroupPlayMode.none,
-    int groupAmount = 0,
-    double groupPercent = 0,
-    int groupRate = 0,
   }) =>
       PricingConfig(
-        baseHourlyRate: 6000,
+        baseHourlyRate: baseRate,
+        multiHourlyRate: multiRate,
         roundingMode: rounding,
         minMinutes: minMinutes,
         minAmount: minAmount,
         vipMultiplier: vipMultiplier,
-        groupPlayMode: groupMode,
-        groupPlayAmount: groupAmount,
-        groupPlayPercent: groupPercent,
-        groupPlayHourlyRate: groupRate,
+        groupPlayMode: PricingConfig.empty.groupPlayMode,
+        groupPlayAmount: 0,
+        groupPlayPercent: 0,
+        groupPlayHourlyRate: 0,
       );
 
   group('السعر المطبّق على الجلسة', () {
@@ -54,6 +52,18 @@ void main() {
       expect(rate, 9000);
     });
 
+    test('سعر الوحدة الخاص يلغي VIP والفردي/المالتي', () {
+      final rate = service.effectiveHourlyRate(
+        config: config(),
+        sessionType: SessionType.vip,
+        roomClass: RoomClass.vip,
+        partitionHourlyRate: 9000,
+        players: 3,
+      );
+
+      expect(rate, 9000);
+    });
+
     test('جلسة VIP تأخذ معامل الـ VIP على السعر العام', () {
       final rate = service.effectiveHourlyRate(
         config: config(),
@@ -64,30 +74,33 @@ void main() {
       expect(rate, 9000);
     });
 
-    test('اللاعب الإضافي يزيد السعر حسب قاعدة اللعب الجماعي', () {
-      final fixed = service.effectiveHourlyRate(
-        config: config(groupMode: GroupPlayMode.fixedAmount, groupAmount: 2000),
+    test('لاعب واحد يأخذ السعر الفردي وأكثر من لاعب يأخذ المالتي', () {
+      final single = service.effectiveHourlyRate(
+        config: config(),
+        sessionType: SessionType.payAsYouPlay,
+        roomClass: RoomClass.standard,
+        players: 1,
+      );
+      final multi = service.effectiveHourlyRate(
+        config: config(),
         sessionType: SessionType.payAsYouPlay,
         roomClass: RoomClass.standard,
         players: 3,
       );
-      final percent = service.effectiveHourlyRate(
-        config: config(groupMode: GroupPlayMode.percent, groupPercent: 10),
-        sessionType: SessionType.payAsYouPlay,
-        roomClass: RoomClass.standard,
-        players: 2,
-      );
-      final independent = service.effectiveHourlyRate(
-        config:
-            config(groupMode: GroupPlayMode.independentRate, groupRate: 1500),
-        sessionType: SessionType.payAsYouPlay,
+
+      expect(single, 6000);
+      expect(multi, 9000);
+    });
+
+    test('VIP يطبَّق فوق سعر المالتي المختار', () {
+      final rate = service.effectiveHourlyRate(
+        config: config(),
+        sessionType: SessionType.vip,
         roomClass: RoomClass.standard,
         players: 2,
       );
 
-      expect(fixed, 10000);
-      expect(percent, 6600);
-      expect(independent, 7500);
+      expect(rate, 13500);
     });
 
     test('المعاملات النسبية تُقرَّب لفوق', () {
@@ -109,36 +122,41 @@ void main() {
         startedAt: start,
         now: start.add(const Duration(minutes: 10, seconds: 1)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
       );
 
       expect(charge.billedMinutes, 11);
       expect(charge.playAmount, 1100);
     });
 
-    test('التقريب لأعلى 5 دقائق', () {
+    test('التقريب لأعلى نص ساعة', () {
       final charge = service.charge(
         startedAt: start,
-        now: start.add(const Duration(minutes: 12)),
+        now: start.add(const Duration(minutes: 31)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.nearest5,
+        roundingMode: RoundingMode.perHalfHour,
       );
 
-      // W-07: التقريب لأعلى دائمًا — 12 دقيقة تصعد إلى 15 لا 10.
-      expect(charge.billedMinutes, 15);
-      expect(charge.playAmount, 1500);
+      expect(charge.billedMinutes, 60);
+      expect(charge.playAmount, 6000);
     });
 
-    test('التقريب لأعلى 15 دقيقة', () {
+    test('التقريب لأعلى ساعة', () {
       final charge = service.charge(
         startedAt: start,
-        now: start.add(const Duration(minutes: 20)),
+        now: start.add(const Duration(minutes: 61)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.nearest15,
+        roundingMode: RoundingMode.perHour,
       );
 
-      // W-07: 20 دقيقة تصعد إلى 30 لا 15.
-      expect(charge.billedMinutes, 30);
+      expect(charge.billedMinutes, 120);
+      expect(charge.playAmount, 12000);
+    });
+
+    test('الأسماء القديمة للتقريب تُقرأ بالدقيقة', () {
+      expect(RoundingMode.fromName('exact'), RoundingMode.perMinute);
+      expect(RoundingMode.fromName('nearest5'), RoundingMode.perMinute);
+      expect(RoundingMode.fromName('nearest15'), RoundingMode.perMinute);
     });
 
     test('أقل مدة تفرض حدًا أدنى على الدقائق', () {
@@ -146,7 +164,7 @@ void main() {
         startedAt: start,
         now: start.add(const Duration(minutes: 3)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
         minMinutes: 15,
       );
 
@@ -158,7 +176,7 @@ void main() {
         startedAt: start,
         now: start.add(const Duration(minutes: 2)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
         minAmount: 2500,
       );
 
@@ -170,7 +188,7 @@ void main() {
         startedAt: start,
         now: start.add(const Duration(minutes: 30)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
         fixedMinutes: 60,
         fixedAmount: 4000,
       );
@@ -185,7 +203,7 @@ void main() {
         startedAt: start,
         now: start.add(const Duration(minutes: 75)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
         fixedMinutes: 60,
         fixedAmount: 4000,
       );
@@ -195,12 +213,26 @@ void main() {
       expect(charge.fixedTimeEnded, isTrue);
     });
 
+    test('الجلسة الثابتة تتجاهل اختيار التقريب في السعر', () {
+      final charge = service.charge(
+        startedAt: start,
+        now: start.add(const Duration(minutes: 61)),
+        effectiveHourlyRate: 6000,
+        roundingMode: RoundingMode.perHour,
+        fixedMinutes: 60,
+        fixedAmount: 4000,
+      );
+
+      expect(charge.playAmount, 4000);
+      expect(charge.billedMinutes, 60);
+    });
+
     test('المدة الثابتة بلا سعر محدد تتوقف عند الحدّ المحدد', () {
       final charge = service.charge(
         startedAt: start,
         now: start.add(const Duration(minutes: 90)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
         fixedMinutes: 60,
       );
 
@@ -214,7 +246,7 @@ void main() {
         startedAt: start,
         now: start.add(const Duration(minutes: 30)),
         effectiveHourlyRate: 6000,
-        roundingMode: RoundingMode.exact,
+        roundingMode: RoundingMode.perMinute,
         pausedSeconds: 600,
       );
 

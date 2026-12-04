@@ -10,9 +10,11 @@ import '../../data/models/audit_entry.dart';
 import '../../data/models/diagnostics_entry.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
+import '../settings/settings_providers.dart';
 import 'employee_activity_tab.dart';
 
 /// سجل التدقيق والسجل التشخيصي داخل البرنامج + مراجعة نشاط الموظفين.
+/// السجلان يظهران فقط في وضع المطور؛ بدونه لا يظهر إلا نشاط الموظفين.
 class RecordsScreen extends ConsumerWidget {
   const RecordsScreen({super.key});
 
@@ -25,8 +27,37 @@ class RecordsScreen extends ConsumerWidget {
             ?.role
             .canManageSettings ??
         false;
+    final developerMode = ref.watch(developerModeProvider).valueOrNull ?? false;
 
-    // المالك: 3 تبويبات (تشخيصي، تدقيق خام، نشاط).
+    if (!developerMode) {
+      return const AppBackground(
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.receipt_long_outlined,
+                      size: 19, color: AppColors.accent),
+                  SizedBox(width: 10),
+                  Text(
+                    'السجلات',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: EmployeeActivityTab()),
+          ],
+        ),
+      );
+    }
+
+    // وضع المطور مفتوح — المالك: 3 تبويبات (تشخيصي، تدقيق خام، نشاط).
     // المدير والكاشير: تبويبان (تشخيصي، نشاط — الكاشير لنفسه فقط، D1).
     final tabCount = isOwner ? 3 : 2;
 

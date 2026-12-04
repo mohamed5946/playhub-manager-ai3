@@ -75,6 +75,13 @@ jobs:
             installer/output/PlayHub Manager - Mini Max AI.exe
 
       # Real screenshots from the running program (best effort: never fails the build).
+      # v1.0.5 captures (design Verification Plan): 01-receipt-duration,
+      # 02-invoices-live-before/after, 03-invoice-filter-menu/day,
+      # 04-partition-card-amounts, 05-pricing, 06-employees-mostafa,
+      # 07-unlock-dialog, 08-records-dropdowns, 09-hero, 10-login,
+      # 11-first-login-popup, 12a-records-dev-off, 12b-records-dev-on,
+      # 13-buttons. Copies (Copy-Item) reuse an identical screen; driven
+      # captures are best effort — a missed click only loses that shot.
       # Setup is a 3-step wizard, driven by keyboard Tab navigation (fields have
       # autofocus on step 0 / login; PasswordField has a visibility-toggle button
       # in the Tab order after each password field). Navigation is a RIGHT sidebar
@@ -179,6 +186,16 @@ jobs:
           function Keys([string]$s) {
             try { [System.Windows.Forms.SendKeys]::SendWait($s); Start-Sleep -Milliseconds 400 } catch { Write-Host "SendKeys FAILED ($s): $_" }
           }
+          # Plain typing, once, after click-focusing the field + a settle
+          # sleep — but first two sacrificial END keystrokes: the first
+          # keystrokes after a focus change are intermittently eaten
+          # (run 5: autofocused popup field lost 'Ne', display lost 'M').
+          # END is a no-op in these fields, so eating it costs nothing.
+          # (Clipboard paste inserts nothing here; Ctrl+A + retype
+          # appends instead of replacing, doubling the value.)
+          function TypeText([string]$s) {
+            try { Keys '{END}'; Keys '{END}'; Keys $s } catch { Write-Host "TypeText FAILED ($s): $_" }
+          }
           function Activate([System.Diagnostics.Process]$pr) {
             for ($i=0; $i -lt 20 -and $pr.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $pr.Refresh() }
             if ($pr.MainWindowHandle -ne 0) {
@@ -231,6 +248,10 @@ jobs:
           Keys '{TAB}'; Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
           Start-Sleep -Seconds 10
           Shot '02-dashboard.png'
+          # v1.0.5 (2): invoices BEFORE any checkout — empty list.
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 3*48)
+          Start-Sleep -Seconds 2
+          Shot '02-invoices-live-before.png'
           # Partitions: sidebar item 1 (right sidebar, 224px wide).
           ClickAt ($cl + $cw - 112) ($ct + 99 + 1*48)
           Start-Sleep -Seconds 3
@@ -291,6 +312,14 @@ jobs:
           ClickAt $cx ($ct + 50)
           Start-Sleep -Seconds 2
           Shot '14-detail-with-item.png'
+          # v1.0.5 (4): back to the grid — the active PAYG card now shows
+          # the long amounts line (play + orders) inside the card.
+          ClickAt ($cl + $cw - 28) ($ct + 28)
+          Start-Sleep -Seconds 2
+          Shot '04-partition-card-amounts.png'
+          # Re-enter partition 2's detail to finish checkout.
+          ClickAt ($cl + 640) ($ct + 208)
+          Start-Sleep -Seconds 3
           # "إنهاء" (left half of the buttons row) -> checkout screen.
           ClickAt ($cl + 330) ($ct + 508)
           Start-Sleep -Seconds 3
@@ -301,9 +330,14 @@ jobs:
           Wheel 4
           Start-Sleep -Seconds 1
           Shot '15b-checkout-scrolled.png'
-          ClickAt $cx ($ct + 583)
+          # v1.0.5 (13): the confirm button is a compact end-aligned
+          # GradientButton — left end of the content (measured from the
+          # v1.0.5 PR run shot 16-invoice.png: centre ~ (cl+140, ct+565)).
+          ClickAt ($cl + 140) ($ct + 565)
           Start-Sleep -Seconds 4
           Shot '16-invoice.png'
+          # v1.0.5 (1): the checkout receipt shows the billed duration.
+          Copy-Item screenshots\16-invoice.png screenshots\01-receipt-duration.png
           try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
           Start-Sleep -Seconds 2
           # Launch 2: relaunch -> login screen (proves the admin/owner row works after restart).
@@ -333,6 +367,24 @@ jobs:
           ClickAt ($cl + $cw - 112) ($ct + 99 + 3*48)
           Start-Sleep -Seconds 2
           Shot '20-invoices.png'
+          # v1.0.5 (2): same list after checkout, new invoice present, no restart.
+          Copy-Item screenshots\20-invoices.png screenshots\02-invoices-live-after.png
+          # v1.0.5 (3): filter dropdown is at the LEFT end of the filter row
+          # (RTL: SectionHeader expands from the right); menu items يوم/أسبوع/شهر.
+          ClickAt ($cl + 77) ($ct + 88)
+          Start-Sleep -Seconds 2
+          Shot '03-invoice-filter-menu.png'
+          ClickAt ($cl + 125) ($ct + 130)
+          Start-Sleep -Seconds 2
+          # Day filter is already applied (today). Screenshot the list first.
+          Shot '03-invoice-filter-day.png'
+          # Then prove the picker: calendar button appears left of the filter.
+          ClickAt ($cl + 46) ($ct + 88)
+          Start-Sleep -Seconds 2
+          Shot '03b-date-picker.png'
+          # OK button (حسنًا) confirms the selected day; Enter does not.
+          ClickAt ($cl + 425) ($ct + 470)
+          Start-Sleep -Seconds 2
           ClickAt ($cl + $cw - 112) ($ct + 99 + 4*48)
           Start-Sleep -Seconds 2
           Shot '21-products-pos.png'
@@ -342,20 +394,111 @@ jobs:
           ClickAt ($cl + $cw - 112) ($ct + 99 + 6*48)
           Start-Sleep -Seconds 2
           Shot '23-reports.png'
-          # Records (item 7): 3rd tab is employee activity review.
+          # Records (item 7). v1.0.5: dev mode is OFF by default, so Records
+          # shows ONLY employee activity, rendered directly with NO TabBar —
+          # the old "click the 3rd tab" step no longer applies.
           ClickAt ($cl + $cw - 112) ($ct + 99 + 7*48)
           Start-Sleep -Seconds 3
           Shot '26-records.png'
-          # التبويبات RTL: تبويب النشاط (الثالث) هو الأيسر — 0.5×tabW لا 2.5×.
-          # صف التبويبات عند $ct+127 (مقاس من لقطة v1.0.4: المركز y=158).
-          $tabW = [int](($cw - 224 - 40) / 3)
-          ClickAt ($cl + 20 + [int](0.5 * $tabW)) ($ct + 127)
-          Start-Sleep -Seconds 3
-          Shot '27-activity-review.png'
+          # v1.0.5 (12a): dev-off = activity only, no diagnostics/audit tab.
+          Copy-Item screenshots\26-records.png screenshots\12a-records-dev-off.png
+          # v1.0.5 (8): employee filter dropdown (first in the Wrap, RTL rightmost).
+          ClickAt ($cl + $cw - 319) ($ct + 132)
+          Start-Sleep -Seconds 2
+          Shot '08-records-dropdowns.png'
+          Keys '{ESC}'
+          Start-Sleep -Seconds 1
           ClickAt ($cl + $cw - 112) ($ct + 99 + 8*48)
           Start-Sleep -Seconds 2
           Shot '24-settings-locked.png'
+          # ---- v1.0.5 settings captures (admin is still signed in) ----
+          # v1.0.5 (7): unlock dialog. Button centre measured from the
+          # v1.0.5 PR run shot 24-settings-locked.png: (cl+528, ct+413).
+          ClickAt ($cl + 528) ($ct + 413)
+          Start-Sleep -Seconds 2
+          Shot '07-unlock-dialog.png'
+          # Password field is autofocused; the name defaults to the admin.
+          Keys 'AdminPass123'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 3
+          Shot '24b-settings-open.png'
+          # Tabs are isScrollable, RTL start = right edge; centres from the
+          # right: pricing ~145, employees ~332, security ~520.
+          # v1.0.5 (5): pricing with فردي + مالتي + rounding dropdown.
+          ClickAt ($cl + $cw - 360) ($ct + 124)
+          Start-Sleep -Seconds 2
+          Shot '05-pricing.png'
+          # v1.0.5 (6): create cashier Mostafa via the employees tab UI.
+          ClickAt ($cl + $cw - 513) ($ct + 124)
+          Start-Sleep -Seconds 2
+          Shot '24e-employees.png'
+          ClickAt ($cl + 110) ($ct + 188)
+          Start-Sleep -Seconds 2
+          Shot '06b-create-dialog.png'
+          # No field is autofocused: click the username field first.
+          # Tab order: username -> display -> role -> password -> eye -> PIN.
+          ClickAt $cx ($cy - 120)
+          Start-Sleep -Seconds 1
+          TypeText 'mostafa'
+          ClickAt $cx ($cy - 51)
+          Start-Sleep -Seconds 1
+          TypeText 'mostafa'
+          ClickAt $cx ($cy + 60)
+          Start-Sleep -Seconds 1
+          TypeText 'temppass123'
+          ClickAt $cx ($cy + 120)
+          Start-Sleep -Seconds 1
+          TypeText '1234'
+          # Save: Tab to the button, Enter, then a click fallback.
+          Keys '{TAB}'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 2
+          ClickAt $cx ($cy + 199)
+          Start-Sleep -Seconds 6
+          Shot '06-employees-mostafa.png'
+          # v1.0.5 (12b): developer mode on — security tab, wheel to max
+          # scroll (checkbox is the last section), then Records shows
+          # all three tabs.
+          ClickAt ($cl + $cw - 685) ($ct + 124)
+          Start-Sleep -Seconds 2
+          [Win32]::SetCursorPos($cx, ($ct + 400)) | Out-Null
+          Start-Sleep -Milliseconds 200
+          Wheel 10
+          Start-Sleep -Seconds 2
+          Shot '24c-security-scrolled.png'
+          ClickAt ($cl + $cw - 270) ($ct + 494)
+          Start-Sleep -Seconds 3
+          Shot '24d-dev-mode-on.png'
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 7*48)
+          Start-Sleep -Seconds 3
+          Shot '12b-records-dev-on.png'
+          # v1.0.5 (11): sign out, sign in as mostafa (mustChangePassword) —
+          # the small first-login popup appears over the normal program.
+          ClickAt ($cl + 28) ($ct + 31)
+          Start-Sleep -Seconds 3
+          Shot '17b-login-again.png'
+          TypeText 'mostafa'
+          Keys '{TAB}'
+          TypeText 'temppass123'
+          Keys '{ENTER}'
+          Start-Sleep -Seconds 4
+          Shot '11-first-login-popup.png'
+          # Click each field directly: Tab would land on the eye buttons
+          # between the password fields (run 5 left confirm empty).
+          ClickAt $cx ($cy + 7)
+          Start-Sleep -Seconds 1
+          TypeText 'newpass123'
+          ClickAt $cx ($cy + 72)
+          Start-Sleep -Seconds 1
+          TypeText 'newpass123'
+          ClickAt $cx ($cy + 137)
+          Start-Sleep -Seconds 6
+          Shot '18c-dashboard-mostafa.png'
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
+          # v1.0.5 copies: hero = dashboard, login = login, buttons = checkout.
+          Copy-Item screenshots\02-dashboard.png screenshots\09-hero.png
+          Copy-Item screenshots\17-login.png screenshots\10-login.png
+          Copy-Item screenshots\15-checkout.png screenshots\13-buttons.png
           Get-ChildItem screenshots | Select-Object Name, Length | Format-Table | Out-String | Write-Host
       - uses: actions/upload-artifact@v4
         if: always()
@@ -367,37 +510,41 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.4
-          name: PlayHub Manager - Mini Max AI v1.0.4
+          tag_name: v1.0.5
+          name: PlayHub Manager - Mini Max AI v1.0.5
           prerelease: true
           files: |
             installer/output/PlayHub Manager - Mini Max AI.exe
             installer/output/PlayHub Manager - Mini Max AI.exe.sha256
           body: |
-            PlayHub Manager v1.0.4 — account page + shift/audit + all 21 P0
-            critical fixes from the design review.
-            Account page: tap your avatar (top bar or dashboard hero) to
-            change photo, name and password. Shift/audit: every session,
-            order, edit and checkout is attributed to the on-shift operator
-            with date and time; employee activity review (Records tab) filters
-            by employee and period (day/week/month/year) with before/after
-            on every edit.
-            Login: the gaming-cafe scene is now one continuous full-bleed
-            background with the login card as a floating frosted-glass slice
-            on top; the controller keeps floating gently.
-            Money: all amounts in piasters, ceil-to-step rounding, frozen
-            bill at checkout open, tendered/change-due on cash payments,
-            no free-price extras field — charges come only from priced
-            menu items. Employees can delete a wrongly-added item with a
-            mandatory reason + audit; admin approval is reserved for
-            post-checkout corrections.
-            Updater: the installer is verified by size + SHA-256 (published
-            .sha256 asset) before launch, never downloads during active
-            sessions, and every check/download/install is audited.
-            Same base as v1.0.3: dark navy #0B1220, Primary Blue #4C83F6,
+            PlayHub Manager v1.0.5 — the 13 field fixes Mohamed ordered
+            after testing v1.0.4 on his laptop.
+            Invoices show the billed duration (المدة: N دقيقة), the invoices
+            list refreshes live after checkout, and the invoices filter is
+            day/week/month with a date picker for a single day.
+            Pricing is now single-player (فردي) + multiplayer (مالتي) hourly
+            rates with a rounding choice (per-minute / per-half-hour /
+            per-hour); the old per-partition rate still wins when set, VIP
+            1.5x applies on top of the chosen rate.
+            Settings unlock is a small dialog (invoice-modal size) asking for
+            a manager name + password, verified against the users table with
+            the same 5-attempt / 15-minute lockout as login. First login
+            shows a small popup (name + new password) over the normal program
+            instead of a full blocking screen.
+            Records filters are dropdowns (employee / period / day, with
+            quick day picks inside the day menu). Diagnostics + audit are
+            hidden unless developer mode is on (owner-only checkbox in
+            Settings → الأمان والتدقيق, default off).
+            Dashboard hero keeps the full photo (aspect fit), login image is
+            static and fully visible, partition cards keep long amount lines
+            inside, and page buttons are compact and content-sized.
+            Employees created in Settings now appear in the list immediately
+            (the stale-list bug is fixed).
+            Same base as v1.0.4: dark navy #0B1220, Primary Blue #4C83F6,
             Cyan #55C8D9, Cairo font, right sidebar navigation, POS product
             grid, live sessions, invoices, tournaments and reports screens,
             in-app updater, and PIN login for employees.
+            Money: all amounts in piasters, ceil-to-step rounding.
             Western digits (0-9) for all numbers.
             Installer is UNSIGNED — Windows SmartScreen will warn on first run; choose "Run anyway".
             Installs to C:\Program Files\PlayHub Manager with a desktop icon.

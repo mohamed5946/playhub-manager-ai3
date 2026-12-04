@@ -85,11 +85,13 @@ class TestFixtures {
 /// قواعد تسعير جاهزة للاختبار — السعر 60 جنيهًا في الساعة (6000 قرش).
 PricingConfig testPricing({
   int baseHourlyRate = 6000,
+  int multiHourlyRate = 6000,
   int minMinutes = 0,
   int minAmount = 0,
 }) =>
     PricingConfig(
       baseHourlyRate: baseHourlyRate,
+      multiHourlyRate: multiHourlyRate,
       roundingMode: PricingConfig.empty.roundingMode,
       minMinutes: minMinutes,
       minAmount: minAmount,

@@ -10,6 +10,7 @@ import '../../data/models/room_class.dart';
 import '../../providers.dart';
 import '../auth/auth_controller.dart';
 import '../partitions/live_sessions_controller.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// إضافة أو تعديل وحدة Partition — غرفة بجهاز واحد.
 class PartitionEditorDialog extends ConsumerStatefulWidget {
@@ -270,15 +271,16 @@ class _PartitionEditorDialogState extends ConsumerState<PartitionEditorDialog> {
               ),
             ],
             const SizedBox(height: 18),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: _busy
-                  ? const SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('حفظ'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _busy ? null : _save,
+                  isLoading: _busy,
+                  child: const Text('حفظ'),
+                ),
+              ],
             ),
           ],
         ),

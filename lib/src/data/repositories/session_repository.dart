@@ -332,6 +332,7 @@ class SessionRepository {
         'cash_amount': cashAmount,
         'electronic_amount': electronicAmount,
         'tendered_amount': tenderedAmount,
+        'duration_minutes': charge.billedMinutes,
         'discount_reason': discountReason,
         'customer_name': customerName ?? session.customerName,
         'created_at': now.toIso8601String(),

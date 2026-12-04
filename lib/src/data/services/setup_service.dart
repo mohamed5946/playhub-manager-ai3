@@ -58,7 +58,12 @@ class SetupService {
 
       final pricing = await _settings.loadPricing(executor: txn);
       await _settings.savePricing(
-        pricing.copyWith(baseHourlyRate: baseHourlyRate),
+        pricing.copyWith(
+          baseHourlyRate: baseHourlyRate,
+          // مالتي يبدأ من سعر الساعة الحالي (D3) — بدونه يبقى 0 في التثبيت
+          // الجديد وتُحسب جلسات المالتي بـ 0.
+          multiHourlyRate: baseHourlyRate,
+        ),
         executor: txn,
       );
 

@@ -14,6 +14,7 @@ import '../settings_providers.dart';
 import '../../partitions/live_sessions_controller.dart';
 import '../partition_editor_dialog.dart';
 import '../../auth/auth_controller.dart';
+import '../../../core/widgets/gradient_button.dart';
 
 /// تبويب الأجهزة / الـ Partitions — الأدمن وحده يضيف ويعدّل.
 class PartitionsTab extends ConsumerWidget {
@@ -56,22 +57,29 @@ class _List extends ConsumerWidget {
     final sections = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-        child: FilledButton.icon(
-          onPressed: () async {
-            final next = await ref
-                .read(partitionRepositoryProvider)
-                .nextPartitionNumber();
-            if (!context.mounted) {
-              return;
-            }
-            await showDialog<bool>(
-              context: context,
-              builder: (_) => PartitionEditorDialog(suggestedNumber: next),
-            );
-            ref.invalidate(partitionListProvider);
-          },
-          icon: const Icon(Icons.add, size: 19),
-          label: const Text('إضافة Partition جديد'),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: <Widget>[
+            GradientButton(
+              compact: true,
+              icon: Icons.add,
+              onPressed: () async {
+                final next = await ref
+                    .read(partitionRepositoryProvider)
+                    .nextPartitionNumber();
+                if (!context.mounted) {
+                  return;
+                }
+                await showDialog<bool>(
+                  context: context,
+                  builder: (_) =>
+                      PartitionEditorDialog(suggestedNumber: next),
+                );
+                ref.invalidate(partitionListProvider);
+              },
+              child: const Text('إضافة Partition جديد'),
+            ),
+          ],
         ),
       ),
       for (var index = 0; index < partitions.length; index++)
@@ -129,7 +137,8 @@ class _PartitionRow extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('إلغاء'),
           ),
-          FilledButton(
+          GradientButton(
+            compact: true,
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('تعطيل'),
           ),

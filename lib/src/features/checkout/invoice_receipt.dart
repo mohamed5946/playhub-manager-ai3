@@ -26,6 +26,7 @@ class InvoiceReceipt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shownDuration = durationMinutes ?? invoice.durationMinutes;
     return GlassCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -74,13 +75,13 @@ class InvoiceReceipt extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (partitionName != null || durationMinutes != null)
+          if (partitionName != null || shownDuration != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                 <String>[
                   if (partitionName != null) 'الوحدة: $partitionName',
-                  if (durationMinutes != null) 'المدة: $durationMinutes دقيقة',
+                  if (shownDuration != null) 'المدة: $shownDuration دقيقة',
                 ].join(' • '),
                 style: const TextStyle(
                     color: AppColors.textSecondary, fontSize: 12.5),

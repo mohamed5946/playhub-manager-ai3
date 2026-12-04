@@ -5,12 +5,14 @@ import '../../../core/app_colors.dart';
 import '../../../core/app_constants.dart';
 import '../../../core/widgets/app_background.dart';
 import '../../../core/widgets/glass_card.dart';
+import '../../../core/widgets/gradient_button.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/staggered_list.dart';
 import '../../../data/models/audit_entry.dart';
 import '../../../providers.dart';
 import '../../auth/auth_controller.dart';
+import '../settings_providers.dart';
 
 /// تبويب الأمان والتدقيق — تغيير باسورد الأدمن وعرض سجل التدقيق.
 class SecurityTab extends ConsumerStatefulWidget {
@@ -97,8 +99,37 @@ class _SecurityTabState extends ConsumerState<SecurityTab> {
     }
   }
 
+  /// وضع المطور — المالك فقط؛ التبديل نفسه مسجّل في التدقيق.
+  Future<void> _toggleDeveloperMode(bool enabled) async {
+    final auth = ref.read(authControllerProvider).valueOrNull;
+    final user = auth?.user;
+    if (user == null || !user.role.canManageSettings) {
+      return;
+    }
+    await ref.read(settingsRepositoryProvider).write(
+          'developer_mode',
+          enabled ? '1' : '0',
+        );
+    ref.invalidate(developerModeProvider);
+    await ref.read(auditServiceProvider).record(
+          action: 'تغيير وضع المطور',
+          actor: user.username,
+          actorUserId: user.id,
+          details: enabled ? 'وضع المطور: تشغيل' : 'وضع المطور: إيقاف',
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isOwner = ref
+            .watch(authControllerProvider)
+            .valueOrNull
+            ?.user
+            ?.role
+            .canManageSettings ??
+        false;
+    final developerMode =
+        ref.watch(developerModeProvider).valueOrNull ?? false;
     final sections = <Widget>[
       GlassCard(
         padding: const EdgeInsets.all(18),
@@ -132,10 +163,17 @@ class _SecurityTabState extends ConsumerState<SecurityTab> {
               label: 'تأكيد الباسورد الجديد',
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _busy ? null : _changePassword,
-              icon: const Icon(Icons.key_outlined, size: 19),
-              label: const Text('حفظ الباسورد'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                GradientButton(
+                  compact: true,
+                  onPressed: _busy ? null : _changePassword,
+                  isLoading: _busy,
+                  icon: Icons.key_outlined,
+                  child: const Text('حفظ الباسورد'),
+                ),
+              ],
             ),
             if (_message != null) ...<Widget>[
               const SizedBox(height: 10),
@@ -171,6 +209,45 @@ class _SecurityTabState extends ConsumerState<SecurityTab> {
       const SizedBox(height: 18),
       const SectionHeader(title: 'سجل التدقيق', icon: Icons.history),
       const _AuditPreview(),
+      if (isOwner) ...<Widget>[
+        const SizedBox(height: 18),
+        GlassCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: <Widget>[
+              Checkbox(
+                value: developerMode,
+                onChanged: (value) => _toggleDeveloperMode(value ?? false),
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'وضع المطور',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'يُظهر السجل التشخيصي وسجل التدقيق في صفحة السجلات — الكتابة فيهما مستمرة دائمًا.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     ];
 
     return AppBackground(

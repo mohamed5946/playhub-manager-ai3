@@ -23,3 +23,11 @@ final settingsTabProvider = StateProvider<int>((Ref ref) => 0);
 final appSettingsProvider = FutureProvider<AppSettings>(
   (Ref ref) => ref.watch(settingsRepositoryProvider).loadAppSettings(),
 );
+
+/// وضع المطور — يتحكم في ظهور السجل التشخيصي وسجل التدقيق في السجلات.
+/// افتراضيًا مغلق (المفتاح غير موجود = مغلق).
+final developerModeProvider = FutureProvider<bool>(
+  (Ref ref) async =>
+      (await ref.watch(settingsRepositoryProvider).read('developer_mode')) ==
+      '1',
+);

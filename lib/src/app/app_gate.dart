@@ -8,7 +8,6 @@ import '../core/widgets/app_background.dart';
 import '../core/widgets/app_logo.dart';
 import '../data/services/audit_service.dart';
 import '../features/auth/auth_controller.dart';
-import '../features/auth/force_password_change_screen.dart';
 import '../features/auth/first_run_setup_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/updates/update_service.dart';
@@ -97,10 +96,9 @@ class _AppGateState extends ConsumerState<AppGate> {
         if (state.setupRequired) {
           return const FirstRunSetupScreen();
         }
-        if (state.passwordChangeRequired) {
-          return const ForcePasswordChangeScreen();
-        }
-        if (state.isAuthenticated) {
+        // تغيير كلمة المرور عند أول دخول لم يعد شاشة كاملة — يدخل
+        // المستخدم الهيكل العادي أولًا، وتظهر له نافذة صغيرة هناك.
+        if (state.user != null) {
           return const HomeShell();
         }
         return const LoginScreen();

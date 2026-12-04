@@ -10,6 +10,7 @@ import '../../core/widgets/section_header.dart';
 import '../../core/widgets/staggered_list.dart';
 import '../../data/models/tournament.dart';
 import '../../providers.dart';
+import '../../core/widgets/gradient_button.dart';
 
 /// شاشة البطولات — إنشاء بطولة (اسم، لعبة، رسوم اشتراك، عدد مشاركين،
 /// موعد) وإدارة مشاركيها وتحصيل رسومهم وحالة البطولة.
@@ -346,15 +347,11 @@ class _CreateTournamentDialogState
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
           child: const Text('إلغاء'),
         ),
-        FilledButton(
+        GradientButton(
+          compact: true,
           onPressed: _busy ? null : _save,
-          child: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('إنشاء'),
+          isLoading: _busy,
+          child: const Text('إنشاء'),
         ),
       ],
     );
