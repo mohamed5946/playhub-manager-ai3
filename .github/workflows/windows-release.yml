@@ -442,10 +442,10 @@ jobs:
           TypeText 'mostafa'
           ClickAt $cx ($cy - 51)
           Start-Sleep -Seconds 1
-          TypeText 'Mostafa'
+          TypeText 'mostafa'
           ClickAt $cx ($cy + 60)
           Start-Sleep -Seconds 1
-          TypeText 'TempPass123'
+          TypeText 'temppass123'
           ClickAt $cx ($cy + 120)
           Start-Sleep -Seconds 1
           TypeText '1234'
@@ -479,19 +479,19 @@ jobs:
           Shot '17b-login-again.png'
           TypeText 'mostafa'
           Keys '{TAB}'
-          TypeText 'TempPass123'
+          TypeText 'temppass123'
           Keys '{ENTER}'
           Start-Sleep -Seconds 4
           Shot '11-first-login-popup.png'
           # Click each field directly: Tab would land on the eye buttons
           # between the password fields (run 5 left confirm empty).
-          ClickAt $cx ($cy - 19)
+          ClickAt $cx ($cy + 7)
           Start-Sleep -Seconds 1
-          TypeText 'NewPass123'
-          ClickAt $cx ($cy + 46)
+          TypeText 'newpass123'
+          ClickAt $cx ($cy + 72)
           Start-Sleep -Seconds 1
-          TypeText 'NewPass123'
-          ClickAt $cx ($cy + 111)
+          TypeText 'newpass123'
+          ClickAt $cx ($cy + 137)
           Start-Sleep -Seconds 6
           Shot '18c-dashboard-mostafa.png'
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
