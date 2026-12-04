@@ -71,4 +71,9 @@ const List<NavDestination> navDestinations = <NavDestination>[
     icon: Icons.info_outlined,
     label: 'حول البرنامج',
   ),
+  NavDestination(
+    id: 'devtools',
+    icon: Icons.build_outlined,
+    label: 'أدوات المطور',
+  ),
 ];

@@ -433,6 +433,13 @@ final List<Migration> appMigrations = <Migration>[
         'مدة الفاتورة المحفوظة + سعر ساعة اللعب الجماعي + التقريب بالدقيقة/النص ساعة/الساعة.',
     statements: _schemaV6,
   ),
+  const Migration(
+    version: 7,
+    description:
+        'أكواد الاستعادة وبوابة أدوات المطور: جدول security_codes — '
+        'بصمات Argon2id فقط، بلا نصوص صريحة.',
+    statements: _schemaV7,
+  ),
 ];
 
 /// ترحيل v4 — إضافي فقط، لا يمسّ أي بيانات موجودة.
@@ -468,6 +475,31 @@ const List<String> _schemaV6 = <String>[
   'ALTER TABLE pricing_config ADD COLUMN multi_hourly_rate INTEGER NOT NULL DEFAULT 0',
   'UPDATE pricing_config SET multi_hourly_rate = base_hourly_rate',
   "UPDATE pricing_config SET rounding_mode = 'perMinute' WHERE rounding_mode IN ('exact', 'nearest5', 'nearest15')",
+];
+
+/// ترحيل v7 — إضافي فقط: جدول واحد لأكواد الأمان.
+///
+/// الصفوف (kind مفتاح أساسي):
+/// - `variable_recovery`: بصمة Argon2id للكود المتغيّر — يُستخدم مرة
+///   واحدة ثم يُستبدل بكود جديد فور نجاح الاستعادة.
+/// - `main_recovery`: بصمة Argon2id للكود الرئيسي — يكتبه المالك مرة
+///   عند الإعداد، ويبقى صالحًا بعد كل استخدام.
+/// - `recovery_lockout`: حالة القفل المشتركة لمحاولات الاستعادة (5
+///   محاولات فاشلة تقفل 15 دقيقة) — code_hash يبقى NULL هنا.
+/// - `dev_invite`: حالة القفل نفسها لبوابة أدوات المطور — code_hash
+///   يبقى NULL هنا، لأن بصمة كود الدعوة ثابتة في المصدر (RecoveryService)
+///   ولا تُخزَّن في قاعدة البيانات أبدًا.
+///
+/// لا يُخزَّن أي كود كنص صريح في أي مكان — البصمات فقط.
+const List<String> _schemaV7 = <String>[
+  '''
+CREATE TABLE IF NOT EXISTS security_codes (
+  kind TEXT PRIMARY KEY,
+  code_hash TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
+  updated_at TEXT NOT NULL
+)''',
 ];
 
 /// أحدث إصدار من مخطط قاعدة البيانات.

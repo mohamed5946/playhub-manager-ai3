@@ -82,13 +82,13 @@ jobs:
       # 11-first-login-popup, 12a-records-dev-off, 12b-records-dev-on,
       # 13-buttons. Copies (Copy-Item) reuse an identical screen; driven
       # captures are best effort — a missed click only loses that shot.
-      # Setup is a 3-step wizard, driven by keyboard Tab navigation (fields have
+      # Setup is a 4-step wizard, driven by keyboard Tab navigation (fields have
       # autofocus on step 0 / login; PasswordField has a visibility-toggle button
       # in the Tab order after each password field). Navigation is a RIGHT sidebar
       # (224px wide): item i center is at x = client-right - 112,
       # y = client-top + 99 + i*48. Order: 0 dashboard, 1 partitions, 2 sessions,
       # 3 invoices, 4 products, 5 tournaments, 6 reports, 7 records, 8 settings,
-      # 9 about (v1.0.6, open to all staff).
+      # 9 about (v1.0.6, open to all staff), 10 devtools (v1.0.6, invite-code gate).
       # All clicks are relative to the measured client rect; a screenshot is saved
       # after every stage so a missed click can be diagnosed and the coordinates
       # corrected.
@@ -230,7 +230,7 @@ jobs:
           $exe = 'C:\Program Files\PlayHub Manager\playhub_manager.exe'
           Write-Host "Installed exe exists: $(Test-Path $exe)"
           if (-not (Test-Path $exe)) { Write-Host 'INSTALL FAILED - exe not found'; exit 0 }
-          # Launch 1: first run -> 3-step Admin setup wizard.
+          # Launch 1: first run -> 4-step Admin setup wizard.
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 12
           Activate $proc
@@ -245,8 +245,15 @@ jobs:
           Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '60'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
           Start-Sleep -Seconds 2
           Shot '01d-step2.png'
-          # Step 2: Tab order: username, owner password, toggle, confirm, toggle, "السابق", "إنهاء الإعداد".
+          # Step 2: Tab order: username, owner password, toggle, confirm, toggle, "السابق", "التالي".
           Keys '{TAB}'; Keys 'admin'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys 'AdminPass123'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
+          Start-Sleep -Seconds 2
+          Shot '01e-step3.png'
+          # Step 3 (v1.0.6, item 17): recovery codes — the variable code is
+          # shown once (display text, not a field); the main-code field is
+          # left empty here. Tab order: main-code field, toggle, "السابق",
+          # "إنهاء الإعداد". The copy icon is not in the Tab order.
+          Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'; Keys '{ENTER}'
           Start-Sleep -Seconds 10
           Shot '02-dashboard.png'
           # v1.0.5 (2): invoices BEFORE any checkout — empty list.
@@ -500,11 +507,18 @@ jobs:
           ClickAt $cx ($cy + 137)
           Start-Sleep -Seconds 6
           Shot '18c-dashboard-mostafa.png'
-          # v1.0.6: About page (item 9, last sidebar item) — open as
+          # v1.0.6: About page (item 9, sidebar item 9) — open as
           # mostafa (staff) to prove it is visible to non-owners.
           ClickAt ($cl + $cw - 112) ($ct + 99 + 9*48)
           Start-Sleep -Seconds 2
           Shot '27-about.png'
+          # v1.0.6: dev tools (item 8, sidebar item 10, after about) —
+          # tapping it opens the invite-code gate (blurred dialog).
+          ClickAt ($cl + $cw - 112) ($ct + 99 + 10*48)
+          Start-Sleep -Seconds 2
+          Shot '28-dev-tools-gate.png'
+          Keys '{ESC}'
+          Start-Sleep -Seconds 1
           try { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue } catch {}
           # v1.0.5 copies: hero = dashboard, login = login, buttons = checkout.
           Copy-Item screenshots\02-dashboard.png screenshots\09-hero.png

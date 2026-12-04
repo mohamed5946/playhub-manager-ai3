@@ -56,9 +56,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('قائمة الوجهات تشمل الشاشات العشر بالترتيب المعتمد',
+  testWidgets('قائمة الوجهات تشمل الشاشات الإحدى عشرة بالترتيب المعتمد',
       (tester) async {
-    expect(navDestinations.length, 10);
+    expect(navDestinations.length, 11);
     expect(
       navDestinations.map((item) => item.id).toList(),
       <String>[
@@ -72,6 +72,7 @@ void main() {
         'records',
         'settings',
         'about',
+        'devtools',
       ],
     );
     expect(

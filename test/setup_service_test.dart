@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playhub_manager/src/data/db/sqlite_initializer.dart';
 import 'package:playhub_manager/src/data/models/user_role.dart';
+import 'package:playhub_manager/src/data/repositories/audit_repository.dart';
 import 'package:playhub_manager/src/data/repositories/partition_repository.dart';
 import 'package:playhub_manager/src/data/repositories/settings_repository.dart';
 import 'package:playhub_manager/src/data/repositories/user_repository.dart';
+import 'package:playhub_manager/src/data/services/audit_service.dart';
+import 'package:playhub_manager/src/data/services/diagnostics_service.dart';
 import 'package:playhub_manager/src/data/services/password_service.dart';
+import 'package:playhub_manager/src/data/services/recovery_service.dart';
 import 'package:playhub_manager/src/data/services/setup_service.dart';
 
 import 'helpers/test_fixtures.dart';
@@ -29,6 +33,15 @@ void main() {
       partitions: partitions,
       settings: settings,
       passwordService: PasswordService(),
+      recoveryService: RecoveryService(
+        appDatabase: fixture.database,
+        passwordService: PasswordService(),
+        audit: AuditService(
+          repository: AuditRepository(fixture.database),
+          diagnostics: DiagnosticsService(),
+        ),
+        diagnostics: DiagnosticsService(),
+      ),
     );
   });
 
@@ -65,6 +78,32 @@ void main() {
     expect(pricing.multiHourlyRate, 6000);
 
     expect(await settings.isSetupComplete(), isTrue);
+
+    // كود الاستعادة المتغيّر يُخزَّن كبصمة فقط، ويُعرض نصه مرة واحدة.
+    final variableCode = result.variableCode;
+    expect(variableCode, isNotNull);
+    expect(
+      RegExp(r'^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$')
+          .hasMatch(variableCode!),
+      isTrue,
+    );
+    final codeRows = await fixture.database.database.query(
+      'security_codes',
+      where: 'kind = ?',
+      whereArgs: const <Object?>['variable_recovery'],
+    );
+    expect(codeRows.length, 1);
+    final storedHash = codeRows.first['code_hash'] as String?;
+    expect(storedHash, isNotNull);
+    expect(storedHash, isNot(contains(variableCode)));
+    // البصمة مخزّنة على الصيغة الموحّدة (بلا شرطات) — التحقق يوحّد أولًا.
+    expect(
+      await PasswordService().verify(
+        RecoveryService.normalizeCode(variableCode),
+        storedHash!,
+      ),
+      isTrue,
+    );
   });
 
   test('فشل أي خطوة يُلغي كل الإعداد — ما فيش بيانات ناقصة', () async {

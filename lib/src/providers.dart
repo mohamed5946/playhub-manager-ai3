@@ -17,6 +17,7 @@ import 'data/services/backup_service.dart';
 import 'data/services/diagnostics_service.dart';
 import 'data/services/password_service.dart';
 import 'data/services/pricing_service.dart';
+import 'data/services/recovery_service.dart';
 import 'data/services/setup_service.dart';
 
 /// قاعدة البيانات المحلية — تُحقن من main قبل تشغيل التطبيق.
@@ -89,6 +90,18 @@ final setupServiceProvider = Provider<SetupService>(
     partitions: ref.watch(partitionRepositoryProvider),
     settings: ref.watch(settingsRepositoryProvider),
     passwordService: ref.watch(passwordServiceProvider),
+    recoveryService: ref.watch(recoveryServiceProvider),
+  ),
+);
+
+/// أكواد الاستعادة وبوابة أدوات المطور — بصمات Argon2id فقط في قاعدة
+/// البيانات، بلا نصوص صريحة.
+final recoveryServiceProvider = Provider<RecoveryService>(
+  (Ref ref) => RecoveryService(
+    appDatabase: ref.watch(appDatabaseProvider),
+    passwordService: ref.watch(passwordServiceProvider),
+    audit: ref.watch(auditServiceProvider),
+    diagnostics: ref.watch(diagnosticsServiceProvider),
   ),
 );
 

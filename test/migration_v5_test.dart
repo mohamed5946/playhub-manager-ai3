@@ -9,12 +9,12 @@ import 'package:playhub_manager/src/data/services/pricing_service.dart';
 import 'helpers/test_fixtures.dart';
 
 void main() {
-  test('قاعدة جديدة تحمل عمود tendered_amount وإصدار المخطط 6', () async {
+  test('قاعدة جديدة تحمل عمود tendered_amount وإصدار المخطط 7', () async {
     final database = await AppDatabase.openInMemory();
-    expect(currentSchemaVersion, 6);
+    expect(currentSchemaVersion, 7);
 
     final rows = await database.database.rawQuery('PRAGMA user_version');
-    expect(rows.first.values.first, 6);
+    expect(rows.first.values.first, 7);
 
     final columns = await database.database.rawQuery(
       "SELECT name FROM pragma_table_info('invoices')",

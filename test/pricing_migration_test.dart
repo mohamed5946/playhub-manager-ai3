@@ -9,12 +9,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 void main() {
   SqliteInitializer.initialize(useIsolate: false);
 
-  test('قاعدة جديدة تحمل إصدار المخطط 6 وعمودي الترحيل', () async {
+  test('قاعدة جديدة تحمل إصدار المخطط 7 وعمودي الترحيل', () async {
     final database = await AppDatabase.openInMemory();
-    expect(currentSchemaVersion, 6);
+    expect(currentSchemaVersion, 7);
 
     final rows = await database.database.rawQuery('PRAGMA user_version');
-    expect(rows.first.values.first, 6);
+    expect(rows.first.values.first, 7);
 
     final invoiceColumns = await database.database.rawQuery(
       "SELECT name FROM pragma_table_info('invoices')",

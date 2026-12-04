@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_colors.dart';
@@ -7,12 +8,15 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/app_background.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/staggered_entrance.dart';
+import '../../data/services/recovery_service.dart';
 import 'auth_controller.dart';
 
-/// الإعداد الأولي: إنشاء باسورد الأدمن، تحديد عدد الـ Partitions، وإنشاء حساب المالك.
+/// الإعداد الأولي: إنشاء باسورد الأدمن، تحديد عدد الـ Partitions،
+/// وإنشاء حساب المالك، ثم أكواد استعادة كلمة مرور المالك.
 class FirstRunSetupScreen extends ConsumerStatefulWidget {
   const FirstRunSetupScreen({super.key});
 
@@ -29,22 +33,29 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
   final TextEditingController _ownerPassword = TextEditingController();
   final TextEditingController _ownerConfirmation = TextEditingController();
   final TextEditingController _hourlyRate = TextEditingController();
+  final TextEditingController _mainRecoveryCode = TextEditingController();
 
   int _step = 0;
   int _partitionCount = AppConstants.defaultPartitionCount;
   bool _submitting = false;
   String? _error;
 
+  /// الكود المتغيّر للاستعادة — يُولَّد مرة واحدة عند دخول الخطوة
+  /// الأخيرة، ويُعرض فيها فقط؛ بصمته فقط هي ما يُحفظ عند الإنهاء.
+  String? _variableCode;
+
   static const List<String> _titles = <String>[
     'إنشاء باسورد الأدمن',
     'عدد الـ Partitions وسعر الساعة',
     'حساب المالك',
+    'أكواد استعادة كلمة المرور',
   ];
 
   static const List<String> _subtitles = <String>[
     'باسورد الأدمن هو مفتاح الإعدادات فقط — يفتح التسعير وتعريف الأجهزة. لا يوجد باسورد مدمج في البرنامج.',
     'كل Partition غرفة بها جهاز PlayStation واحد. العدد الذي تختاره هو عدد الأجهزة التي يبدأ بها الشغل.',
     'حساب المالك يدير كل شيء: الإعدادات والمنتجات والأسعار والأجهزة والموظفين.',
+    'لو نسيت كلمة مرور المالك، هذان الكودان هما طريق الاستعادة الوحيد من داخل البرنامج — احفظهما الآن.',
   ];
 
   @override
@@ -55,6 +66,7 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
     _ownerPassword.dispose();
     _ownerConfirmation.dispose();
     _hourlyRate.dispose();
+    _mainRecoveryCode.dispose();
     super.dispose();
   }
 
@@ -91,9 +103,22 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
             'باسورد المالك يجب ألا يقل عن ${AppConstants.minPasswordLength} أحرف');
         return;
       }
+      // دخول خطوة الأكواد يولّد الكود المتغيّر مرة واحدة — يُعرض
+      // هنا فقط، ولن يظهر مرة أخرى بعد الإنهاء.
+      _variableCode ??= RecoveryService.generateVariableCode();
+    }
+    if (_step == 3) {
+      final main = _mainRecoveryCode.text.trim();
+      if (main.isNotEmpty &&
+          RecoveryService.normalizeCode(main).length <
+              RecoveryService.minMainCodeLength) {
+        setState(() => _error =
+            'الكود الرئيسي يجب ألا يقل عن ${RecoveryService.minMainCodeLength} أحرف أو أرقام');
+        return;
+      }
     }
     setState(() => _error = null);
-    if (_step < 2) {
+    if (_step < 3) {
       setState(() {
         _step++;
         _direction = 1;
@@ -122,6 +147,10 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
               ownerUsername: _ownerUsername.text,
               ownerPassword: _ownerPassword.text,
               ownerPasswordConfirmation: _ownerConfirmation.text,
+              variableCode: _variableCode,
+              mainRecoveryCode: _mainRecoveryCode.text.trim().isEmpty
+                  ? null
+                  : _mainRecoveryCode.text,
             );
     if (!mounted) {
       return;
@@ -162,7 +191,7 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'ثلاث خطوات فقط، ثم يبدأ التشغيل',
+                            'أربع خطوات فقط، ثم يبدأ التشغيل',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: AppColors.textSecondary,
@@ -175,7 +204,7 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
                     const SizedBox(height: 22),
                     StaggeredEntrance(
                       index: 1,
-                      child: _StepIndicator(step: _step, total: 3),
+                      child: _StepIndicator(step: _step, total: 4),
                     ),
                     const SizedBox(height: 18),
                     StaggeredEntrance(
@@ -265,13 +294,13 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
                                           ),
                                         )
                                       : Icon(
-                                          _step == 2
+                                          _step == 3
                                               ? Icons.check_circle_outline
                                               : Icons.arrow_back,
                                           size: 18,
                                         ),
                                   label: Text(
-                                      _step == 2 ? 'إنهاء الإعداد' : 'التالي'),
+                                      _step == 3 ? 'إنهاء الإعداد' : 'التالي'),
                                 ),
                               ],
                             ),
@@ -296,6 +325,8 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
         return _devicesStep();
       case 2:
         return _ownerStep();
+      case 3:
+        return _recoveryStep();
       default:
         return _adminStep();
     }
@@ -410,8 +441,8 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
         const SizedBox(height: 14),
         const SizedBox(height: 12),
         const Text(
-          'احتفظ بكلمة مرور المالك في مكان آمن — لا تُسترجع من داخل البرنامج، '
-          'ولو نُسيت فالحل الوحيد استعادة نسخة احتياطية قديمة أو إعادة ضبط البرنامج.',
+          'احتفظ بكلمة مرور المالك في مكان آمن. ولو نُسيت، فالخطوة التالية '
+          'تعطيك كودي استعادة — احفظهما، فهما طريق الاستعادة الوحيد.',
           style: TextStyle(
             color: AppColors.warning,
             fontSize: 12.5,
@@ -422,6 +453,92 @@ class _FirstRunSetupScreenState extends ConsumerState<FirstRunSetupScreen> {
         PasswordField(
           controller: _ownerConfirmation,
           label: 'تأكيد كلمة مرور المالك',
+        ),
+      ],
+    );
+  }
+
+  /// خطوة أكواد الاستعادة — الكود المتغيّر يُعرض مرة واحدة فقط.
+  Widget _recoveryStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Text(
+          'الكود المتغيّر — احفظه الآن، لن يظهر مرة أخرى:',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.accent),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: SelectableText(
+                  _variableCode ?? '',
+                  key: const Key('variable-recovery-code'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              // GestureDetector (لا IconButton) حتى لا يدخل زر النسخ
+              // في ترتيب Tab — الترتيب: حقل الكود الرئيسي ثم السابق ثم إنهاء.
+              GestureDetector(
+                onTap: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: _variableCode ?? ''),
+                  );
+                  if (mounted) {
+                    showToast(context, 'تم نسخ الكود',
+                        type: AppToastType.success);
+                  }
+                },
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.copy_outlined,
+                      size: 19, color: AppColors.accent),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'هذا الكود يُستخدم مرة واحدة فقط لاستعادة كلمة مرور المالك، '
+          'ثم يموت ويُصدر البرنامج كودًا جديدًا يُعرض مرة واحدة.',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12.5,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 16),
+        PasswordField(
+          controller: _mainRecoveryCode,
+          label: 'الكود الرئيسي للاستعادة (اختياري)',
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'كود تكتبه أنت بنفسك ويبقى صالحًا بعد كل استخدام — ويمكن تعيينه '
+          'أو تغييره لاحقًا من الإعدادات ← الأمان. 8 أحرف أو أرقام على الأقل.',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12.5,
+            height: 1.5,
+          ),
         ),
       ],
     );

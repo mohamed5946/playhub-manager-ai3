@@ -47,11 +47,16 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('وجهة حول البرنامج في نهاية القايمة وظاهرة لغير المالك',
+  testWidgets('وجهة حول البرنامج قبل أدوات المطور وظاهرة لغير المالك',
       (tester) async {
-    expect(navDestinations.length, 10);
-    expect(navDestinations.last.id, 'about');
+    expect(navDestinations.length, 11);
+    // أدوات المطور آخر وجهة (مقفلة بكود الدعوة)؛ حول البرنامج قبلها
+    // مباشرة ومفتوحة لكل الموظفين بلا كود.
+    expect(navDestinations.last.id, 'devtools');
     expect(navDestinations.last.ownerOnly, isFalse);
+    final about = navDestinations.firstWhere((item) => item.id == 'about');
+    expect(navDestinations.indexOf(about), 9);
+    expect(about.ownerOnly, isFalse);
     expect(
       navDestinations
           .firstWhere((item) => item.id == 'settings')
@@ -64,6 +69,7 @@ void main() {
         .map((item) => item.id)
         .toList();
     expect(staffVisible, contains('about'));
+    expect(staffVisible, contains('devtools'));
     expect(staffVisible, isNot(contains('settings')));
   });
 }

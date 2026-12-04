@@ -6,6 +6,8 @@ import '../features/about/about_screen.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/first_login_password_dialog.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/devtools/dev_invite_gate_dialog.dart';
+import '../features/devtools/dev_tools_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/navigation/nav_destinations.dart';
 import '../features/navigation/side_nav_bar.dart';
@@ -60,7 +62,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  void _select(int index) {
+  Future<void> _select(int index) async {
+    // أدوات المطور: النقر يفتح بوابة كود الدعوة أولًا — النجاح
+    // فقط هو ما ينقل للشاشة، والفتح للجلسة الحالية فقط.
+    final destinations = _visibleDestinations();
+    final clamped = index.clamp(0, destinations.length - 1);
+    if (destinations[clamped].id == 'devtools' && index != _index) {
+      final unlocked =
+          ref.read(authControllerProvider).valueOrNull?.devToolsUnlocked ??
+              false;
+      if (!unlocked) {
+        final opened = await showBlurredDialog<bool>(
+          context: context,
+          builder: (_) => const DevInviteGateDialog(),
+        );
+        if (opened != true || !mounted) {
+          return;
+        }
+      }
+    }
     if (index != _index) {
       // الإعدادات تُقفل تلقائيًا عند الخروج منها.
       ref.read(authControllerProvider.notifier).lockSettings();
@@ -177,6 +197,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         return const SettingsScreen();
       case 'about':
         return const AboutScreen();
+      case 'devtools':
+        return const DevToolsScreen();
       default:
         return const DashboardScreen();
     }
