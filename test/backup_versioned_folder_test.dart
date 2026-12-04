@@ -43,7 +43,7 @@ void main() {
   test('النسخ تذهب إلى مجلد فرعي باسم إصدار البرنامج', () async {
     final folder = await backup.defaultBackupFolder();
     expect(folder.endsWith(AppConstants.appVersion), isTrue);
-    expect(AppConstants.appVersion, '1.0.6');
+    expect(AppConstants.appVersion, '1.0.6.1');
 
     final result = await backup.createBackup();
     expect(result.success, isTrue);

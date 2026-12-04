@@ -3,7 +3,7 @@
 ; وبرنامج إلغاء تثبيت في لوحة التحكم.
 
 #define MyAppName "PlayHub Manager"
-#define MyAppVersion "1.0.6"
+#define MyAppVersion "1.0.6.1"
 #define MyAppPublisher "PlayHub"
 #define MyAppExeName "playhub_manager.exe"
 

@@ -17,30 +17,46 @@ void main() {
   const loyalty = LoyaltyService();
 
   group('حساب خصم الولاء', () {
-    test('النطاق "لعب": الخصم على السعر الأساسي وحده', () {
+    test('النطاق "لعب": الخصم على الأساسي + الوقت الإضافي', () {
       expect(
         loyalty.discountFor(
           basePlayAmount: 4000,
+          overtimeAmount: 1500,
           extrasAmount: 500,
           percent: 10,
           scope: LoyaltyDiscountScope.play,
           hasCustomer: true,
         ),
-        400,
+        550,
       );
     });
 
-    test('النطاق "إجمالي": الخصم على الأساسي + الطلبات، لا الوقت الإضافي', () {
+    test('النطاق "إجمالي": الخصم على الأساسي + الوقت الإضافي + الطلبات', () {
       expect(
         loyalty.discountFor(
           basePlayAmount: 4000,
+          overtimeAmount: 1500,
           extrasAmount: 500,
           percent: 10,
           scope: LoyaltyDiscountScope.total,
           hasCustomer: true,
         ),
-        450,
+        600,
       );
+    });
+
+    test('مثال القرار: أساسي 30 + إضافي 15 = 45، وخصم 10% = 4.50', () {
+      // 3000 + 1500 = 4500 قرشًا؛ 10% = 450 قرشًا؛ اللعب بعد الخصم 4050.
+      final discount = loyalty.discountFor(
+        basePlayAmount: 3000,
+        overtimeAmount: 1500,
+        extrasAmount: 0,
+        percent: 10,
+        scope: LoyaltyDiscountScope.play,
+        hasCustomer: true,
+      );
+      expect(discount, 450);
+      expect(3000 + 1500 - discount, 4050);
     });
 
     test('الخصم يُقرَّب لفوق', () {
@@ -48,6 +64,7 @@ void main() {
       expect(
         loyalty.discountFor(
           basePlayAmount: 3333,
+          overtimeAmount: 0,
           extrasAmount: 0,
           percent: 10,
           scope: LoyaltyDiscountScope.play,
@@ -61,6 +78,7 @@ void main() {
       expect(
         loyalty.discountFor(
           basePlayAmount: 4000,
+          overtimeAmount: 0,
           extrasAmount: 500,
           percent: 0,
           scope: LoyaltyDiscountScope.total,
@@ -74,6 +92,7 @@ void main() {
       expect(
         loyalty.discountFor(
           basePlayAmount: 4000,
+          overtimeAmount: 0,
           extrasAmount: 0,
           percent: 10,
           scope: LoyaltyDiscountScope.play,
@@ -87,6 +106,7 @@ void main() {
       expect(
         loyalty.discountFor(
           basePlayAmount: 4000,
+          overtimeAmount: 0,
           extrasAmount: 0,
           percent: 150,
           scope: LoyaltyDiscountScope.play,
@@ -376,7 +396,7 @@ void main() {
       expect(customer!.totalDiscountPiasters, 400);
     });
 
-    test('القاعدة المعتمدة: خصم الولاء على الأساسي فقط والوقت الإضافي لا يُخصم', () async {
+    test('القاعدة المعتمدة: خصم الولاء يشمل الوقت الإضافي', () async {
       await customers.recordVisit(mobile: '01001234567', name: 'أحمد');
       final partitions = await fixture.partitions();
       final sessionId = await sessions.startSession(
@@ -395,21 +415,22 @@ void main() {
       final charge = sessions.liveCharge(session, now: asOf);
       // 60 دقيقة زيادة = 4 بلوكات × 1500 = 6000 قرشًا.
       expect(charge.overtimeAmountPiasters, 6000);
-      // خصم ولاء 10% على الأساسي 4000 فقط = 400 — لا يمس الزيادة.
+      // خصم ولاء 10% على (الأساسي 4000 + الزيادة 6000) = 1000.
       final discount = loyalty.discountFor(
         basePlayAmount: charge.basePlayAmount,
+        overtimeAmount: charge.overtimeAmountPiasters,
         extrasAmount: 0,
         percent: 10,
         scope: LoyaltyDiscountScope.play,
         hasCustomer: true,
       );
-      expect(discount, 400);
+      expect(discount, 1000);
 
       final charged = await sessions.endSessionAndInvoice(
         sessionId: sessionId,
         discountAmount: 0,
         paymentMethod: PaymentMethod.cash,
-        cashAmount: 9600,
+        cashAmount: 9000,
         electronicAmount: 0,
         invoicePrefix: 'PH',
         asOf: asOf,
@@ -419,10 +440,10 @@ void main() {
         overtimeCharged: true,
         loyaltyDiscountAmount: discount,
       );
-      // 4000 أساسي + 6000 زيادة − 400 خصم = 9600.
-      expect(charged.totalAmount, 9600);
+      // 4000 أساسي + 6000 زيادة − 1000 خصم = 9000.
+      expect(charged.totalAmount, 9000);
       expect(charged.playAmount, 10000);
-      expect(charged.loyaltyDiscountPiasters, 400);
+      expect(charged.loyaltyDiscountPiasters, 1000);
     });
   });
 }

@@ -555,48 +555,20 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.6
-          name: PlayHub Manager - Mini Max AI v1.0.6
+          tag_name: v1.0.6.1
+          name: PlayHub Manager - Mini Max AI v1.0.6.1
           prerelease: true
           files: |
             installer/output/PlayHub.Manager.-.Mini.Max.AI.exe
             installer/output/PlayHub.Manager.-.Mini.Max.AI.exe.sha256
           body: |
-            PlayHub Manager v1.0.6 — the 18 fixes and features Mohamed ordered
-            after testing v1.0.5 on his laptop.
-            Partition card amounts stay inside the card at any window size and
-            Windows text scaling; lists animate once on first entry and never
-            flicker while scrolling; the dashboard hero is smaller with nothing
-            cropped; partition details open smaller (split-view) and the empty
-            state is smaller too.
-            Checkout shows the tendered amount live on the confirm button and
-            warns after confirming when paid is less than required.
-            Notifications are Windows-style toasts (no bottom bar).
-            Login opens with the PlayHub video intro (plays once, muted, freezes
-            on its last frame), then the login card slides in on the right; the
-            new logo and app background are in.
-            The in-app updater now reads the releases list (prereleases included)
-            and the published dotted installer name.
-            Invoice date picker uses Western digits (0-9); activity rows show
-            formatted amounts.
-            Loyalty program: optional customer name + mobile at session start,
-            manager-set discount % (play amount by default, switchable to total),
-            returning customers matched by mobile, before/after discount on the
-            invoice, and a Customers page.
-            All dialogs are small/fitted and blur their background.
-            New About page (حول البرنامج, open to all staff) with the offline /
-            SQLite info and a contact-the-developer button.
-            Password recovery: a per-install variable code (shown once at setup)
-            plus an owner main code typed once per install — both Argon2id-hashed
-            in the local DB only, single-use, same 5-attempt / 15-minute lockout,
-            forced password change after. No email/SMS, no master backdoor.
-            Developer tools screen (diagnostics log) locked by Mohamed's invite
-            code; program info stays open to all staff.
-            Same base as v1.0.5: dark navy #0B1220, Primary Blue #4C83F6,
-            Cyan #55C8D9, Cairo font, right sidebar navigation, POS product
-            grid, live sessions, invoices, tournaments and reports screens,
-            in-app updater, and PIN login for employees.
-            Money: all amounts in piasters, ceil-to-step rounding.
-            Western digits (0-9) for all numbers.
+            PlayHub Manager v1.0.6.1 — patch release: one change only.
+            Loyalty discount now applies to the play amount INCLUDING overtime
+            (base play + overtime), as Mohamed decided. Orders remain
+            undiscounted. The invoice's before/after discount lines reflect
+            the new base: base play + overtime, then discount, then total.
+            Example: base 30 EGP + overtime 15 EGP = 45 EGP play, 10%
+            discount = 4.50 EGP off, total play after discount 40.50 EGP.
+            Everything else is identical to v1.0.6 (19 items).
             Installer is UNSIGNED — Windows SmartScreen will warn on first run; choose "Run anyway".
             Installs to C:\Program Files\PlayHub Manager with a desktop icon.

@@ -12,7 +12,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('PlayHub Manager'), findsOneWidget);
-    expect(find.text('الإصدار 1.0.6'), findsOneWidget);
+    expect(find.text('الإصدار 1.0.6.1'), findsOneWidget);
     expect(
       find.text(
         'كل البيانات محفوظة في ملف SQLite واحد على جهاز المحل، ولا يحتاج البرنامج إنترنت في أي خطوة.',
