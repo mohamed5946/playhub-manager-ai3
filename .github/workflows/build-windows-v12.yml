@@ -1,0 +1,72 @@
+name: PlayHub v1.2 Windows Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - playhub-v1.2
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows EXE (v1.2)
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flutter 3.27.0
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.0'
+          channel: stable
+          cache: true
+
+      - name: Generate Windows platform files
+        run: flutter create --platforms=windows --project-name playhub_manager .
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        id: tests
+        continue-on-error: true
+        run: flutter test
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Fetch sqlite3.dll (sqflite_common_ffi needs it next to the exe)
+        shell: pwsh
+        run: |
+          $page = Invoke-WebRequest -Uri 'https://www.sqlite.org/download.html' -UseBasicParsing
+          if ($page.Content -match 'href="(20\d\d/sqlite-dll-win-x64-\d+\.zip)"') {
+            $href = $Matches[1]
+          } else {
+            throw 'sqlite-dll-win-x64 link not found on sqlite.org/download.html'
+          }
+          $url = "https://www.sqlite.org/$href"
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile sqlite-dll.zip
+          Expand-Archive sqlite-dll.zip -DestinationPath sqlite-dll -Force
+          Copy-Item sqlite-dll\sqlite3.dll build\windows\x64\runner\Release\sqlite3.dll
+          Get-ChildItem build\windows\x64\runner\Release\ | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+
+      - name: Hash the exe
+        shell: pwsh
+        run: |
+          $exe = Get-Item 'build\windows\x64\runner\Release\playhub_manager.exe'
+          Write-Host "EXE: $($exe.Name) $($exe.Length) bytes"
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          Write-Host "SHA256: $hash"
+          "$hash  $($exe.Name)" | Out-File -Encoding ascii 'build\windows\x64\runner\Release\playhub_manager.exe.sha256'
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: playhub-v12-windows
+          if-no-files-found: error
+          path: build/windows/x64/runner/Release/

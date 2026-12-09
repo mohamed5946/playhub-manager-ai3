@@ -1,0 +1,627 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/anim.dart';
+import '../../core/format.dart';
+import '../../core/permissions.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/settings.dart';
+import '../../providers.dart';
+import '../../repos/customer_repo.dart';
+import '../../repos/partition_repo.dart';
+import '../../repos/product_repo.dart';
+import '../../repos/session_repo.dart';
+import '../../services/export_service.dart';
+import '../../services/pricing.dart';
+
+String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+/// شريحة اختيار قابلة للتحديد
+class ChoiceChipX extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  const ChoiceChipX(this.label, {super.key, required this.selected, this.onTap, this.icon});
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: onTap == null ? .4 : 1,
+        child: Pressable(
+          onTap: onTap,
+          pressedScale: .95,
+          builder: (_, hover) => AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: selected ? C.brand : null,
+              color: selected ? null : Colors.white.withOpacity(hover ? .1 : .06),
+              border: Border.all(color: selected ? Colors.transparent : C.line),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, size: 18, color: selected ? const Color(0xFF021226) : C.text2), const SizedBox(width: 8)],
+              Text(label, style: T.btn.copyWith(color: selected ? const Color(0xFF021226) : C.text2)),
+            ]),
+          ),
+        ),
+      );
+}
+
+// ======================= بدء جلسة =======================
+Future<void> showStartSession(BuildContext context, WidgetRef ref, Map<String, Object?> partition) async {
+  await showGlassDialog<void>(context, builder: (_) => _StartDialog(partition: partition));
+}
+
+class _StartDialog extends ConsumerStatefulWidget {
+  final Map<String, Object?> partition;
+  const _StartDialog({required this.partition});
+  @override
+  ConsumerState<_StartDialog> createState() => _StartDialogState();
+}
+
+class _StartDialogState extends ConsumerState<_StartDialog> {
+  String _type = SType.payg;
+  int _players = 1;
+  int _minutes = 60;
+  int? _customerId;
+  int? _cpId;
+  List<Map<String, Object?>> _cps = [];
+  String? _error;
+  bool _busy = false;
+  final _custom = TextEditingController();
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPackages() async {
+    if (_customerId == null) {
+      setState(() {
+        _cps = [];
+        _cpId = null;
+      });
+      return;
+    }
+    final l = await CustomerRepo.activePackagesOf(_customerId!);
+    if (!mounted) return;
+    setState(() {
+      _cps = l;
+      _cpId = l.isEmpty ? null : l.first['id'] as int;
+    });
+  }
+
+  Future<void> _start() async {
+    final user = ref.read(currentUserProvider)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      var mins = _minutes;
+      if (_type == SType.fixed && _custom.text.trim().isNotEmpty) mins = int.tryParse(_custom.text.trim()) ?? _minutes;
+      await SessionRepo.start(
+        partitionId: widget.partition['id'] as int,
+        type: _type,
+        userId: user.id,
+        players: _players,
+        plannedMinutes: _type == SType.fixed ? mins : null,
+        customerId: _customerId,
+        customerPackageId: _type == SType.package ? _cpId : null,
+      );
+      bump(ref);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      setState(() {
+        _busy = false;
+        _error = _msg(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partition;
+    final customers = ref.watch(customersProvider).valueOrNull ?? const [];
+    final policy = Settings.policy();
+    final hourly = Pricing.effectiveHourly(SessionRepo.baseHourly(p), _players, policy);
+    return DialogShell(
+      title: 'بدء جلسة — ${p['name']}',
+      subtitle: '${p['device_type']}${p['device_model'] != null ? ' · ${p['device_model']}' : ''}',
+      width: 560,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('نوع الجلسة', style: T.label),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in [SType.payg, SType.fixed, SType.open, SType.package, SType.vip])
+            ChoiceChipX(SType.label(t), selected: _type == t, onTap: () {
+              setState(() => _type = t);
+            }),
+        ]),
+        const SizedBox(height: 20),
+        Row(children: [
+          Expanded(child: Text('عدد اللاعبين', style: T.label)),
+          IconBtn(Icons.remove_rounded, onTap: _players > 1 ? () => setState(() => _players--) : null),
+          SizedBox(width: 56, child: Text('$_players', style: T.num(24), textAlign: TextAlign.center)),
+          IconBtn(Icons.add_rounded, onTap: _players < 8 ? () => setState(() => _players++) : null),
+        ]),
+        if (_type == SType.fixed) ...[
+          const SizedBox(height: 20),
+          Text('المدة', style: T.label),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final m in [30, 60, 90, 120, 180])
+              ChoiceChipX(fmtMinutes(m), selected: _custom.text.isEmpty && _minutes == m, onTap: () => setState(() {
+                    _minutes = m;
+                    _custom.clear();
+                  })),
+          ]),
+          const SizedBox(height: 10),
+          PHField(controller: _custom, label: 'أو مدة مخصصة بالدقائق', number: true, onChanged: (_) => setState(() {})),
+        ],
+        const SizedBox(height: 20),
+        PHDropdown<int?>(
+          label: _type == SType.package ? 'العميل (مطلوب للباقة)' : 'العميل (اختياري)',
+          value: _customerId,
+          items: [
+            const DropdownMenuItem<int?>(value: null, child: Text('بدون عميل')),
+            for (final c in customers) DropdownMenuItem<int?>(value: c['id'] as int, child: Text('${c['name']}')),
+          ],
+          onChanged: (v) {
+            _customerId = v;
+            _loadPackages();
+          },
+        ),
+        if (_type == SType.package) ...[
+          const SizedBox(height: 14),
+          if (_customerId != null && _cps.isEmpty)
+            Text('لا توجد باقة ساعات سارية لهذا العميل', style: T.small.copyWith(color: C.amber))
+          else if (_cps.isNotEmpty)
+            PHDropdown<int?>(
+              label: 'الباقة',
+              value: _cpId,
+              items: [
+                for (final cp in _cps)
+                  DropdownMenuItem<int?>(value: cp['id'] as int, child: Text('${cp['package_name']} — متبقي ${fmtMinutes(toI(cp['remaining_minutes']))}')),
+              ],
+              onChanged: (v) => setState(() => _cpId = v),
+            ),
+        ],
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: C.cyan.withOpacity(.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: C.cyan.withOpacity(.25)),
+          ),
+          child: Row(children: [
+            const Icon(Icons.payments_rounded, color: C.cyan),
+            const SizedBox(width: 12),
+            Expanded(child: Text(_type == SType.package ? 'تُخصم الدقائق من الباقة' : 'سعر الساعة المطبّق', style: T.bodyDim)),
+            if (_type != SType.package) Text('${egp(hourly)} / ساعة', style: T.num(18, color: C.cyan)),
+          ]),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(children: [
+              const Icon(Icons.error_outline_rounded, color: C.red, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_error!, style: T.small.copyWith(color: C.red))),
+            ]),
+          ),
+      ]),
+      actions: [
+        PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(context)),
+        PHButton('ابدأ الجلسة', icon: Icons.play_arrow_rounded, kind: BtnKind.success, onTap: _busy ? null : _start),
+      ],
+    );
+  }
+}
+
+// ======================= تمديد =======================
+Future<void> showExtend(BuildContext context, WidgetRef ref, int sessionId) async {
+  await showGlassDialog<void>(
+    context,
+    builder: (c) => DialogShell(
+      title: 'تمديد الجلسة',
+      width: 420,
+      child: Wrap(spacing: 10, runSpacing: 10, children: [
+        for (final m in [15, 30, 60, 90])
+          ChoiceChipX('+ ${fmtMinutes(m)}', selected: false, onTap: () async {
+            try {
+              await SessionRepo.extend(sessionId, m);
+              bump(ref);
+              if (c.mounted) Navigator.pop(c);
+            } catch (e) {
+              if (c.mounted) toast(c, _msg(e), error: true);
+            }
+          }),
+      ]),
+      actions: [PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(c))],
+    ),
+  );
+}
+
+// ======================= إضافة منتجات =======================
+Future<void> showAddItems(BuildContext context, WidgetRef ref, int sessionId) async {
+  await showGlassDialog<void>(context, builder: (_) => _ItemsDialog(sessionId: sessionId));
+}
+
+class _ItemsDialog extends ConsumerStatefulWidget {
+  final int sessionId;
+  const _ItemsDialog({required this.sessionId});
+  @override
+  ConsumerState<_ItemsDialog> createState() => _ItemsDialogState();
+}
+
+class _ItemsDialogState extends ConsumerState<_ItemsDialog> {
+  String _cat = Cat.cold;
+  List<Map<String, Object?>> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final l = await SessionRepo.items(widget.sessionId);
+    if (mounted) setState(() => _items = l);
+  }
+
+  Future<void> _add(Map<String, Object?> p) async {
+    try {
+      await SessionRepo.addItem(widget.sessionId, p['id'] as int, 1, ref.read(currentUserProvider)!.id);
+      bump(ref);
+      await _reload();
+    } catch (e) {
+      if (mounted) toast(context, _msg(e), error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final products = (ref.watch(productsProvider).valueOrNull ?? const [])
+        .where((p) => p['category'] == _cat && p['active'] == 1)
+        .toList();
+    final total = _items.fold<double>(0, (a, i) => a + toD(i['price']) * toD(i['qty']));
+    return DialogShell(
+      title: 'إضافة منتجات',
+      subtitle: 'الأسعار من قائمة الأدمن — لا يمكن تعديلها هنا',
+      width: 820,
+      child: SizedBox(
+        height: 440,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            flex: 6,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Seg<String>(
+                  items: [for (final c in Cat.all) (c, Cat.label(c))],
+                  value: _cat,
+                  onChanged: (v) => setState(() => _cat = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: products.isEmpty
+                    ? const EmptyState(icon: Icons.local_cafe_rounded, title: 'لا توجد منتجات في هذه الفئة', hint: 'يضيفها الأدمن من الإعدادات')
+                    : GridView.builder(
+                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 170, mainAxisExtent: 96, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                        itemCount: products.length,
+                        itemBuilder: (_, i) {
+                          final p = products[i];
+                          final out = toI(p['track_stock']) == 1 && toD(p['stock']) <= 0;
+                          return Staggered(
+                            index: i,
+                            from: const Offset(0, 12),
+                            child: Opacity(
+                              opacity: out ? .4 : 1,
+                              child: Pressable(
+                                onTap: out ? null : () => _add(p),
+                                builder: (_, hover) => Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    color: Colors.white.withOpacity(hover ? .11 : .06),
+                                    border: Border.all(color: hover ? C.cyan.withOpacity(.5) : C.line),
+                                  ),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                                    Text('${p['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    Text(out ? 'نفد المخزون' : egp(toD(p['sale_price'])), style: T.num(15, color: out ? C.red : C.cyan)),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            flex: 4,
+            child: Glass(
+              padding: const EdgeInsets.all(16),
+              radius: 20,
+              child: Column(children: [
+                Row(children: [Expanded(child: Text('بنود الجلسة', style: T.h3)), Text(egp(total), style: T.num(18, color: C.cyan))]),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: _items.isEmpty
+                      ? Center(child: Text('لم تُضف منتجات بعد', style: T.small))
+                      : ListView(children: [
+                          for (final it in _items)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Row(children: [
+                                Expanded(child: Text('${it['name']} × ${num2(toD(it['qty']))}', style: T.body)),
+                                Text(egp(toD(it['price']) * toD(it['qty'])), style: T.num(14, w: FontWeight.w600)),
+                                IconBtn(Icons.close_rounded, color: C.red, onTap: () async {
+                                  await SessionRepo.removeItem(it['id'] as int, ref.read(currentUserProvider)!.id);
+                                  bump(ref);
+                                  _reload();
+                                }),
+                              ]),
+                            ),
+                        ]),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+      actions: [PHButton('تم', icon: Icons.check_rounded, onTap: () => Navigator.pop(context))],
+    );
+  }
+}
+
+// ======================= إنهاء + دفع =======================
+Future<void> endSessionFlow(BuildContext context, WidgetRef ref, Map<String, Object?> s) async {
+  final ok = await confirmDialog(context, 'إنهاء الجلسة', 'سيتوقف العدّاد ويُحسب المبلغ ثم تنتقل لتسجيل الدفع.', ok: 'إنهاء وحساب');
+  if (!ok) return;
+  try {
+    await SessionRepo.end(s['id'] as int);
+    bump(ref);
+    if (context.mounted) await showCheckout(context, ref, s['id'] as int);
+  } catch (e) {
+    if (context.mounted) toast(context, _msg(e), error: true);
+  }
+}
+
+Future<void> showCheckout(BuildContext context, WidgetRef ref, int sessionId) async {
+  await showGlassDialog<void>(context, builder: (_) => _CheckoutDialog(sessionId: sessionId));
+}
+
+class _CheckoutDialog extends ConsumerStatefulWidget {
+  final int sessionId;
+  const _CheckoutDialog({required this.sessionId});
+  @override
+  ConsumerState<_CheckoutDialog> createState() => _CheckoutDialogState();
+}
+
+class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
+  Map<String, Object?>? _s;
+  List<Map<String, Object?>> _items = [];
+  double _balance = 0;
+  String _method = 'cash';
+  final _discount = TextEditingController();
+  final _reason = TextEditingController();
+  final _cash = TextEditingController();
+  String? _error;
+  int? _invoiceId;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _discount.dispose();
+    _reason.dispose();
+    _cash.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final s = await SessionRepo.byId(widget.sessionId);
+    final it = await SessionRepo.items(widget.sessionId);
+    var bal = 0.0;
+    if (s?['customer_id'] != null) {
+      final c = await CustomerRepo.byId(toI(s!['customer_id']));
+      bal = toD(c?['balance']);
+    }
+    if (!mounted) return;
+    setState(() {
+      _s = s;
+      _items = it;
+      _balance = bal;
+    });
+  }
+
+  double get _play => toD(_s?['play_amount']);
+  double get _itemsTotal => _items.fold(0.0, (a, i) => a + toD(i['price']) * toD(i['qty']));
+  double get _disc => double.tryParse(_discount.text) ?? 0;
+  double get _total => Pricing.invoiceTotal(_play, _itemsTotal, _disc);
+
+  Future<void> _pay() async {
+    final user = ref.read(currentUserProvider)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (_disc > 0 && _reason.text.trim().isEmpty) throw Exception('اكتب سبب الخصم');
+      var method = _method;
+      if (_total == 0) method = 'free';
+      final id = await SessionRepo.checkout(
+        sessionId: widget.sessionId,
+        userId: user.id,
+        userRole: user.role,
+        method: method,
+        discount: _disc,
+        discountReason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+        cashPart: double.tryParse(_cash.text) ?? 0,
+      );
+      bump(ref);
+      if (mounted) setState(() => _invoiceId = id);
+    } catch (e) {
+      setState(() {
+        _busy = false;
+        _error = _msg(e);
+      });
+    }
+  }
+
+  Future<void> _print() async {
+    final rows = <List<Object?>>[
+      ['وقت اللعب', '${fmtMinutes(toI(_s?['billed_minutes']))}', egp(_play)],
+      for (final i in _items) [i['name'], 'x${num2(toD(i['qty']))}', egp(toD(i['price']) * toD(i['qty']))],
+      if (_disc > 0) ['خصم', _reason.text, '- ${egp(_disc)}'],
+      ['الإجمالي', '', egp(_total)],
+    ];
+    final path = await ExportService.printable('فاتورة #$_invoiceId', ['البند', 'التفاصيل', 'المبلغ'], rows,
+        subtitle: '${Settings.get('shop_name')} — ${fmtDateTime(DateTime.now().millisecondsSinceEpoch)}');
+    await ExportService.open(path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_s == null) {
+      return const DialogShell(title: 'الدفع', width: 400, child: SizedBox(height: 120, child: Center(child: CircularProgressIndicator())));
+    }
+    final user = ref.watch(currentUserProvider)!;
+    final hasCustomer = _s!['customer_id'] != null;
+
+    if (_invoiceId != null) {
+      return DialogShell(
+        title: 'تم الدفع',
+        width: 460,
+        child: Column(children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.elasticOut,
+            builder: (_, v, __) => Transform.scale(
+              scale: v,
+              child: Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: C.green.withOpacity(.16),
+                  border: Border.all(color: C.green.withOpacity(.5)),
+                  boxShadow: [BoxShadow(color: C.green.withOpacity(.4), blurRadius: 40, spreadRadius: -6)],
+                ),
+                child: const Icon(Icons.check_rounded, color: C.green, size: 52),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text('فاتورة #$_invoiceId', style: T.h3),
+          const SizedBox(height: 4),
+          Text(egp(_total), style: T.num(34, color: C.green)),
+          const SizedBox(height: 6),
+          Text('الجهاز أصبح متاحًا لجلسة جديدة', style: T.small),
+        ]),
+        actions: [
+          PHButton('طباعة', icon: Icons.print_rounded, kind: BtnKind.soft, onTap: _print),
+          PHButton('إغلاق', icon: Icons.check_rounded, onTap: () => Navigator.pop(context)),
+        ],
+      );
+    }
+
+    return DialogShell(
+      title: 'الدفع وإصدار الفاتورة',
+      subtitle: '${_s!['partition_name']}${_s!['customer_name'] != null ? ' · ${_s!['customer_name']}' : ''}',
+      width: 540,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        KV('وقت اللعب (${fmtMinutes(toI(_s!['billed_minutes']))})', Text(egp(_play), style: T.num(16, w: FontWeight.w700))),
+        for (final i in _items)
+          KV('${i['name']} × ${num2(toD(i['qty']))}', Text(egp(toD(i['price']) * toD(i['qty'])), style: T.num(16, w: FontWeight.w600))),
+        if (Perm.discount(user.role)) ...[
+          const Divider(color: C.line, height: 28),
+          Row(children: [
+            Expanded(child: PHField(controller: _discount, label: 'خصم (ج.م)', number: true, onChanged: (_) => setState(() {}))),
+            const SizedBox(width: 10),
+            Expanded(flex: 2, child: PHField(controller: _reason, label: 'سبب الخصم')),
+          ]),
+        ],
+        const Divider(color: C.line, height: 28),
+        Row(children: [
+          Expanded(child: Text('الإجمالي', style: T.h3)),
+          CountUp(value: _total, style: T.num(36, color: C.cyan), format: (v) => egp(v), duration: const Duration(milliseconds: 500)),
+        ]),
+        const SizedBox(height: 18),
+        if (_total > 0) ...[
+          Text('طريقة الدفع', style: T.label),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChipX('نقدي', icon: Icons.payments_rounded, selected: _method == 'cash', onTap: () => setState(() => _method = 'cash')),
+            ChoiceChipX('إلكتروني', icon: Icons.credit_card_rounded, selected: _method == 'electronic', onTap: () => setState(() => _method = 'electronic')),
+            ChoiceChipX('مختلط', icon: Icons.call_split_rounded, selected: _method == 'mixed', onTap: () => setState(() => _method = 'mixed')),
+            if (hasCustomer)
+              ChoiceChipX('من الرصيد (${egp(_balance)})', icon: Icons.account_balance_wallet_rounded, selected: _method == 'balance', onTap: () => setState(() => _method = 'balance')),
+          ]),
+          if (_method == 'mixed') ...[
+            const SizedBox(height: 12),
+            PHField(controller: _cash, label: 'المبلغ النقدي (والباقي إلكتروني)', number: true),
+          ],
+        ],
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(children: [
+              const Icon(Icons.error_outline_rounded, color: C.red, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_error!, style: T.small.copyWith(color: C.red))),
+            ]),
+          ),
+      ]),
+      actions: [
+        PHButton('لاحقًا', kind: BtnKind.ghost, onTap: () => Navigator.pop(context)),
+        PHButton('تأكيد الدفع', icon: Icons.check_circle_rounded, kind: BtnKind.success, onTap: _busy ? null : _pay),
+      ],
+    );
+  }
+}
+
+/// حالة الوحدة الديناميكية (لون + أيقونة + نص)
+class PartitionState {
+  final String key; // available | running | paused | awaiting | maintenance | disabled
+  final String label;
+  final Color color;
+  final IconData icon;
+  const PartitionState(this.key, this.label, this.color, this.icon);
+
+  static PartitionState of(Map<String, Object?> p, Map<String, Object?>? session) {
+    if (session != null) {
+      switch (session['status']) {
+        case 'paused':
+          return const PartitionState('paused', 'متوقف مؤقتًا', C.amber, Icons.pause_circle_rounded);
+        case 'ended':
+          return const PartitionState('awaiting', 'بانتظار الدفع', C.violet, Icons.receipt_long_rounded);
+        default:
+          return const PartitionState('running', 'يعمل', C.cyan, Icons.play_circle_rounded);
+      }
+    }
+    switch (p['status']) {
+      case 'maintenance':
+        return const PartitionState('maintenance', 'صيانة', C.red, Icons.build_circle_rounded);
+      case 'disabled':
+        return const PartitionState('disabled', 'معطّل', C.text3, Icons.block_rounded);
+      default:
+        return const PartitionState('available', 'متاح', C.green, Icons.check_circle_rounded);
+    }
+  }
+}
+
