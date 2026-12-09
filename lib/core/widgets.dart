@@ -165,6 +165,7 @@ class PHField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final IconData? icon;
   final String? errorText;
+  final List<TextInputFormatter>? formatters;
   const PHField({
     super.key,
     this.controller,
@@ -179,6 +180,7 @@ class PHField extends StatelessWidget {
     this.onSubmitted,
     this.icon,
     this.errorText,
+    this.formatters,
   });
   @override
   Widget build(BuildContext context) {
@@ -188,7 +190,7 @@ class PHField extends StatelessWidget {
       autofocus: autofocus,
       maxLines: obscure ? 1 : maxLines,
       keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : keyboard,
-      inputFormatters: number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))] : null,
+      inputFormatters: formatters ?? (number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))] : null),
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       style: T.body,
@@ -493,22 +495,26 @@ class _PHDropdownState<V> extends State<PHDropdown<V>> {
     final sel = _selectedChild;
     final disabled = widget.onChanged == null;
     final field = widget.compact
-        ? Container(
-            key: _key,
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(.06),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: C.line),
-            ),
-            child: Row(children: [
-              Expanded(
-                child: sel ?? const SizedBox(),
+        ? IntrinsicWidth(
+            // مضغوط على قد المحتوى (v1.3.3): القائمة المنسدلة في الجدول تأخذ
+            // عرض نصها + السهم فقط، فلا تدخل على خانة «الحالة» المجاورة.
+            child: Container(
+              key: _key,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: C.line),
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: C.text3),
-            ]),
+              child: Row(children: [
+                Expanded(
+                  child: sel ?? const SizedBox(),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: C.text3),
+              ]),
+            ),
           )
         : InputDecorator(
             key: _key,

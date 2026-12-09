@@ -539,6 +539,12 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   String? _error;
   int? _invoiceId;
   bool _busy = false;
+  // v1.3.3: تحصيل الوقت الإضافي (الافتراضي) أو الإعفاء منه،
+  // والمقدَّم والباقي لعرضهما بعد الدفع وفي الطباعة.
+  bool _chargeOvertime = true;
+  double? _tenderedUsed;
+  double _changeDueUsed = 0;
+  String? _changeActionUsed;
 
   @override
   void initState() {
@@ -575,12 +581,66 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   }
 
   double get _play => toD(_s?['play_amount']);
+  // الوقت الإضافي (v1.3.3): المبلغ المحفوظ = أساسي + إضافي؛ الاختيار يحدد
+  // ما يُحصَّل فعلًا. الإجمالي يتبع الاختيار لحظيًا.
+  int get _overtimeMinutes => toI(_s?['overtime_minutes']);
+  double get _overtimeAmount => toD(_s?['overtime_amount']);
+  bool get _hasOvertime => _overtimeMinutes > 0 && _overtimeAmount > 0;
+  double get _basePlay => _play - _overtimeAmount;
+  double get _playCharged => _basePlay + (_chargeOvertime ? _overtimeAmount : 0);
   double get _itemsTotal => _items.fold(0.0, (a, i) => a + toD(i['price']) * toD(i['qty']));
   double get _disc => double.tryParse(_discount.text) ?? 0;
-  double get _total => Pricing.invoiceTotal(_play, _itemsTotal, _disc);
+  double get _total => Pricing.invoiceTotal(_playCharged, _itemsTotal, _disc);
+  // المبلغ المقدَّم نقدًا — null لو الحقل فارغ (يعني دفع الإجمالي بالضبط).
+  double? get _tendered => _cash.text.trim().isEmpty ? null : double.tryParse(_cash.text);
+  double get _changeDue =>
+      _method == 'cash' && _tendered != null && _tendered! > _total ? round2(_tendered! - _total) : 0;
   int get _pointsToUse => (int.tryParse(_pointsC.text) ?? 0).clamp(0, _points);
   double get _pointsValue => Loyalty.pointsValue(_pointsToUse);
   double get _cashPart => double.tryParse(_cash.text) ?? 0;
+
+  /// تحذير الدفع الناقص — المدفوع والمطلوب والفرق، مع خيار المتابعة
+  /// رغم ذلك أو الرجوع لتعديل المبلغ.
+  Future<bool> _warnUnderpayment(double tendered) async {
+    final shortfall = _total - tendered;
+    return confirmDialog(
+      context,
+      'المبلغ المدفوع أقل من المبلغ المطلوب',
+      'المدفوع: ${egp(tendered)} — المطلوب: ${egp(_total)} — المتبقي: ${egp(shortfall)}.\nالفاتورة ستُسجَّل بالمدفوع فقط، والجلسة تنتهي.',
+      ok: 'متابعة رغم ذلك',
+    );
+  }
+
+  /// حوار الباقي عند الدفع الزائد (v1.3.3): يعرض المبلغ وزرين —
+  /// إضافة الباقي إلى محفظة العميل (أخضر) أو تسليمه نقدًا (زجاجي).
+  /// كل زر بصياغة مهنية مكتفية بذاتها، بلا شرح تحته.
+  Future<String?> _askChangeAction({required double total, required double tendered, required double change, required bool hasCustomer}) {
+    return showGlassDialog<String>(
+      context,
+      builder: (c) => DialogShell(
+        title: 'باقي مستحق للعميل',
+        width: 480,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            'إجمالي الفاتورة ${egp(total)}، والمبلغ المدفوع نقدًا ${egp(tendered)}، والباقي المستحق للعميل ${egp(change)}.',
+            style: T.body,
+          ),
+          const SizedBox(height: 8),
+          Text('اختر كيفية التعامل مع الباقي:', style: T.small),
+          if (!hasCustomer) ...[
+            const SizedBox(height: 8),
+            Text('لا يوجد عميل مسجل على الجلسة، لذلك لا يمكن إضافة الباقي إلى محفظة.',
+                style: T.small.copyWith(color: C.amber)),
+          ],
+          const SizedBox(height: 20),
+          PHButton('إضافة الباقي إلى محفظة العميل',
+              kind: BtnKind.success, expand: true, onTap: hasCustomer ? () => Navigator.pop(c, 'wallet') : null),
+          const SizedBox(height: 10),
+          PHButton('تسليم الباقي نقدًا للعميل', kind: BtnKind.soft, expand: true, onTap: () => Navigator.pop(c, 'cash')),
+        ]),
+      ),
+    );
+  }
 
   Future<void> _pay() async {
     final user = ref.read(currentUserProvider)!;
@@ -592,6 +652,8 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
       if (_disc > 0 && _reason.text.trim().isEmpty) throw Exception('اكتب سبب الخصم');
       var method = _method;
       var pts = 0;
+      String? changeAction;
+      double? tendered;
       if (_total == 0) {
         method = 'free';
       } else if (method == 'points') {
@@ -601,6 +663,31 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         }
       } else if (method == 'mixed') {
         pts = _pointsToUse;
+      } else if (method == 'cash') {
+        // المبلغ المقدَّم نقدًا (v1.3.3): الحقل الفارغ = دفع الإجمالي بالضبط.
+        if (_cash.text.trim().isNotEmpty) {
+          tendered = _tendered;
+          if (tendered == null) throw Exception('المبلغ المدفوع غير صالح');
+          if (tendered < _total) {
+            final proceed = await _warnUnderpayment(tendered);
+            if (!proceed) {
+              if (mounted) setState(() => _busy = false);
+              return;
+            }
+          } else if (tendered > _total) {
+            final choice = await _askChangeAction(
+              total: _total,
+              tendered: tendered,
+              change: tendered - _total,
+              hasCustomer: _s?['customer_id'] != null,
+            );
+            if (choice == null) {
+              if (mounted) setState(() => _busy = false);
+              return;
+            }
+            changeAction = choice;
+          }
+        }
       }
       final id = await SessionRepo.checkout(
         sessionId: widget.sessionId,
@@ -611,11 +698,17 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         discountReason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
         cashPart: _cashPart,
         pointsUsed: pts,
+        chargeOvertime: _chargeOvertime,
+        tendered: tendered,
+        changeAction: changeAction,
       );
       bump(ref);
       if (mounted) setState(() {
         _invoiceId = id;
         _pointsUsed = pts;
+        _tenderedUsed = tendered;
+        _changeDueUsed = tendered != null && tendered > _total ? round2(tendered - _total) : 0;
+        _changeActionUsed = changeAction;
       });
     } catch (e) {
       setState(() {
@@ -627,10 +720,15 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
 
   Future<void> _print() async {
     final rows = <List<Object?>>[
-      ['وقت اللعب', '${fmtMinutes(toI(_s?['billed_minutes']))}', egp(_play)],
+      ['وقت اللعب', '${fmtMinutes(toI(_s?['billed_minutes']))}', egp(_playCharged)],
+      if (_hasOvertime)
+        ['وقت إضافي', '${fmtMinutes(_overtimeMinutes)}${_chargeOvertime ? '' : ' (معفى)'}', egp(_overtimeAmount)],
       for (final i in _items) [i['name'], 'x${num2(toD(i['qty']))}', egp(toD(i['price']) * toD(i['qty']))],
       if (_disc > 0) ['خصم', _reason.text, '- ${egp(_disc)}'],
       ['الإجمالي', '', egp(_total)],
+      if (_tenderedUsed != null) ['المقدَّم', '', egp(_tenderedUsed!)],
+      if (_changeDueUsed > 0)
+        ['الباقي للعميل', _changeActionUsed == 'wallet' ? 'أُضيف إلى المحفظة' : 'سُلِّم نقدًا', egp(_changeDueUsed)],
     ];
     final path = await ExportService.printable('فاتورة #$_invoiceId', ['البند', 'التفاصيل', 'المبلغ'], rows,
         subtitle: '${Settings.get('shop_name')} — ${fmtDateTime(DateTime.now().millisecondsSinceEpoch)}');
@@ -679,6 +777,24 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
             const SizedBox(height: 8),
             Text('منها بالنقاط: $_pointsUsed نقطة (= ${egp(Loyalty.pointsValue(_pointsUsed))})', style: T.small.copyWith(color: C.amber)),
           ],
+          if (_hasOvertime && !_chargeOvertime) ...[
+            const SizedBox(height: 8),
+            Text('الوقت الإضافي (${fmtMinutes(_overtimeMinutes)}) — معفى', style: T.small.copyWith(color: C.amber)),
+          ],
+          if (_changeDueUsed > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              _changeActionUsed == 'wallet'
+                  ? 'الباقي ${egp(_changeDueUsed)} أُضيف إلى محفظة العميل'
+                  : 'الباقي ${egp(_changeDueUsed)} سُلِّم نقدًا للعميل',
+              style: T.small.copyWith(color: C.green),
+            ),
+          ],
+          if (_tenderedUsed != null && _tenderedUsed! < _total) ...[
+            const SizedBox(height: 8),
+            Text('المقدَّم ${egp(_tenderedUsed!)} — المتبقي ${egp(_total - _tenderedUsed!)}',
+                style: T.small.copyWith(color: C.amber)),
+          ],
         ]),
         actions: [
           PHButton('طباعة', icon: Icons.print_rounded, kind: BtnKind.soft, onTap: _print),
@@ -692,7 +808,26 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
       subtitle: '${_s!['partition_name']}${_s!['customer_name'] != null ? ' · ${_s!['customer_name']}' : ''}',
       width: 540,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        KV('وقت اللعب (${fmtMinutes(toI(_s!['billed_minutes']))})', Text(egp(_play), style: T.num(16, w: FontWeight.w700))),
+        if (_hasOvertime) ...[
+          KV('وقت اللعب الأساسي (${fmtMinutes(toI(_s!['planned_minutes']))})',
+              Text(egp(_basePlay), style: T.num(16, w: FontWeight.w600))),
+          KV(
+              'وقت إضافي (${fmtMinutes(_overtimeMinutes)} = ${Pricing.overtimeBlocks(_overtimeMinutes)} × ${egp(Pricing.overtimeBlockPiasters(toD(_s!['hourly_snapshot'])) / 100)})',
+              Text(egp(_overtimeAmount), style: T.num(16, w: FontWeight.w600))),
+          const SizedBox(height: 10),
+          Row(children: [
+            Checkbox(
+              value: _chargeOvertime,
+              activeColor: C.electric,
+              onChanged: (v) => setState(() => _chargeOvertime = v ?? true),
+            ),
+            const SizedBox(width: 4),
+            Expanded(child: Text('تحصيل الوقت الإضافي', style: T.body)),
+          ]),
+          Text('إلغاء التحديد يعفي العميل من الوقت الإضافي — يُسجَّل الإعفاء في الفاتورة وسجل التدقيق.',
+              style: T.tiny),
+        ] else
+          KV('وقت اللعب (${fmtMinutes(toI(_s!['billed_minutes']))})', Text(egp(_play), style: T.num(16, w: FontWeight.w700))),
         for (final i in _items)
           KV('${i['name']} × ${num2(toD(i['qty']))}', Text(egp(toD(i['price']) * toD(i['qty'])), style: T.num(16, w: FontWeight.w600))),
         if (Perm.discount(user.role)) ...[
@@ -724,6 +859,19 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
                     _pointsC.text = '${Loyalty.pointsNeeded(_total).clamp(0, _points)}';
                   })),
           ]),
+          if (_method == 'cash') ...[
+            const SizedBox(height: 12),
+            PHField(controller: _cash, label: 'المبلغ المدفوع نقدًا (ج.م)', number: true, onChanged: (_) => setState(() {})),
+            if (_tendered != null) ...[
+              const SizedBox(height: 8),
+              if (_tendered! > _total)
+                Text('الباقي للعميل: ${egp(_changeDue)} — ستختار عند التأكيد: إضافته إلى محفظة العميل أو تسليمه نقدًا.',
+                    style: T.small.copyWith(color: C.green))
+              else if (_tendered! < _total)
+                Text('المبلغ أقل من المطلوب بمقدار ${egp(_total - _tendered!)} — سيظهر تحذير عند التأكيد.',
+                    style: T.small.copyWith(color: C.amber)),
+            ],
+          ],
           if (_method == 'mixed') ...[
             const SizedBox(height: 12),
             PHField(controller: _cash, label: 'المبلغ النقدي (والباقي إلكتروني)', number: true, onChanged: (_) => setState(() {})),

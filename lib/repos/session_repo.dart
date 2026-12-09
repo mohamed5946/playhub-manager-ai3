@@ -229,11 +229,25 @@ class SessionRepo {
       var billed = Pricing.billedMinutes(secs, policy);
       double amount;
       var pkgUsed = 0;
+      var overtimeMinutes = 0;
+      var overtimeAmount = 0.0;
       switch (s['type']) {
         case SType.fixed:
+          // الوقت الإضافي (v1.3.3، القسم 7.3): الأساسي = المدة المخططة بسعر
+          // الساعة، وأي دقيقة زيادة تُحسب في بلوكات 15 دقيقة مبدوءة.
+          // الدقائق الكاملة الفعلية هي الأساس — خطوة تقريب السياسة لا تؤثر هنا.
           final planned = toI(s['planned_minutes']);
-          if (planned > billed) billed = planned;
-          amount = Pricing.playAmount(billed, hourly, PricingPolicy(rounding: 'minute'));
+          final elapsedMin = secs ~/ 60;
+          final base = Pricing.playAmount(planned, hourly, PricingPolicy(rounding: 'minute'));
+          if (elapsedMin > planned) {
+            overtimeMinutes = elapsedMin - planned;
+            overtimeAmount = Pricing.overtimeAmount(overtimeMinutes: overtimeMinutes, hourlyEgp: hourly);
+            amount = base + overtimeAmount;
+            billed = elapsedMin;
+          } else {
+            amount = base;
+            billed = planned;
+          }
           break;
         case SType.package:
           final cp = await t.query('customer_packages', where: 'id = ?', whereArgs: [s['customer_package_id']]);
@@ -260,6 +274,9 @@ class SessionRepo {
           'play_amount': amount,
           'billed_minutes': billed,
           'package_minutes_used': pkgUsed,
+          'overtime_minutes': overtimeMinutes,
+          'overtime_amount': overtimeAmount,
+          'overtime_charged': 1,
         },
         where: 'id = ?',
         whereArgs: [id],
@@ -352,20 +369,37 @@ class SessionRepo {
     String? discountReason,
     double cashPart = 0,
     int pointsUsed = 0,
+    // v1.3.3: اختيار تحصيل الوقت الإضافي أو الإعفاء منه (الافتراضي تحصيل)،
+    // والمبلغ المقدَّم نقدًا + كيفية التعامل مع الباقي ('wallet' | 'cash').
+    bool chargeOvertime = true,
+    double? tendered,
+    String? changeAction,
   }) async {
     final shift = await ShiftRepo.openShiftFor(userId);
     if (shift == null) throw Exception('افتح وردية أولًا من شاشة الورديات قبل تسجيل الدفع');
     late int invoiceId;
+    var waivedMinutes = 0;
+    var waivedOvertime = 0.0;
+    var changeToWallet = 0.0;
     await AppDb.db.transaction((t) async {
       final rs = await t.query('sessions', where: 'id = ?', whereArgs: [sessionId], limit: 1);
       if (rs.isEmpty) throw Exception('الجلسة غير موجودة');
       final s = rs.first;
       if (s['status'] != 'ended') throw Exception('أنهِ الجلسة أولًا');
       final play = toD(s['play_amount']);
+      final overtimeMinutes = toI(s['overtime_minutes']);
+      final overtimeAmount = toD(s['overtime_amount']);
+      // الأساسي = المبلغ المحفوظ − الوقت الإضافي؛ اختيار التحصيل/الإعفاء
+      // يحدد ما يدخل في الإجمالي فعلًا.
+      final chargedPlay = play - overtimeAmount + (chargeOvertime ? overtimeAmount : 0);
       final ir = await t.rawQuery('SELECT IFNULL(SUM(price * qty),0) t FROM session_items WHERE session_id = ?', [sessionId]);
       final items = toD(ir.first['t']);
-      if (discount < 0 || discount > play + items) throw Exception('قيمة الخصم غير صحيحة');
-      final total = Pricing.invoiceTotal(play, items, discount);
+      if (discount < 0 || discount > chargedPlay + items) throw Exception('قيمة الخصم غير صحيحة');
+      final total = Pricing.invoiceTotal(chargedPlay, items, discount);
+      if (!chargeOvertime && overtimeAmount > 0) {
+        waivedMinutes = overtimeMinutes;
+        waivedOvertime = overtimeAmount;
+      }
 
       final custId = s['customer_id'];
       final pointsValue = Loyalty.pointsValue(pointsUsed);
@@ -376,9 +410,27 @@ class SessionRepo {
         if (pointsValue > total + 0.001) throw Exception('قيمة النقاط أكبر من إجمالي الفاتورة');
       }
       double cash = 0, elec = 0, bal = 0;
+      double? tenderedAmount;
+      var changeDue = 0.0;
+      var changeActionUsed = changeAction;
       switch (method) {
         case 'cash':
           cash = total;
+          if (tendered != null) {
+            tenderedAmount = tendered;
+            if (tendered > total) {
+              changeDue = round2(tendered - total);
+              if (changeAction == 'wallet') {
+                if (custId == null) throw Exception('إضافة الباقي إلى المحفظة تتطلب عميلًا مسجلًا');
+                cash = tendered; // كل النقدي يدخل الخزنة، والباقي يتحول رصيدًا للعميل
+              } else {
+                cash = total; // الباقي سُلِّم نقدًا للعميل
+                changeActionUsed = 'cash';
+              }
+            } else if (tendered < total) {
+              cash = tendered; // دفع ناقص — يُسجَّل بالمدفوع (الواجهة حذّرت الموظف أولًا)
+            }
+          }
           break;
         case 'electronic':
           elec = total;
@@ -427,7 +479,7 @@ class SessionRepo {
         'customer_id': custId,
         'user_id': userId,
         'shift_id': shift['id'],
-        'play_amount': play,
+        'play_amount': chargedPlay,
         'items_amount': items,
         'discount': discount,
         'discount_reason': discountReason,
@@ -438,13 +490,33 @@ class SessionRepo {
         'balance_amount': bal,
         'points_used': pointsUsed,
         'points_amount': pointsValue,
+        'overtime_minutes': overtimeMinutes,
+        'overtime_amount': overtimeAmount,
+        'overtime_charged': chargeOvertime ? 1 : 0,
+        'tendered': tenderedAmount,
+        'change_due': changeDue,
+        'change_action': changeDue > 0 ? changeActionUsed : null,
         'created_at': _now(),
       });
+      // الباقي إلى محفظة العميل: يتحول رصيدًا بعد إصدار الفاتورة.
+      if (changeDue > 0 && changeActionUsed == 'wallet') {
+        changeToWallet = changeDue;
+        await t.rawUpdate('UPDATE customers SET balance = balance + ? WHERE id = ?', [changeDue, custId]);
+        await t.insert('balance_tx', {
+          'customer_id': custId,
+          'amount': changeDue,
+          'kind': 'change',
+          'note': 'باقي فاتورة #$invoiceId',
+          'user_id': userId,
+          'ts': _now(),
+        });
+      }
       if (cash > 0) {
         await ShiftRepo.addMovement(shift['id'] as int, 'receipt', cash, userId,
             note: 'فاتورة #$invoiceId', invoiceId: invoiceId, ex: t);
       }
-      await t.update('sessions', {'status': 'paid'}, where: 'id = ?', whereArgs: [sessionId]);
+      await t.update('sessions', {'status': 'paid', 'overtime_charged': chargeOvertime ? 1 : 0},
+          where: 'id = ?', whereArgs: [sessionId]);
 
       if (custId != null) {
         final minutes = toI(s['billed_minutes']);
@@ -459,6 +531,12 @@ class SessionRepo {
     }
     if (pointsUsed > 0) {
       await Audit.log('دفع بالنقاط', entity: 'invoice:$invoiceId', after: {'points': pointsUsed, 'value': Loyalty.pointsValue(pointsUsed)});
+    }
+    if (waivedMinutes > 0) {
+      await Audit.log('إعفاء من الوقت الإضافي', entity: 'invoice:$invoiceId', after: {'minutes': waivedMinutes, 'amount': waivedOvertime});
+    }
+    if (changeToWallet > 0) {
+      await Audit.log('إضافة باقي إلى محفظة العميل', entity: 'invoice:$invoiceId', after: {'amount': changeToWallet});
     }
     return invoiceId;
   }

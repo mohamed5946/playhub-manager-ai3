@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -47,6 +47,26 @@ class AppDb {
             // v1.3.1: أيدي التحكم الخاصة بالجلسة (JSON لقائمة الأرقام التعريفية).
             await d.execute('ALTER TABLE sessions ADD COLUMN controller_ids TEXT');
           }
+          if (oldV < 4) {
+            // v1.3.3: وقت إضافي للجلسات محددة المدة + المقدَّم والباقي في الفواتير
+            // + رقم الموظف (PIN) + أكواد استعادة كلمة المرور.
+            await d.execute('ALTER TABLE sessions ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0');
+            await d.execute('ALTER TABLE sessions ADD COLUMN overtime_amount REAL NOT NULL DEFAULT 0');
+            await d.execute('ALTER TABLE sessions ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 1');
+            await d.execute('ALTER TABLE invoices ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0');
+            await d.execute('ALTER TABLE invoices ADD COLUMN overtime_amount REAL NOT NULL DEFAULT 0');
+            await d.execute('ALTER TABLE invoices ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 1');
+            await d.execute('ALTER TABLE invoices ADD COLUMN tendered REAL');
+            await d.execute('ALTER TABLE invoices ADD COLUMN change_due REAL NOT NULL DEFAULT 0');
+            await d.execute('ALTER TABLE invoices ADD COLUMN change_action TEXT');
+            await d.execute('ALTER TABLE users ADD COLUMN pin_hash TEXT');
+            await d.execute('''CREATE TABLE security_codes(
+              kind TEXT PRIMARY KEY,
+              code_hash TEXT,
+              failed_attempts INTEGER NOT NULL DEFAULT 0,
+              locked_until TEXT,
+              updated_at TEXT)''');
+          }
         },
       ),
     );
@@ -69,6 +89,7 @@ class AppDb {
       role TEXT NOT NULL,
       must_change INTEGER NOT NULL DEFAULT 1,
       active INTEGER NOT NULL DEFAULT 1,
+      pin_hash TEXT,
       created_at INTEGER NOT NULL)''',
     '''CREATE TABLE partitions(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -167,6 +188,9 @@ class AppDb {
       play_amount REAL,
       billed_minutes INTEGER,
       package_minutes_used INTEGER NOT NULL DEFAULT 0,
+      overtime_minutes INTEGER NOT NULL DEFAULT 0,
+      overtime_amount REAL NOT NULL DEFAULT 0,
+      overtime_charged INTEGER NOT NULL DEFAULT 1,
       status TEXT NOT NULL DEFAULT 'active',
       alerted INTEGER NOT NULL DEFAULT 0)''',
     // جلسة واحدة غير مسوّاة لكل Partition
@@ -196,6 +220,12 @@ class AppDb {
       balance_amount REAL NOT NULL DEFAULT 0,
       points_used INTEGER NOT NULL DEFAULT 0,
       points_amount REAL NOT NULL DEFAULT 0,
+      overtime_minutes INTEGER NOT NULL DEFAULT 0,
+      overtime_amount REAL NOT NULL DEFAULT 0,
+      overtime_charged INTEGER NOT NULL DEFAULT 1,
+      tendered REAL,
+      change_due REAL NOT NULL DEFAULT 0,
+      change_action TEXT,
       refunded REAL NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL)''',
     '''CREATE TABLE cash_movements(
@@ -276,6 +306,12 @@ class AppDb {
       level TEXT NOT NULL,
       area TEXT,
       message TEXT NOT NULL)''',
+    '''CREATE TABLE security_codes(
+      kind TEXT PRIMARY KEY,
+      code_hash TEXT,
+      failed_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      updated_at TEXT)''',
     '''CREATE INDEX idx_sessions_start ON sessions(start_ts)''',
     '''CREATE INDEX idx_invoices_created ON invoices(created_at)''',
     '''CREATE INDEX idx_audit_ts ON audit_log(ts)''',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app.dart';
 import '../../core/theme.dart';
@@ -7,6 +8,8 @@ import '../../data/audit.dart';
 import '../../data/settings.dart';
 import '../../repos/partition_repo.dart';
 import '../../services/auth_service.dart';
+import '../../services/password_service.dart';
+import '../../services/recovery_service.dart';
 import 'auth_scaffold.dart';
 
 /// الإعداد الأول لمرة واحدة: باسورد الأدمن ثم عدد الـ Partitions (القسمان 5.1 و 5.4)
@@ -22,10 +25,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   final _b = TextEditingController();
   final _shop = TextEditingController(text: 'PlayHub');
   final _price = TextEditingController(text: '30');
+  final _mainCode = TextEditingController();
   int _count = 4;
   String? _error;
   int _shake = 0;
   bool _busy = false;
+
+  /// الكود المتغيّر للاستعادة — يُولَّد مرة واحدة عند دخول الخطوة
+  /// الأخيرة، ويُعرض فيها فقط؛ بصمته فقط هي ما يُحفظ عند الإنهاء.
+  String? _variableCode;
 
   @override
   void dispose() {
@@ -33,6 +41,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     _b.dispose();
     _shop.dispose();
     _price.dispose();
+    _mainCode.dispose();
     super.dispose();
   }
 
@@ -45,6 +54,23 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     if (_step == 0) {
       final e = AuthService.validateNew(_a.text, _b.text);
       if (e != null) return _err(e);
+    }
+    if (_step == 2) {
+      final price = double.tryParse(_price.text);
+      if (price == null || price <= 0) return _err('اكتب سعر ساعة صحيحًا');
+      if (_shop.text.trim().isEmpty) return _err('اكتب اسم المحل');
+      // دخول خطوة الأكواد يولّد الكود المتغيّر مرة واحدة — يُعرض
+      // هنا فقط، ولن يظهر مرة أخرى بعد الإنهاء.
+      _variableCode ??= RecoveryService.generateVariableCode();
+    }
+    if (_step == 3) {
+      final main = _mainCode.text.trim();
+      if (main.isNotEmpty &&
+          RecoveryService.normalizeCode(main).length < RecoveryService.minMainCodeLength) {
+        return _err('الكود الرئيسي يجب ألا يقل عن ${RecoveryService.minMainCodeLength} أحرف أو أرقام');
+      }
+      _finish();
+      return;
     }
     setState(() {
       _error = null;
@@ -64,6 +90,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       // حساب دخول المالك اليومي (admin) — يمكن تغيير كلمته من شاشة الموظفين
       await AuthService.createUser('admin', _a.text, 'admin', mustChange: false);
       await PartitionRepo.createInitial(_count);
+      // أكواد الاستعادة (v1.3.3): البصمات فقط تُحفظ — النصوص لا تُسجَّل أبدًا.
+      if (_variableCode != null) {
+        await RecoveryService.storeVariableCodeHash(
+            await PasswordService.hash(RecoveryService.normalizeCode(_variableCode!)));
+      }
+      final main = _mainCode.text.trim();
+      if (main.isNotEmpty) {
+        await RecoveryService.setMainCode(main);
+      }
       await Audit.log('إعداد أول تشغيل', entity: 'system', after: {'partitions': _count});
       await Settings.set('setup_done', '1');
       if (mounted) ref.read(setupDoneProvider.notifier).state = true;
@@ -75,11 +110,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['كلمة مرور المالك', 'عدد الأجهزة', 'بيانات المحل'];
+    final titles = ['كلمة مرور المالك', 'عدد الأجهزة', 'بيانات المحل', 'أكواد استعادة كلمة المرور'];
     final subs = [
       'هذه الكلمة هي مفتاح الإعدادات: المنتجات والأسعار والأجهزة. لن تُعرض مرة أخرى.',
       'كل Partition = غرفة بها جهاز PlayStation واحد. تقدر تضيف المزيد في أي وقت من الإعدادات.',
       'اسم المحل يظهر على الفواتير، وسعر الساعة هو السعر الفردي الأساسي.',
+      'لو نسيت كلمة مرور المالك، هذان الكودان هما طريق الاستعادة الوحيد من داخل البرنامج — احفظهما الآن.',
     ];
     return AuthScaffold(
       title: titles[_step],
@@ -119,11 +155,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             ],
             Expanded(
               child: PHButton(
-                _step == 2 ? (_busy ? 'جارٍ التجهيز...' : 'ابدأ الاستخدام') : 'التالي',
-                icon: _step == 2 ? Icons.rocket_launch_rounded : Icons.arrow_back_rounded,
+                _step == 3 ? (_busy ? 'جارٍ التجهيز...' : 'ابدأ الاستخدام') : 'التالي',
+                icon: _step == 3 ? Icons.rocket_launch_rounded : Icons.arrow_back_rounded,
                 big: true,
                 expand: true,
-                onTap: _busy ? null : (_step == 2 ? _finish : _next),
+                onTap: _busy ? null : _next,
               ),
             ),
           ]),
@@ -133,7 +169,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
   Widget _dots() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,
@@ -177,11 +213,45 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           const SizedBox(height: 10),
           Text('= $_count ${_count == 1 ? 'غرفة' : 'غرف'} و $_count ${_count == 1 ? 'جهاز' : 'أجهزة'} PS4 (الافتراضي 4)', style: T.small),
         ]);
-      default:
+      case 2:
         return Column(children: [
           PHField(controller: _shop, label: 'اسم المحل', icon: Icons.storefront_rounded),
           const SizedBox(height: 14),
           PHField(controller: _price, label: 'سعر الساعة الفردي (ج.م)', icon: Icons.payments_rounded, number: true),
+        ]);
+      default:
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('الكود المتغيّر — يُعرض مرة واحدة فقط', style: T.label),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: C.cyan.withOpacity(.4)),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: SelectableText(
+                  _variableCode ?? '',
+                  key: const Key('setup-variable-recovery-code'),
+                  textAlign: TextAlign.center,
+                  style: T.num(17, w: FontWeight.w800),
+                ),
+              ),
+              IconBtn(Icons.copy_rounded, tooltip: 'نسخ الكود', onTap: () async {
+                await Clipboard.setData(ClipboardData(text: _variableCode ?? ''));
+                if (context.mounted) toast(context, 'تم نسخ الكود');
+              }),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Text('يُستخدم مرة واحدة ثم يُستبدل بكود جديد — احفظه في مكان آمن.', style: T.tiny),
+          const SizedBox(height: 16),
+          PHField(controller: _mainCode, label: 'الكود الرئيسي (اختياري — تكتبه أنت)',
+              hint: '8 أحرف أو أرقام على الأقل', icon: Icons.vpn_key_rounded),
+          const SizedBox(height: 8),
+          Text('يبقى صالحًا بعد كل استخدام. اتركه فارغًا إن لم ترد كودًا رئيسيًا الآن.', style: T.tiny),
         ]);
     }
   }

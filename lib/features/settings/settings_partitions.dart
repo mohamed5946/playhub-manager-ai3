@@ -280,37 +280,65 @@ class _ControllersAssignmentState extends ConsumerState<_ControllersAssignment> 
             Text('لا توجد أيدي تحكم مسجلة بعد — أضف الدراعات ثم عيّنها للوحدات.',
                 style: T.small.copyWith(color: C.amber))
           else
-            PHTable(
-              flex: const [1.1, 1.5, 1, 1.5],
-              headers: const ['رقم الدراع', 'الوحدة', 'الحالة', 'ملاحظات'],
-              rows: [
-                for (final k in list)
-                  [
-                    Text(MaintenanceRepo.controllerLabel(k['code']),
-                        style: T.body.copyWith(fontWeight: FontWeight.w700)),
-                    // مضغوط (v1.3.2): زرار «الوحدة» الكامل كان أعرض من عموده
-                    // ويدخل على خانة «الحالة» — النسخة المضغوطة بارتفاع 40
-                    // وبلا label تبقى داخل عمودها دون مضايقة النص.
-                    PHDropdown<int?>(
-                      label: 'الوحدة',
-                      compact: true,
-                      value: k['partition_id'] as int?,
-                      items: [
-                        const DropdownMenuItem<int?>(value: null, child: Text('احتياطي — بدون وحدة')),
-                        for (final p in live)
-                          DropdownMenuItem<int?>(value: p['id'] as int, child: Text('${p['name']}')),
+            Builder(builder: (context) {
+              // احتياطي (v1.3.3): الدراعات غير المعيّنة لأي وحدة فئة مستقلة —
+              // لا تُسلَّم تلقائيًا مع الجلسات أبدًا، وتُختار يدويًا فقط.
+              final assigned = [for (final k in list) if (k['partition_id'] != null) k];
+              final spares = [for (final k in list) if (k['partition_id'] == null) k];
+              List<List<Widget>> rowsFor(List<Map<String, Object?>> items) => [
+                    for (final k in items)
+                      [
+                        Text(MaintenanceRepo.controllerLabel(k['code']),
+                            style: T.body.copyWith(fontWeight: FontWeight.w700)),
+                        // مضغوط على قد المحتوى (v1.3.3): داخل Row حتى لا يملأ
+                        // الخلية، فيبقى فراغ واضح بينه وبين خانة «الحالة».
+                        Row(children: [
+                          PHDropdown<int?>(
+                            label: 'الوحدة',
+                            compact: true,
+                            value: k['partition_id'] as int?,
+                            items: [
+                              const DropdownMenuItem<int?>(value: null, child: Text('احتياطي — بدون وحدة')),
+                              for (final p in live)
+                                DropdownMenuItem<int?>(value: p['id'] as int, child: Text('${p['name']}')),
+                            ],
+                            onChanged: (v) async {
+                              await MaintenanceRepo.setAssignment(k['id'] as int, v);
+                              bump(ref);
+                            },
+                          ),
+                        ]),
+                        StatusPill(k['status'] == 'ok' ? 'سليمة' : 'تحتاج صيانة',
+                            k['status'] == 'ok' ? C.green : C.red),
+                        Text('${k['notes'] ?? ''}', style: T.small),
                       ],
-                      onChanged: (v) async {
-                        await MaintenanceRepo.setAssignment(k['id'] as int, v);
-                        bump(ref);
-                      },
-                    ),
-                    StatusPill(k['status'] == 'ok' ? 'سليمة' : 'تحتاج صيانة',
-                        k['status'] == 'ok' ? C.green : C.red),
-                    Text('${k['notes'] ?? ''}', style: T.small),
-                  ],
-              ],
-            ),
+                  ];
+              Widget tableFor(List<Map<String, Object?>> items) => PHTable(
+                    flex: const [1.1, 1.2, 1, 1.8],
+                    headers: const ['رقم الدراع', 'الوحدة', 'الحالة', 'ملاحظات'],
+                    rows: rowsFor(items),
+                  );
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (assigned.isNotEmpty) ...[
+                  Text('الأيدي المعيّنة للوحدات', style: T.label),
+                  const SizedBox(height: 8),
+                  tableFor(assigned),
+                  const SizedBox(height: 20),
+                ],
+                Text('احتياطي', style: T.h3),
+                const SizedBox(height: 4),
+                Text(
+                  'أيدي تحكم غير معيّنة لأي وحدة — لا تُسلَّم تلقائيًا مع الجلسات، وتُختار يدويًا فقط (مثلًا كبديل عند الاستبدال).',
+                  style: T.small,
+                ),
+                const SizedBox(height: 8),
+                if (spares.isEmpty)
+                  Text('لا توجد أيدي احتياطية حاليًا — الدراع الجديد يُضاف احتياطيًا حتى تُعيَّن له وحدة.',
+                      style: T.small.copyWith(color: C.text2))
+                else
+                  tableFor(spares),
+              ]);
+            }),
         ]);
       },
     );

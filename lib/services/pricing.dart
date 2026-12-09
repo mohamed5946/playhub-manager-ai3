@@ -77,6 +77,28 @@ class Pricing {
     return (a * 100).roundToDouble() / 100;
   }
 
+  // ===== الوقت الإضافي للجلسات محددة المدة (v1.3.3، القسم 7.3) =====
+  /// عدد بلوكات الـ 15 دقيقة المبدوءة في الوقت الإضافي: أي دقيقة زيادة
+  /// تفتح بلوكًا كاملًا (1–15 دقيقة = بلوك واحد، 16–30 = بلوكان).
+  static int overtimeBlocks(int overtimeMinutes) =>
+      overtimeMinutes <= 0 ? 0 : (overtimeMinutes + 14) ~/ 15;
+
+  /// سعر بلوك الـ 15 دقيقة بالقروش: ربع سعر الساعة، مرفوعًا لأقرب جنيه.
+  /// الحساب كله بالقروش الصحيحة — لا كسور ولا تقريب عشري.
+  static int overtimeBlockPiasters(double hourlyEgp) {
+    final hourlyPiasters = (hourlyEgp * 100).round();
+    final block = (hourlyPiasters + 3) ~/ 4; // قسمة سقفية على 4
+    return ((block + 99) ~/ 100) * 100; // سقف لأقرب 100 قرش (جنيه)
+  }
+
+  /// مبلغ الوقت الإضافي بالقروش: بلوكات × سعر البلوك.
+  static int overtimePiasters({required int overtimeMinutes, required double hourlyEgp}) =>
+      overtimeBlocks(overtimeMinutes) * overtimeBlockPiasters(hourlyEgp);
+
+  /// مبلغ الوقت الإضافي بالجنيه.
+  static double overtimeAmount({required int overtimeMinutes, required double hourlyEgp}) =>
+      overtimePiasters(overtimeMinutes: overtimeMinutes, hourlyEgp: hourlyEgp) / 100;
+
   /// إجمالي الفاتورة = الأساسي + المنتجات − الخصم (لا يقل عن صفر).
   static double invoiceTotal(double play, double items, double discount) {
     final t = play + items - discount;

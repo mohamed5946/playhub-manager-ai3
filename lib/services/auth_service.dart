@@ -4,8 +4,11 @@ import 'package:crypto/crypto.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
+import 'password_service.dart';
 
 const kMinPasswordLength = 4;
+const kMinPinLength = 4;
+const kMaxPinLength = 6;
 
 class AuthUser {
   final int id;
@@ -17,7 +20,7 @@ class AuthUser {
   AuthUser copyWith({bool? mustChange}) => AuthUser(id, username, role, mustChange ?? this.mustChange);
 }
 
-enum LoginStatus { ok, badCredentials, inactive }
+enum LoginStatus { ok, badCredentials, inactive, noPin }
 
 class LoginResult {
   final LoginStatus status;
@@ -70,6 +73,53 @@ class AuthService {
       LoginStatus.ok,
       AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1),
     );
+  }
+
+  // ===== الدخول برقم الموظف (PIN) — v1.3.3، القسم 4.4 =====
+  /// رقم الموظف: 4–6 أرقام، يضبطه الأدمن لكل موظف، ويُحفظ بصمة Argon2id فقط.
+  static String? validatePin(String pin) {
+    if (pin.length < kMinPinLength || pin.length > kMaxPinLength) {
+      return 'رقم الموظف من $kMinPinLength إلى $kMaxPinLength أرقام';
+    }
+    if (!RegExp(r'^[0-9]+$').hasMatch(pin)) return 'رقم الموظف أرقام فقط';
+    return null;
+  }
+
+  static Future<LoginResult> loginWithPin(String username, String pin) async {
+    final rows = await AppDb.db.query('users', where: 'username = ?', whereArgs: [username.trim()], limit: 1);
+    if (rows.isEmpty) return const LoginResult(LoginStatus.badCredentials);
+    final u = rows.first;
+    if ((u['active'] as int) == 0) return const LoginResult(LoginStatus.inactive);
+    final stored = u['pin_hash'] as String?;
+    if (stored == null) return const LoginResult(LoginStatus.noPin);
+    if (!await PasswordService.verify(pin, stored)) {
+      await Diag.warn('auth', 'محاولة دخول برقم موظف فاشلة');
+      return const LoginResult(LoginStatus.badCredentials);
+    }
+    return LoginResult(
+      LoginStatus.ok,
+      AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1),
+    );
+  }
+
+  /// يضبط الأدمن رقم موظف لحساب (أو يغيّره) — يُحفظ بصمة فقط.
+  static Future<void> setPin(int userId, String pin) async {
+    final err = validatePin(pin);
+    if (err != null) throw Exception(err);
+    final hash = await PasswordService.hash(pin);
+    await AppDb.db.update('users', {'pin_hash': hash}, where: 'id = ?', whereArgs: [userId]);
+    await Audit.log('تعيين رقم موظف (PIN)', entity: 'user:$userId');
+  }
+
+  /// يزيل الأدمن رقم الموظف من حساب.
+  static Future<void> clearPin(int userId) async {
+    await AppDb.db.update('users', {'pin_hash': null}, where: 'id = ?', whereArgs: [userId]);
+    await Audit.log('إزالة رقم موظف (PIN)', entity: 'user:$userId');
+  }
+
+  static Future<bool> hasPin(int userId) async {
+    final rows = await AppDb.db.query('users', columns: ['pin_hash'], where: 'id = ?', whereArgs: [userId], limit: 1);
+    return rows.isNotEmpty && rows.first['pin_hash'] != null;
   }
 
   static Future<int> createUser(String username, String password, String role, {bool mustChange = true}) async {

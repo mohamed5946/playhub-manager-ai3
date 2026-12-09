@@ -15,9 +15,14 @@ double liveAmount(Map<String, Object?> s, int now) {
   var billed = Pricing.billedMinutes(secs, policy);
   switch (s['type']) {
     case SType.fixed:
+      // مثل end(): الأساسي = المدة المخططة، وأي زيادة بلوكات 15 دقيقة.
       final planned = toI(s['planned_minutes']);
-      if (planned > billed) billed = planned;
-      return Pricing.playAmount(billed, hourly, const PricingPolicy());
+      final elapsedMin = secs ~/ 60;
+      final base = Pricing.playAmount(planned, hourly, const PricingPolicy());
+      if (elapsedMin > planned) {
+        return base + Pricing.overtimeAmount(overtimeMinutes: elapsedMin - planned, hourlyEgp: hourly);
+      }
+      return base;
     case SType.package:
       return 0;
     default:
