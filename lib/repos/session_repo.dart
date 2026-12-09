@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../core/format.dart';
 import '../data/audit.dart';
@@ -5,6 +7,7 @@ import '../data/database.dart';
 import '../data/settings.dart';
 import '../services/loyalty.dart';
 import '../services/pricing.dart';
+import 'maintenance_repo.dart';
 import 'partition_repo.dart';
 import 'shift_repo.dart';
 
@@ -115,6 +118,7 @@ class SessionRepo {
     int? plannedMinutes,
     int? customerId,
     int? customerPackageId,
+    List<int>? controllerIds,
   }) async {
     final p = await PartitionRepo.byId(partitionId);
     if (p == null || p['archived'] == 1) throw Exception('الوحدة غير موجودة');
@@ -144,11 +148,29 @@ class SessionRepo {
     final hourly = hourlyFor(p, players);
     final shift = await ShiftRepo.openShiftFor(userId);
 
+    // أيدي التحكم (v1.3.1): المختارة في النافذة، وإلا الافتراضية المعيّنة للوحدة.
+    // المختارة المعطّلة مرفوضة — لا تُسلَّم يد تحتاج صيانة.
+    var ctrlIds = (controllerIds ?? const []).where((e) => e > 0).toList();
+    if (ctrlIds.isEmpty) {
+      final defaults = await MaintenanceRepo.controllersForPartition(partitionId);
+      ctrlIds = [for (final c in defaults.take(2)) c['id'] as int];
+    } else {
+      final rows = await AppDb.db.query(
+          'controllers', where: 'id IN (${ctrlIds.map((_) => '?').join(',')})', whereArgs: ctrlIds);
+      final byId = {for (final r in rows) r['id'] as int: r};
+      for (final id in ctrlIds) {
+        final row = byId[id];
+        if (row == null) throw Exception('يد التحكم غير موجودة');
+        if (row['status'] != 'ok') throw Exception('يد التحكم ${row['code']} تحتاج صيانة — اختر بديلة سليمة');
+      }
+    }
+
     final id = await AppDb.db.insert('sessions', {
       'partition_id': partitionId,
       'type': type,
       'customer_id': customerId,
       'customer_package_id': customerPackageId,
+      'controller_ids': jsonEncode(ctrlIds),
       'user_id': userId,
       'shift_id': shift?['id'],
       'players': players,

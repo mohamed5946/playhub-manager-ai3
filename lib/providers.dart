@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/audit.dart';
 import 'repos/customer_repo.dart';
+import 'repos/maintenance_repo.dart';
 import 'repos/partition_repo.dart';
 import 'repos/product_repo.dart';
 import 'repos/session_repo.dart';
@@ -49,6 +50,12 @@ final lowStockProvider = FutureProvider<List<Map<String, Object?>>>((ref) {
 final customersProvider = FutureProvider<List<Map<String, Object?>>>((ref) {
   ref.watch(revisionProvider);
   return CustomerRepo.all();
+});
+
+/// أيدي التحكم بترقيمها ووحداتها وحالتها (v1.3.1: مستطيلات الدراعات في بطاقة الجلسة).
+final controllersProvider = FutureProvider<List<Map<String, Object?>>>((ref) {
+  ref.watch(revisionProvider);
+  return MaintenanceRepo.controllers();
 });
 
 final myShiftProvider = FutureProvider<Map<String, Object?>?>((ref) {

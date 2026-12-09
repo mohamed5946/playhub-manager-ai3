@@ -64,16 +64,18 @@ class PHButton extends StatelessWidget {
           Color fg = C.text;
           switch (kind) {
             case BtnKind.primary:
+              // لون موحّد (v1.3.1): التدرّج كان يظهر بلونين على الأزرار العريضة.
               deco = BoxDecoration(
-                gradient: C.brand,
+                color: C.blue,
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
                 boxShadow: [BoxShadow(color: C.cyan.withOpacity(hover ? .45 : .25), blurRadius: hover ? 26 : 18, offset: const Offset(0, 8))],
               );
               fg = const Color(0xFF02101F);
               break;
             case BtnKind.success:
+              // لون موحّد (v1.3.1): التدرّج الأخضر كان يظهر بلونين على الأزرار العريضة.
               deco = BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF2EE6A8), Color(0xFF12B886)]),
+                color: C.green,
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
                 boxShadow: [BoxShadow(color: C.green.withOpacity(hover ? .4 : .22), blurRadius: 20, offset: const Offset(0, 8))],
               );

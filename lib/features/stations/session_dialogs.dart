@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../repos/customer_repo.dart';
+import '../../repos/maintenance_repo.dart';
 import '../../repos/product_repo.dart';
 import '../../repos/session_repo.dart';
 import '../../services/export_service.dart';
@@ -66,9 +67,40 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
   int? _customerId;
   int? _cpId;
   List<Map<String, Object?>> _cps = [];
+  List<Map<String, Object?>> _allCtrls = [];
+  List<int?> _slotCtrls = [];
+  bool _ctrlsLoaded = false;
   String? _error;
   bool _busy = false;
   final _custom = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadControllers();
+  }
+
+  /// أيدي التحكم الافتراضية للوحدة محددة مسبقًا — تركها كما هي يعني المتابعة
+  /// بها بضغطة واحدة، وتبديلها اختياري (v1.3.1).
+  Future<void> _loadControllers() async {
+    try {
+      final all = await MaintenanceRepo.controllers();
+      final defaults = await MaintenanceRepo.controllersForPartition(widget.partition['id'] as int);
+      if (!mounted) return;
+      setState(() {
+        _allCtrls = all;
+        _slotCtrls = [for (final c in defaults.take(2)) c['id'] as int];
+        _ctrlsLoaded = true;
+      });
+    } catch (e) {
+      // فشل التحميل لا يوقف بدء الجلسة — تُستخدم الافتراضية من الخادم.
+      if (!mounted) return;
+      setState(() {
+        _ctrlsLoaded = true;
+        _error = 'تعذر تحميل أيدي التحكم: ${e.toString().replaceFirst('Exception: ', '')}';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -147,6 +179,7 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
         plannedMinutes: _type == SType.fixed ? mins : null,
         customerId: _customerId,
         customerPackageId: _type == SType.package ? _cpId : null,
+        controllerIds: _slotCtrls.whereType<int>().toList(),
       );
       bump(ref);
       if (mounted) Navigator.pop(context);
@@ -241,6 +274,35 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
               onChanged: (v) => setState(() => _cpId = v),
             ),
         ],
+        const SizedBox(height: 20),
+        Text('أيدي التحكم', style: T.label),
+        const SizedBox(height: 6),
+        Text('الافتراضية محددة مسبقًا — اتركها كما هي للمتابعة، أو بدّلها عند الحاجة.', style: T.small),
+        const SizedBox(height: 10),
+        if (!_ctrlsLoaded)
+          const Center(child: CircularProgressIndicator())
+        else if (_slotCtrls.isEmpty)
+          Text('لم يتم تعيين أيدي تحكم افتراضية لهذه الوحدة — يمكن التعيين من الإعدادات.', style: T.small.copyWith(color: C.amber))
+        else
+          for (var i = 0; i < _slotCtrls.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            PHDropdown<int?>(
+              label: i == 0 ? 'يد التحكم الأولى' : 'يد التحكم الثانية',
+              value: _slotCtrls[i],
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('بدون')),
+                for (final k in _allCtrls)
+                  if (_slotCtrls.length <= 1 || _slotCtrls[1 - i] != k['id'])
+                    DropdownMenuItem<int?>(
+                      value: k['id'] as int,
+                      enabled: k['status'] == 'ok',
+                      child: Text(
+                          '${MaintenanceRepo.controllerLabel(k['code'])} — ${k['partition_name'] as String? ?? 'احتياطي'}${k['status'] == 'ok' ? '' : ' — تحتاج صيانة'}'),
+                    ),
+              ],
+              onChanged: (v) => setState(() => _slotCtrls[i] = v),
+            ),
+          ],
         const SizedBox(height: 22),
         Container(
           padding: const EdgeInsets.all(16),

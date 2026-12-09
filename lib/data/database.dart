@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -42,6 +42,10 @@ class AppDb {
             // v1.3: الدفع بنقاط الولاء — عدد النقاط وقيمتها بالجنيه في كل فاتورة.
             await d.execute("ALTER TABLE invoices ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0");
             await d.execute("ALTER TABLE invoices ADD COLUMN points_amount REAL NOT NULL DEFAULT 0");
+          }
+          if (oldV < 3) {
+            // v1.3.1: أيدي التحكم الخاصة بالجلسة (JSON لقائمة الأرقام التعريفية).
+            await d.execute('ALTER TABLE sessions ADD COLUMN controller_ids TEXT');
           }
         },
       ),
@@ -149,6 +153,7 @@ class AppDb {
       type TEXT NOT NULL,
       customer_id INTEGER REFERENCES customers(id),
       customer_package_id INTEGER REFERENCES customer_packages(id),
+      controller_ids TEXT,
       user_id INTEGER NOT NULL REFERENCES users(id),
       shift_id INTEGER REFERENCES shifts(id),
       players INTEGER NOT NULL DEFAULT 1,

@@ -5,8 +5,9 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../providers.dart';
-import '../../repos/partition_repo.dart';
+import '../../repos/maintenance_repo.dart';
 import '../../repos/session_repo.dart';
+import 'controller_dialogs.dart';
 import 'live.dart';
 import 'session_dialogs.dart';
 
@@ -39,7 +40,7 @@ class StationsScreen extends ConsumerWidget {
                   : GridView.builder(
                       padding: const EdgeInsets.only(bottom: 20),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 380, mainAxisExtent: 330, crossAxisSpacing: 20, mainAxisSpacing: 20),
+                          maxCrossAxisExtent: 380, mainAxisExtent: 400, crossAxisSpacing: 20, mainAxisSpacing: 20),
                       itemCount: list.length,
                       itemBuilder: (_, i) => Staggered(index: i, child: StationCard(partition: list[i], session: byPart[list[i]['id'] as int], bgIndex: i)),
                     ),
@@ -73,22 +74,11 @@ class _Count extends StatelessWidget {
 }
 
 /// مسار صورة خلفية بطاقة الجهاز حسب ترتيبها في الشبكة (0-based).
-/// partition_1 معتمدة ومضمّنة؛ الخانات 2/3/4 جاهزة — تظهر فور إضافة
-/// ملفاتها إلى assets/images + pubspec، دون أي تغيير آخر في الكود.
-/// يعيد null إن لم توجد صورة لهذا الترتيب.
+/// v1.3.1: صورة الدراع المعتمدة (partition_1) على كل البطاقات الأربع —
+/// صور البرتيشن 2/3/4 الخاصة لم تُعتمد بعد، فلا تُضمَّن.
 String? partitionBgAsset(int index) {
-  switch (index) {
-    case 0:
-      return 'assets/images/partition_1.png';
-    case 1:
-      return 'assets/images/partition_2.png';
-    case 2:
-      return 'assets/images/partition_3.png';
-    case 3:
-      return 'assets/images/partition_4.png';
-    default:
-      return null;
-  }
+  if (index >= 0 && index <= 3) return 'assets/images/partition_1.png';
+  return null;
 }
 
 class StationCard extends ConsumerWidget {
@@ -104,6 +94,9 @@ class StationCard extends ConsumerWidget {
     final s = session;
     final isVip = partition['room_class'] == 'vip';
     final bg = partitionBgAsset(bgIndex);
+    // أيدي تحكم الجلسة: المسجّلة عليها، وإلا المعيّنة للوحدة (v1.3.1).
+    final allCtrls = ref.watch(controllersProvider).valueOrNull ?? const [];
+    final sessionCtrls = s == null ? const <Map<String, Object?>>[] : MaintenanceRepo.sessionControllers(s, partition['id'] as int, allCtrls);
 
     final card = Glass(
       glow: st.key == 'available' ? null : st.color,
@@ -127,7 +120,7 @@ class StationCard extends ConsumerWidget {
           StatusPill(st.label, st.color, icon: st.icon),
         ]),
         const SizedBox(height: 18),
-        Expanded(child: s == null ? _idle(st) : _live(s)),
+        Expanded(child: s == null ? _idle(st) : _live(s, sessionCtrls)),
         const SizedBox(height: 14),
         _actions(context, ref, st),
       ]),
@@ -168,21 +161,15 @@ class StationCard extends ConsumerWidget {
   }
 
   Widget _idle(PartitionState st) {
-    final price = PartitionRepo.hourlyOf(partition);
+    // v1.3.1: لا أيقونة ولا سعر في منتصف البطاقة — يبقى الفراغ لتظهر خلفية
+    // الدراع، وتظهر الأسعار في نافذة بدء الجلسة فقط.
+    if (st.key == 'available') return const SizedBox.shrink();
     return Center(
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(st.icon, size: 44, color: st.color.withOpacity(.85)),
-        const SizedBox(height: 10),
-        if (st.key == 'available') ...[
-          Text(egp(price), style: T.num(26, color: C.text)),
-          Text('سعر الساعة', style: T.tiny),
-        ] else
-          Text(st.key == 'maintenance' ? 'خارج الخدمة للصيانة' : 'موقوف من الأدمن', style: T.small),
-      ]),
+      child: Text(st.key == 'maintenance' ? 'خارج الخدمة للصيانة' : 'موقوف من الأدمن', style: T.small),
     );
   }
 
-  Widget _live(Map<String, Object?> s) {
+  Widget _live(Map<String, Object?> s, List<Map<String, Object?>> ctrls) {
     final type = s['type'] as String;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Center(child: LiveTimer(session: s, size: 46, countdown: type == SType.fixed)),
@@ -192,6 +179,8 @@ class StationCard extends ConsumerWidget {
         const SizedBox(height: 8),
         SessionProgress(session: s),
       ],
+      const SizedBox(height: 10),
+      _controllersRow(ctrls, s),
       const Spacer(),
       Row(children: [
         Expanded(child: Text(SType.label(type), style: T.small)),
@@ -212,6 +201,72 @@ class StationCard extends ConsumerWidget {
         ),
       ]),
     ]);
+  }
+
+  /// مستطيلا يدي تحكم الجلسة جنبًا إلى جنب (v1.3.1) — الضغط على أيٍّ منهما
+  /// يفتح نافذة تفاصيل يد التحكم والاستبدال.
+  Widget _controllersRow(List<Map<String, Object?>> ctrls, Map<String, Object?> s) {
+    if (ctrls.isEmpty) {
+      return Container(
+        height: 56,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(.05),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withOpacity(.1)),
+        ),
+        child: Text('لم يتم تعيين أيدي تحكم لهذه الوحدة — عيّنها من الإعدادات', style: T.tiny, textAlign: TextAlign.center),
+      );
+    }
+    final shown = ctrls.take(2).toList();
+    return SizedBox(
+      height: 72,
+      child: Row(children: [
+        for (var i = 0; i < shown.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: _controllerTile(shown[i], s)),
+        ],
+        // إن كانت يد واحدة فقط معيّنة، يبقى مكان الثانية فارغًا بنفس الحجم.
+        if (shown.length == 1)
+          const Expanded(
+              child: SizedBox.shrink()),
+      ]),
+    );
+  }
+
+  Widget _controllerTile(Map<String, Object?> c, Map<String, Object?> s) {
+    final faulty = c['status'] != 'ok';
+    return Consumer(builder: (context, ref, _) {
+      return Pressable(
+        onTap: () => showControllerDetails(context, ref, c, s),
+        builder: (_, hover) => AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 72,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(hover ? .12 : .07),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: faulty ? C.red.withOpacity(.55) : Colors.white.withOpacity(.12)),
+          ),
+          child: Row(children: [
+            Icon(Icons.sports_esports_rounded, size: 22, color: faulty ? C.red : C.cyan),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('يد التحكم', style: T.tiny.copyWith(color: C.text2)),
+                const SizedBox(height: 2),
+                Row(children: [
+                  Text('${c['code']}', style: T.num(22, color: C.text)),
+                  const Spacer(),
+                  Text(faulty ? 'تحتاج صيانة' : 'سليمة',
+                      style: T.tiny.copyWith(color: faulty ? C.red : C.green)),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    });
   }
 
   Widget _actions(BuildContext context, WidgetRef ref, PartitionState st) {

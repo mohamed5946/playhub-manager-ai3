@@ -1,9 +1,12 @@
 ; ملف تثبيت Inno Setup لبرنامج PlayHub Manager.
 ; يبني البرنامج في C:\Program Files\PlayHub Manager مع أيقونة سطح المكتب
 ; وبرنامج إلغاء تثبيت في لوحة التحكم.
+; واجهة المثبّت تحمل هوية البرنامج (خلفيته وأيقونته) — v1.3.1.
+; المثبّت غير موقَّع بشهادة (بدون Code Signing) — ستظهر نافذة SmartScreen
+; لمرة واحدة عند أول تثبيت: «More info» ثم «Run anyway».
 
 #define MyAppName "PlayHub Manager"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.3.1"
 #define MyAppPublisher "PlayHub"
 #define MyAppExeName "playhub_manager.exe"
 
@@ -18,10 +21,13 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 OutputDir=output
-OutputBaseFilename=PlayHub.Manager.-.Mini.Max.AI
+OutputBaseFilename=PlayHub-Manager-Setup-1.3.1
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\assets\icon\playhub_icon.ico
+WizardImageFile=assets\wizard-image.bmp
+WizardSmallImageFile=assets\wizard-small.bmp
 PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64
 UninstallDisplayName={#MyAppName}
@@ -36,7 +42,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; كل محتويات مجلد الإصدار (البرنامج + مكتبات Flutter + sqlite3.dll + بيانات data/).
+Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.sha256"
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 

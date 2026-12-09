@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
+import '../../repos/maintenance_repo.dart';
 import '../../repos/partition_repo.dart';
 import '../stations/session_dialogs.dart' show ChoiceChipX, PartitionState;
 
@@ -77,6 +78,8 @@ class PartitionsTab extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           Text('التعديل يسري على الجلسات الجديدة فقط. الجلسات والفواتير السابقة تحتفظ ببياناتها وسعرها.', style: T.small),
+          const SizedBox(height: 28),
+          const _ControllersAssignment(),
         ]);
       },
     );
@@ -163,5 +166,205 @@ class PartitionsTab extends ConsumerWidget {
     for (final x in [name, model, price, notes]) {
       x.dispose();
     }
+  }
+}
+
+/// تعيين أيدي التحكم الافتراضية للوحدات (v1.3.1) — كل وحدة لها يدان ثابتتان
+/// تُسلَّمان تلقائيًا مع كل جلسة جديدة، ما لم يبدّلهما الموظف في نافذة بدء الجلسة.
+/// أعلى القسم حقل «عدد الدراعات»: العدد الإجمالي للدراعات المرقّمة (1..N).
+class _ControllersAssignment extends ConsumerStatefulWidget {
+  const _ControllersAssignment();
+  @override
+  ConsumerState<_ControllersAssignment> createState() => _ControllersAssignmentState();
+}
+
+class _ControllersAssignmentState extends ConsumerState<_ControllersAssignment> {
+  final _countCtrl = TextEditingController();
+  bool _countLoaded = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCount();
+  }
+
+  Future<void> _loadCount() async {
+    final max = await MaintenanceRepo.maxControllerNumber();
+    if (!mounted) return;
+    setState(() {
+      _countCtrl.text = '$max';
+      _countLoaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _countCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _applyCount() async {
+    final n = int.tryParse(_countCtrl.text.trim());
+    if (n == null) {
+      toast(context, 'اكتب عددًا صحيحًا للدراعات', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await MaintenanceRepo.setControllerCount(n);
+      bump(ref);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (r.added > 0) {
+        toast(context, 'تمت إضافة ${r.added} ${r.added == 1 ? 'دراع جديد' : 'دراعات جديدة'} — الأرقام حتى $n');
+      } else if (r.removed > 0) {
+        toast(context, 'تم حذف ${r.removed} ${r.removed == 1 ? 'دراع غير مستخدم' : 'دراعات غير مستخدمة'}');
+      } else {
+        toast(context, 'العدد كما هو — لا تغيير');
+      }
+      await _loadCount();
+    } catch (e) {
+      setState(() => _busy = false);
+      if (mounted) toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
+      // بعد فشل النقصان يعود الحقل إلى العدد الفعلي بدل القيمة المرفوضة.
+      await _loadCount();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(revisionProvider);
+    final parts = ref.watch(partitionsProvider).valueOrNull ?? const [];
+    final live = [for (final p in parts) if (toI(p['archived']) == 0) p];
+    return FutureBuilder<List<Map<String, Object?>>>(
+      future: MaintenanceRepo.controllers(),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final list = snap.data!;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('عدد الدراعات', style: T.h3),
+                const SizedBox(height: 4),
+                Text('العدد الإجمالي — تُنشأ الدراعات مرقّمة من 1 إلى العدد. الزيادة تضيف أرقامًا جديدة دون مساس بالموجودة، والنقصان لا يحذف دراعًا معيّنًا لوحدة أو له سجل.',
+                    style: T.small),
+              ]),
+            ),
+            SizedBox(
+              width: 110,
+              child: _countLoaded
+                  ? PHField(controller: _countCtrl, label: 'العدد', number: true)
+                  : const SizedBox(height: 48),
+            ),
+            const SizedBox(width: 10),
+            PHButton('تطبيق', onTap: _busy ? null : _applyCount),
+          ]),
+          const SizedBox(height: 20),
+          const Divider(color: C.line),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('أيدي التحكم', style: T.h3),
+                const SizedBox(height: 4),
+                Text('التعيين الافتراضي لكل وحدة — اليدان المعيّنتان هنا تُسلَّمان تلقائيًا مع كل جلسة جديدة.',
+                    style: T.small),
+              ]),
+            ),
+            PHButton('دراع جديد', icon: Icons.add_rounded, onTap: () => _addController(context, ref, live)),
+          ]),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            Text('لا توجد أيدي تحكم مسجلة بعد — أضف الدراعات ثم عيّنها للوحدات.',
+                style: T.small.copyWith(color: C.amber))
+          else
+            PHTable(
+              flex: const [1.1, 1.8, 1, 1.4],
+              headers: const ['رقم الدراع', 'الوحدة', 'الحالة', 'ملاحظات'],
+              rows: [
+                for (final k in list)
+                  [
+                    Text(MaintenanceRepo.controllerLabel(k['code']),
+                        style: T.body.copyWith(fontWeight: FontWeight.w700)),
+                    PHDropdown<int?>(
+                      label: 'الوحدة',
+                      value: k['partition_id'] as int?,
+                      items: [
+                        const DropdownMenuItem<int?>(value: null, child: Text('احتياطي — بدون وحدة')),
+                        for (final p in live)
+                          DropdownMenuItem<int?>(value: p['id'] as int, child: Text('${p['name']}')),
+                      ],
+                      onChanged: (v) async {
+                        await MaintenanceRepo.setAssignment(k['id'] as int, v);
+                        bump(ref);
+                      },
+                    ),
+                    StatusPill(k['status'] == 'ok' ? 'سليمة' : 'تحتاج صيانة',
+                        k['status'] == 'ok' ? C.green : C.red),
+                    Text('${k['notes'] ?? ''}', style: T.small),
+                  ],
+              ],
+            ),
+        ]);
+      },
+    );
+  }
+
+  Future<void> _addController(
+      BuildContext context, WidgetRef ref, List<Map<String, Object?>> parts) async {
+    final next = await MaintenanceRepo.nextControllerNumber();
+    final code = TextEditingController(text: '$next');
+    final notes = TextEditingController();
+    int? pid;
+    String? err;
+    if (!context.mounted) return;
+    await showGlassDialog<void>(
+      context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => DialogShell(
+          title: 'دراع جديد',
+          subtitle: 'تُرقَّم الدراعات تلقائيًا — الرقم المقترح هو التالي المتاح.',
+          width: 440,
+          child: Column(children: [
+            PHField(controller: code, label: 'رقم الدراع', autofocus: true),
+            const SizedBox(height: 12),
+            PHDropdown<int?>(
+              label: 'الوحدة',
+              value: pid,
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('احتياطي — بدون وحدة')),
+                for (final p in parts)
+                  DropdownMenuItem<int?>(value: p['id'] as int, child: Text('${p['name']}')),
+              ],
+              onChanged: (v) => set(() => pid = v),
+            ),
+            const SizedBox(height: 12),
+            PHField(controller: notes, label: 'ملاحظات'),
+            if (err != null)
+              Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(err!, style: T.small.copyWith(color: C.red))),
+          ]),
+          actions: [
+            PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(d)),
+            PHButton('حفظ', icon: Icons.check_rounded, onTap: () async {
+              if (code.text.trim().isEmpty) return set(() => err = 'اكتب رقم الدراع');
+              try {
+                await MaintenanceRepo.addController(code.text.trim(), pid,
+                    notes.text.trim().isEmpty ? null : notes.text.trim());
+                bump(ref);
+                if (d.mounted) Navigator.pop(d);
+              } catch (e) {
+                set(() => err = e.toString().replaceFirst('Exception: ', ''));
+              }
+            }),
+          ],
+        ),
+      ),
+    );
+    code.dispose();
+    notes.dispose();
   }
 }

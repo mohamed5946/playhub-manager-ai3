@@ -102,7 +102,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         return _Data(['البطولة', 'النمط', 'الحالة', 'اللاعبون', 'الرسوم المحصلة', 'الفائز'], [for (final x in r) [x['name'], modeLabel('${x['mode']}'), statusLabel('${x['status']}'), x['players'], egp(toD(x['fees'])), x['winner'] ?? '-']]);
       case 'maintenance':
         final r = await MaintenanceRepo.tickets();
-        return _Data(['الجهاز / الدراع', 'النوع', 'الحالة', 'الفني', 'التكلفة'], [for (final x in r) [x['partition_name'] ?? x['controller_code'] ?? '-', x['kind'], x['status'] == 'open' ? 'مفتوحة' : 'مُغلقة', x['technician'] ?? '-', egp(toD(x['cost']))]]);
+        return _Data(['الجهاز / الدراع', 'النوع', 'الحالة', 'الفني', 'التكلفة'], [for (final x in r) [x['controller_code'] != null ? 'يد التحكم ${x['controller_code']}' : (x['partition_name'] ?? '-'), x['kind'], x['status'] == 'open' ? 'مفتوحة' : 'مُغلقة', x['technician'] ?? '-', egp(toD(x['cost']))]]);
       default:
         final s = await ReportRepo.summary(f, t);
         return _Data(['البند', 'القيمة'], [
