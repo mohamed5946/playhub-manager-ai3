@@ -112,17 +112,21 @@ jobs:
           # Install the setup silently into a temp dir, verify every release
           # file landed, then uninstall silently (the .iss [Run] entry has
           # skipifsilent, so the app never launches on the runner).
+          # NOTE: the setup is a GUI exe — PowerShell's & does NOT wait for
+          # GUI apps and leaves $LASTEXITCODE unset, so launch via
+          # Start-Process -Wait and read ExitCode from the process object.
           $dir = Join-Path $env:TEMP 'playhub-install-check'
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-          & installer\output\PlayHub-Manager-Setup-1.3.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir
-          if ($LASTEXITCODE -ne 0) { throw "silent install failed with exit code $LASTEXITCODE" }
+          $p = Start-Process -FilePath 'installer\output\PlayHub-Manager-Setup-1.3.1.exe' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "silent install failed with exit code $($p.ExitCode)" }
           $need = @('playhub_manager.exe', 'flutter_windows.dll', 'sqlite3.dll')
           foreach ($f in $need) {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "missing after install: $f" }
           }
           if (-not (Test-Path (Join-Path $dir 'data'))) { throw "missing after install: data/" }
           Write-Host "Installed OK: $(Get-ChildItem $dir -Recurse | Measure-Object | Select-Object -ExpandProperty Count) files"
-          & (Join-Path $dir 'unins000.exe') /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          $u = Start-Process -FilePath (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "silent uninstall failed with exit code $($u.ExitCode)" }
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
 
       - name: Upload build artifact
