@@ -28,6 +28,10 @@ jobs:
       - name: Generate Windows platform files
         run: flutter create --platforms=windows --project-name playhub_manager .
 
+      - name: Remove flutter-create template test (app has no MyApp counter widget)
+        shell: pwsh
+        run: Remove-Item test/widget_test.dart -ErrorAction SilentlyContinue
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -42,13 +46,10 @@ jobs:
       - name: Fetch sqlite3.dll (sqflite_common_ffi needs it next to the exe)
         shell: pwsh
         run: |
-          $page = Invoke-WebRequest -Uri 'https://www.sqlite.org/download.html' -UseBasicParsing
-          if ($page.Content -match 'href="(20\d\d/sqlite-dll-win-x64-\d+\.zip)"') {
-            $href = $Matches[1]
-          } else {
-            throw 'sqlite-dll-win-x64 link not found on sqlite.org/download.html'
-          }
-          $url = "https://www.sqlite.org/$href"
+          # Direct URL verified 2026-12-09 (200 OK, application/zip).
+          # The sqlite.org download page links via single-quoted hp*.html
+          # redirectors, so scraping it for a double-quoted href fails.
+          $url = 'https://www.sqlite.org/2026/sqlite-dll-win-x64-3550000.zip'
           Write-Host "Downloading $url"
           Invoke-WebRequest -Uri $url -OutFile sqlite-dll.zip
           Expand-Archive sqlite-dll.zip -DestinationPath sqlite-dll -Force
