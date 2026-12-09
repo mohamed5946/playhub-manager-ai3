@@ -52,6 +52,23 @@ void main() {
     }
   });
 
+  test('controllers() returns codes in numeric order (2 before 10)', () async {
+    final dir = await Directory.systemTemp.createTemp('ph132-sort');
+    await AppDb.open('${dir.path}/t.db');
+    try {
+      // إدخال بترتيب مختلط عمدًا، وفيه رقم من خانتين.
+      for (final code in ['10', '2', '1', '3']) {
+        await AppDb.db.insert('controllers', {'code': code, 'partition_id': null, 'status': 'ok'});
+      }
+      final all = await MaintenanceRepo.controllers();
+      // لقطة v1.3.1 أظهرت الترتيب النصي الخاطئ (1، 10، 2، 3).
+      expect([for (final c in all) c['code']], ['1', '2', '3', '10']);
+    } finally {
+      await AppDb.close();
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('availableReplacements excludes the session partition and faulty controllers', () async {
     final dir = await Directory.systemTemp.createTemp('ph131b');
     await AppDb.open('${dir.path}/t.db');

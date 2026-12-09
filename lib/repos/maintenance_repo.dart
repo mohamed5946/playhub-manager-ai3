@@ -71,8 +71,17 @@ class MaintenanceRepo {
   }
 
   // ===== الدراعات =====
-  static Future<List<Map<String, Object?>>> controllers() => AppDb.db.rawQuery('''
+  /// كل الدراعات مرتّبة برقمها عدديًا («2» قبل «10»).
+  /// الترتيب مضمون هنا في Dart أيضًا، لا في SQL وحده: لقطة v1.3.1 أظهرت
+  /// الجدول بترتيب نصي (1، 10، 2، 3) رغم ORDER BY، فالفرز النهائي هنا.
+  static Future<List<Map<String, Object?>>> controllers() async {
+    final rows = await AppDb.db.rawQuery('''
       SELECT c.*, p.name AS partition_name FROM controllers c LEFT JOIN partitions p ON p.id = c.partition_id ORDER BY CAST(c.code AS INTEGER), c.code''');
+    // نتائج sqflite للقراءة فقط — ننسخ قبل الفرز.
+    final list = [...rows];
+    list.sort((a, b) => _codeCompare(a['code'], b['code']));
+    return list;
+  }
 
   static Future<void> addController(String code, int? partitionId, String? notes) =>
       AppDb.db.insert('controllers', {'code': code, 'partition_id': partitionId, 'status': 'ok', 'notes': notes});

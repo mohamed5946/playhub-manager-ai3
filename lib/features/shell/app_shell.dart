@@ -399,9 +399,26 @@ class _TopBar extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(36, 18, 36, 0),
       child: Row(children: [
-        Text(fmtTime(now), style: T.num(22, color: C.text, w: FontWeight.w700)),
-        const SizedBox(width: 12),
-        Text(fmtDate(now), style: T.small),
+        // بطاقة التاريخ والساعة — نفس شكل وخامة كارت الأسعار في نافذة بدء
+        // الجلسة بالضبط (v1.3.2): نفس اللون والتدرج والحدود والزوايا،
+        // والمحتوى تاريخ + ساعة بدل الأسعار. الخط واضح وثقيل ليُقرأ بسهولة.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: C.cyan.withOpacity(.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: C.cyan.withOpacity(.25)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.calendar_today_rounded, size: 18, color: C.cyan),
+            const SizedBox(width: 8),
+            Text(fmtDate(now), style: T.body.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(width: 14),
+            const Icon(Icons.access_time_rounded, size: 18, color: C.cyan),
+            const SizedBox(width: 8),
+            Text(fmtTime(now), style: T.num(18, color: C.cyan)),
+          ]),
+        ),
         const SizedBox(width: 18),
         shift == null
             ? const StatusPill('لا توجد وردية مفتوحة', C.amber, icon: Icons.warning_amber_rounded)

@@ -24,9 +24,27 @@ String fmtMinutes(int minutes) {
 
 DateTime dt(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
 
-String fmtDateTime(int ms) => DateFormat('yyyy/MM/dd  HH:mm').format(dt(ms));
+/// تنسيق 12 ساعة (v1.3.2): «05:30 م» — لا 24 ساعة في أي مكان يظهر فيه الوقت.
+String fmtTime(int ms) {
+  final d = dt(ms);
+  final h12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '${two(h12)}:${two(d.minute)} ${d.hour < 12 ? 'ص' : 'م'}';
+}
+
+String fmtDateTime(int ms) => '${fmtDate(ms)}  ${fmtTime(ms)}';
 String fmtDate(int ms) => DateFormat('yyyy/MM/dd').format(dt(ms));
-String fmtTime(int ms) => DateFormat('HH:mm').format(dt(ms));
+
+/// ساعة من اليوم (0–23) بصيغة 12 ساعة: «05:00 م».
+String fmtHour12(int h) {
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '${two(h12)}:00 ${h < 12 ? 'ص' : 'م'}';
+}
+
+/// تسمية مختصرة لمحور الساعات: «12ص»، «5م».
+String fmtHour12Short(int h) {
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12${h < 12 ? 'ص' : 'م'}';
+}
 
 int startOfDay(DateTime d) => DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
 int endOfDay(DateTime d) => DateTime(d.year, d.month, d.day, 23, 59, 59, 999).millisecondsSinceEpoch;

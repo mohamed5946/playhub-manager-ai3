@@ -1,12 +1,12 @@
 ; ملف تثبيت Inno Setup لبرنامج PlayHub Manager.
 ; يبني البرنامج في C:\Program Files\PlayHub Manager مع أيقونة سطح المكتب
 ; وبرنامج إلغاء تثبيت في لوحة التحكم.
-; واجهة المثبّت تحمل هوية البرنامج (خلفيته وأيقونته) — v1.3.1.
+; واجهة المثبّت تحمل هوية البرنامج (خلفيته وأيقونته) — v1.3.2.
 ; المثبّت غير موقَّع بشهادة (بدون Code Signing) — ستظهر نافذة SmartScreen
 ; لمرة واحدة عند أول تثبيت: «More info» ثم «Run anyway».
 
 #define MyAppName "PlayHub Manager"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.3.2"
 #define MyAppPublisher "PlayHub"
 #define MyAppExeName "playhub_manager.exe"
 
@@ -21,7 +21,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 OutputDir=output
-OutputBaseFilename=PlayHub-Manager-Setup-1.3.1
+OutputBaseFilename=PlayHub-Manager-Setup-1.3.2
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'anim.dart';
@@ -352,24 +353,180 @@ class Seg<V> extends StatelessWidget {
       );
 }
 
-/// Dropdown بتصميم متناسق
-class PHDropdown<V> extends StatelessWidget {
+/// Dropdown بتصميم متناسق — قائمته زجاجية (blur) مثل النوافذ، لا لوحة سادة.
+/// القائمة تُرسم في Overlay فوق الحقل مع BackdropFilter عبر `Glass(blur: true)`،
+/// فتظهر زجاجية فعلًا مثل نافذة الحوار نفسها (v1.3.2).
+/// `compact`: نسخة مضغوطة للجداول — بلا label وبارتفاع 40، فلا تتعدى على
+/// الخانة المجاورة.
+class PHDropdown<V> extends StatefulWidget {
   final String label;
   final V? value;
   final List<DropdownMenuItem<V>> items;
   final ValueChanged<V?>? onChanged;
-  const PHDropdown({super.key, required this.label, required this.value, required this.items, this.onChanged});
+  final bool compact;
+  const PHDropdown({super.key, required this.label, required this.value, required this.items, this.onChanged, this.compact = false});
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<V>(
-        value: value,
-        items: items,
-        onChanged: onChanged,
-        dropdownColor: const Color(0xFF0B1634),
-        borderRadius: BorderRadius.circular(R.m),
-        style: T.body,
-        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: C.text3),
-        decoration: InputDecoration(labelText: label),
-      );
+  State<PHDropdown<V>> createState() => _PHDropdownState<V>();
+}
+
+class _PHDropdownState<V> extends State<PHDropdown<V>> {
+  final _key = GlobalKey();
+  OverlayEntry? _entry;
+  int _hover = -1;
+
+  Widget? get _selectedChild {
+    for (final it in widget.items) {
+      if (it.value == widget.value) return it.child;
+    }
+    return null;
+  }
+
+  bool get _open => _entry != null;
+
+  void _toggle() {
+    if (widget.onChanged == null) return;
+    _open ? _close() : _openMenu();
+  }
+
+  void _openMenu() {
+    final box = _key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final pos = box.localToGlobal(Offset.zero);
+    final size = box.size;
+    final screenH = MediaQuery.of(context).size.height;
+    const itemH = 46.0;
+    final menuH = (widget.items.length * itemH + 12).clamp(60.0, 320.0);
+    final below = screenH - pos.dy - size.height - 10;
+    final showBelow = below >= 120 || below >= menuH;
+    final top = showBelow ? pos.dy + size.height + 6 : pos.dy - 6 - menuH;
+    _entry = OverlayEntry(
+      builder: (_) => Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _close,
+            child: Container(color: Colors.transparent),
+          ),
+        ),
+        Positioned(
+          left: pos.dx,
+          top: top,
+          width: size.width,
+          child: Material(
+            color: Colors.transparent,
+            child: Glass(
+              blur: true,
+              radius: R.m,
+              padding: const EdgeInsets.all(6),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: menuH),
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (int i = 0; i < widget.items.length; i++)
+                      _menuItem(widget.items[i], i),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+    Overlay.of(context).insert(_entry!);
+    setState(() {});
+  }
+
+  Widget _menuItem(DropdownMenuItem<V> item, int i) {
+    final selected = item.value == widget.value;
+    final enabled = item.enabled && widget.onChanged != null;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = i),
+      onExit: (_) => setState(() => _hover = -1),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled
+            ? () {
+                _close();
+                item.onTap?.call();
+                widget.onChanged?.call(item.value);
+              }
+            : null,
+        child: Opacity(
+          opacity: enabled ? 1 : .4,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              color: selected
+                  ? C.cyan.withOpacity(.14)
+                  : (_hover == i ? Colors.white.withOpacity(.07) : Colors.transparent),
+              border: selected ? Border.all(color: C.cyan.withOpacity(.35)) : null,
+            ),
+            alignment: AlignmentDirectional.centerStart,
+            child: DefaultTextStyle.merge(
+              style: T.body.copyWith(color: selected ? C.cyan : C.text),
+              child: item.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _close() {
+    _entry?.remove();
+    _entry = null;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _entry?.remove();
+    _entry = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = _selectedChild;
+    final disabled = widget.onChanged == null;
+    final field = widget.compact
+        ? Container(
+            key: _key,
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(.06),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: C.line),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: sel ?? const SizedBox(),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: C.text3),
+            ]),
+          )
+        : InputDecorator(
+            key: _key,
+            decoration: InputDecoration(labelText: widget.label),
+            isEmpty: sel == null,
+            child: Row(children: [
+              Expanded(child: sel ?? const SizedBox()),
+              const Icon(Icons.keyboard_arrow_down_rounded, color: C.text3),
+            ]),
+          );
+    return Opacity(
+      opacity: disabled ? .5 : 1,
+      child: MouseRegion(
+        cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        child: GestureDetector(onTap: _toggle, behavior: HitTestBehavior.opaque, child: field),
+      ),
+    );
+  }
 }
 
 // ===== حوارات =====
@@ -482,6 +639,9 @@ class _IslandToastState extends State<_IslandToast> with SingleTickerProviderSta
   }
 }
 
+/// عرض القائمة الجانبية في AppShell (‏_Sidebar‏) — منطقة المحتوى هي باقي الشاشة.
+const double kSidebarWidth = 268;
+
 Future<T?> showGlassDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder}) {
   return showGeneralDialog<T>(
     context: context,
@@ -489,7 +649,26 @@ Future<T?> showGlassDialog<T>(BuildContext context, {required Widget Function(Bu
     barrierLabel: 'close',
     barrierColor: Colors.black.withOpacity(.55),
     transitionDuration: const Duration(milliseconds: 280),
-    pageBuilder: (c, _, __) => Directionality(textDirection: TextDirection.rtl, child: builder(c)),
+    pageBuilder: (c, _, __) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: Stack(children: [
+        // Blur على منطقة المحتوى فقط (خلف النافذة) — القائمة الجانبية
+        // تبقى حادة بلا blur (v1.3.2). التعتيم يغطي الشاشة كلها كالسابق.
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          right: kSidebarWidth,
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Container(color: Colors.transparent),
+            ),
+          ),
+        ),
+        builder(c),
+      ]),
+    ),
     transitionBuilder: (c, a, _, child) {
       final curved = CurvedAnimation(parent: a, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
       return FadeTransition(

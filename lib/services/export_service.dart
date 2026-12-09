@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../core/format.dart';
 import '../data/settings.dart';
 
 class ExportService {
@@ -51,7 +52,7 @@ class ExportService {
  .foot{margin-top:24px;color:#8a97b5;font-size:12px}
  @media print{body{margin:12mm}}
 </style></head><body>
-<h1>${esc(title)}</h1><div class="sub">${esc(Settings.get('shop_name'))} — ${esc(subtitle ?? DateFormat('yyyy/MM/dd HH:mm').format(DateTime.now()))}</div>
+<h1>${esc(title)}</h1><div class="sub">${esc(Settings.get('shop_name'))} — ${esc(subtitle ?? fmtDateTime(DateTime.now().millisecondsSinceEpoch))}</div>
 <table><thead><tr>${headers.map((h) => '<th>${esc(h)}</th>').join()}</tr></thead><tbody>''');
     for (final r in rows) {
       b.write('<tr>${r.map((c) => '<td>${esc(c)}</td>').join()}</tr>');

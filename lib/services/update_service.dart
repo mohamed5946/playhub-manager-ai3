@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 /// إصدار البرنامج الحالي — يُحدَّث مع version في pubspec.yaml
 /// (يتحقق من تطابقهما اختبار test/version_test.dart).
-const String kAppVersion = '1.3.1';
+const String kAppVersion = '1.3.2';
 const String kRepoOwner = 'mohamed5946';
 const String kRepoName = 'playhub-manager-ai3';
 

@@ -281,15 +281,19 @@ class _ControllersAssignmentState extends ConsumerState<_ControllersAssignment> 
                 style: T.small.copyWith(color: C.amber))
           else
             PHTable(
-              flex: const [1.1, 1.8, 1, 1.4],
+              flex: const [1.1, 1.5, 1, 1.5],
               headers: const ['رقم الدراع', 'الوحدة', 'الحالة', 'ملاحظات'],
               rows: [
                 for (final k in list)
                   [
                     Text(MaintenanceRepo.controllerLabel(k['code']),
                         style: T.body.copyWith(fontWeight: FontWeight.w700)),
+                    // مضغوط (v1.3.2): زرار «الوحدة» الكامل كان أعرض من عموده
+                    // ويدخل على خانة «الحالة» — النسخة المضغوطة بارتفاع 40
+                    // وبلا label تبقى داخل عمودها دون مضايقة النص.
                     PHDropdown<int?>(
                       label: 'الوحدة',
+                      compact: true,
                       value: k['partition_id'] as int?,
                       items: [
                         const DropdownMenuItem<int?>(value: null, child: Text('احتياطي — بدون وحدة')),

@@ -80,8 +80,8 @@ class _Occupancy extends StatelessWidget {
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 18, runSpacing: 18, children: [
-            Staggered(index: 0, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الذروة', icon: Icons.local_fire_department_rounded, color: C.red, value: Text(maxH == 0 ? '-' : '${two(peakH)}:00', style: T.num(30)))),),
-            Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الركود', icon: Icons.nightlight_round, color: C.violet, value: Text(minV == double.infinity ? '-' : '${two(quietH)}:00', style: T.num(30))))),
+            Staggered(index: 0, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الذروة', icon: Icons.local_fire_department_rounded, color: C.red, value: Text(maxH == 0 ? '-' : fmtHour12(peakH), style: T.num(30)))),),
+            Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الركود', icon: Icons.nightlight_round, color: C.violet, value: Text(minV == double.infinity ? '-' : fmtHour12(quietH), style: T.num(30))))),
             Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'أكثر الأيام ازدحامًا', icon: Icons.calendar_month_rounded, color: C.amber, value: Text(maxD == 0 ? '-' : dn[busyD], style: T.num(30))))),
           ]),
           const SizedBox(height: 22),
@@ -99,7 +99,7 @@ class _Occupancy extends StatelessWidget {
                       Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                         GrowBar(fraction: maxH == 0 ? 0 : occ.byHour[h] / maxH, height: 150, width: 16, color: h == peakH && maxH > 0 ? C.red : C.electric),
                         const SizedBox(height: 6),
-                        Text('$h', style: T.tiny),
+                        Text(fmtHour12Short(h), style: T.tiny),
                       ]),
                   ]),
                 ),
