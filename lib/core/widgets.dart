@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'anim.dart';
@@ -199,23 +200,30 @@ class PHField extends StatelessWidget {
   }
 }
 
+/// شارة حالة مضغوطة على قد الكلمة — لا تتمدد بعرض الخلية التي فيها
+/// (الـ Row الخارجية تمنع الـ Container من التمدد داخل Expanded).
 class StatusPill extends StatelessWidget {
   final String text;
   final Color color;
   final IconData? icon;
   const StatusPill(this.text, this.color, {super.key, this.icon});
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withOpacity(.14),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: color.withOpacity(.4)),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 6)],
-          Text(text, style: T.tiny.copyWith(color: color, fontWeight: FontWeight.w800)),
-        ]),
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: color.withOpacity(.14),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: color.withOpacity(.4)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 6)],
+              Text(text, style: T.tiny.copyWith(color: color, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ],
       );
 }
 
@@ -364,18 +372,112 @@ class PHDropdown<V> extends StatelessWidget {
 
 // ===== حوارات =====
 
+/// يُسجَّل من AppShell: ما يحدث عند الضغط على الـ toast (فتح نافذة التنبيهات).
+void Function(BuildContext context)? onIslandToastTap;
+
+OverlayEntry? _islandEntry;
+
+/// إشعار صغير على شكل جزيرة (Dynamic Island): يطلع من الأسفل وينزل تاني.
+/// الضغط عليه يفتح نافذة التنبيهات. يحل محل بانر SnackBar العريض.
 void toast(BuildContext context, String msg, {bool error = false}) {
-  final m = ScaffoldMessenger.maybeOf(context);
-  m?.hideCurrentSnackBar();
-  m?.showSnackBar(SnackBar(
-    content: Row(children: [
-      Icon(error ? Icons.error_rounded : Icons.check_circle_rounded, color: error ? C.red : C.green, size: 22),
-      const SizedBox(width: 12),
-      Expanded(child: Text(msg, style: T.body)),
-    ]),
-    duration: Duration(seconds: error ? 4 : 2),
-    margin: const EdgeInsets.all(24),
-  ));
+  final overlay = Overlay.of(context, rootOverlay: true);
+  _islandEntry?.remove();
+  _islandEntry = null;
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _IslandToast(
+      msg: msg,
+      error: error,
+      parentContext: context,
+      onDone: () {
+        if (entry.mounted) entry.remove();
+        if (identical(_islandEntry, entry)) _islandEntry = null;
+      },
+    ),
+  );
+  _islandEntry = entry;
+  overlay.insert(entry);
+}
+
+class _IslandToast extends StatefulWidget {
+  final String msg;
+  final bool error;
+  final BuildContext parentContext;
+  final VoidCallback onDone;
+  const _IslandToast({required this.msg, required this.error, required this.parentContext, required this.onDone});
+  @override
+  State<_IslandToast> createState() => _IslandToastState();
+}
+
+class _IslandToastState extends State<_IslandToast> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+    _c.forward();
+    _timer = Timer(Duration(seconds: widget.error ? 4 : 2), _dismiss);
+  }
+
+  Future<void> _dismiss() async {
+    if (!mounted) return;
+    await _c.reverse();
+    widget.onDone();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 28,
+      child: Center(
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 1.6), end: Offset.zero)
+              .animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack)),
+          child: FadeTransition(
+            opacity: _c,
+            child: Material(
+              color: Colors.transparent,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () async {
+                  _timer?.cancel();
+                  await _dismiss();
+                  if (widget.parentContext.mounted) onIslandToastTap?.call(widget.parentContext);
+                },
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xF20B1634),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: Colors.white.withOpacity(.14)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(.5), blurRadius: 24, offset: const Offset(0, 10))],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(widget.error ? Icons.error_rounded : Icons.check_circle_rounded,
+                        color: widget.error ? C.red : C.green, size: 20),
+                    const SizedBox(width: 10),
+                    Flexible(child: Text(widget.msg, style: T.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<T?> showGlassDialog<T>(BuildContext context, {required Widget Function(BuildContext) builder}) {

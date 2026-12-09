@@ -338,7 +338,7 @@ class _TournamentDialogState extends ConsumerState<_TournamentDialog> {
           const SizedBox(height: 12),
           PHField(controller: name, label: 'اسم اللاعب'),
           const SizedBox(height: 8),
-          Row(children: [Expanded(child: Text('دفع رسوم الاشتراك', style: T.body)), Switch(value: paid, onChanged: (v) => set(() => paid = v))]),
+          Row(children: [Expanded(child: Text('دفع رسوم الاشتراك', style: T.body)), Checkbox(value: paid, activeColor: C.electric, onChanged: (v) => set(() => paid = v ?? false))]),
         ]),
         actions: [
           PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(d)),

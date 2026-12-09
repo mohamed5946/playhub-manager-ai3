@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:playhub_manager/repos/session_repo.dart';
 import 'package:playhub_manager/services/pricing.dart';
 
 void main() {
@@ -39,5 +40,39 @@ void main() {
       Pricing.elapsedSeconds(startMs: 0, nowMs: 3600000, pausedAtMs: 3000000),
       3000,
     );
+  });
+
+  group('Single / Multi player rule (v1.3)', () {
+    test('max 4 players', () {
+      expect(Pricing.maxPlayers, 4);
+    });
+
+    test('1-2 players = Single, 3-4 = Multi', () {
+      expect(Pricing.isMultiPlayers(1), isFalse);
+      expect(Pricing.isMultiPlayers(2), isFalse);
+      expect(Pricing.isMultiPlayers(3), isTrue);
+      expect(Pricing.isMultiPlayers(4), isTrue);
+      expect(Pricing.playKind(2), 'single');
+      expect(Pricing.playKind(3), 'multi');
+    });
+
+    test('validateStart enforces the player rule', () {
+      // Single (payg) مع 1-2 لاعب: سليم
+      expect(SessionRepo.validateStart(type: SType.payg, players: 1), isNull);
+      expect(SessionRepo.validateStart(type: SType.payg, players: 2), isNull);
+      // Multi يحتاج 3 أو 4
+      expect(SessionRepo.validateStart(type: SType.multi, players: 2), isNotNull);
+      expect(SessionRepo.validateStart(type: SType.multi, players: 3), isNull);
+      expect(SessionRepo.validateStart(type: SType.multi, players: 4), isNull);
+      // أكثر من 4 مرفوض في كل الأنواع
+      expect(SessionRepo.validateStart(type: SType.payg, players: 5), isNotNull);
+      expect(SessionRepo.validateStart(type: SType.multi, players: 5), isNotNull);
+      expect(SessionRepo.validateStart(type: SType.open, players: 0), isNotNull);
+      // fixed يحتاج مدة، package يحتاج باقة
+      expect(SessionRepo.validateStart(type: SType.fixed, players: 2), isNotNull);
+      expect(SessionRepo.validateStart(type: SType.fixed, players: 2, plannedMinutes: 60), isNull);
+      expect(SessionRepo.validateStart(type: SType.package, players: 1), isNotNull);
+      expect(SessionRepo.validateStart(type: SType.package, players: 1, customerPackageId: 7), isNull);
+    });
   });
 }

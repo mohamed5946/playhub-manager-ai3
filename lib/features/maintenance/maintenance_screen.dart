@@ -102,7 +102,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
           PHField(controller: desc, label: 'الوصف', maxLines: 2),
           const SizedBox(height: 12),
           PHField(controller: tech, label: 'الفني المسؤول'),
-          if (pid != null) Row(children: [Expanded(child: Text('نقل الجهاز لوضع الصيانة (يمنع الجلسات)', style: T.body)), Switch(value: put, onChanged: (v) => set(() => put = v))]),
+          if (pid != null) Row(children: [Expanded(child: Text('نقل الجهاز لوضع الصيانة (يمنع الجلسات)', style: T.body)), Checkbox(value: put, activeColor: C.electric, onChanged: (v) => set(() => put = v ?? false))]),
           if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),
         ]),
         actions: [

@@ -10,7 +10,9 @@ import '../../core/widgets.dart';
 import '../../data/audit.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
+import '../../repos/shift_repo.dart';
 import '../../services/backup_service.dart';
+import '../about/about_screen.dart';
 import '../backup/backup_screen.dart';
 import '../cashbox/cashbox_screen.dart';
 import '../cashbox/shifts_screen.dart';
@@ -19,17 +21,17 @@ import '../customers/customers_screen.dart';
 import '../customers/loyalty_screen.dart';
 import '../customers/packages_screen.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../employees/employees_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../invoices/invoices_screen.dart';
 import '../maintenance/maintenance_screen.dart';
 import '../reports/insights_screen.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
-import '../stations/quick_cashier_screen.dart';
 import '../stations/stations_screen.dart';
 import '../tournaments/tournaments_screen.dart';
+import '../updates/updates_screen.dart';
 import 'admin_gate.dart';
+import 'admin_profile.dart';
 import 'alerts.dart';
 
 /// الصفحة الحالية في الشاشة الرئيسية
@@ -50,7 +52,6 @@ final List<(String, List<NavItem>)> kNav = [
   ('التشغيل', [
     NavItem('dashboard', 'لوحة التحكم', Icons.space_dashboard_rounded, _all, () => const DashboardScreen()),
     NavItem('stations', 'الأجهزة', Icons.sports_esports_rounded, _all, () => const StationsScreen()),
-    NavItem('quick', 'كاشير سريع', Icons.bolt_rounded, _all, () => const QuickCashierScreen()),
     NavItem('invoices', 'الفواتير', Icons.receipt_long_rounded, _all, () => const InvoicesScreen()),
   ]),
   ('المالية', [
@@ -68,11 +69,12 @@ final List<(String, List<NavItem>)> kNav = [
   ('الإدارة', [
     NavItem('inventory', 'المنتجات والمخزون', Icons.inventory_2_rounded, _all, () => const InventoryScreen()),
     NavItem('maintenance', 'الصيانة', Icons.build_circle_rounded, _all, () => const MaintenanceScreen()),
-    NavItem('employees', 'الموظفون', Icons.badge_rounded, Perm.employees, () => const EmployeesScreen()),
   ]),
   ('النظام', [
     NavItem('backup', 'النسخ الاحتياطي', Icons.cloud_sync_rounded, Perm.backup, () => const BackupScreen()),
     NavItem('display', 'شاشة العميل', Icons.connected_tv_rounded, _all, () => const CustomerDisplayScreen()),
+    NavItem('updates', 'التحديثات', Icons.system_update_rounded, _all, () => const UpdatesScreen()),
+    NavItem('about', 'عن التطبيق', Icons.info_rounded, _all, () => const AboutScreen()),
     NavItem('settings', 'الإعدادات', Icons.tune_rounded, Perm.openSettings, () => const SettingsScreen()),
   ]),
 ];
@@ -110,12 +112,29 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    // الضغط على الـ toast يفتح نافذة التنبيهات.
+    onIslandToastTap = (ctx) => showNotificationsDialog(ctx);
     HardwareKeyboard.instance.addHandler(_onKey);
     _watch = Timer.periodic(const Duration(seconds: 20), (_) => _idleCheck());
     // نسخة احتياطية يومية تلقائية بعد تشغيل الواجهة
     Future.delayed(const Duration(seconds: 4), () async {
       await BackupService.autoIfDue();
       if (mounted) bump(ref);
+    });
+    // فتح وردية تلقائيًا عند تشغيل البرنامج (خيار الأدمن في الإعدادات ← المحل).
+    Future.delayed(const Duration(seconds: 2), () async {
+      if (!Settings.getB('auto_open_shift')) return;
+      final u = ref.read(currentUserProvider);
+      if (u == null) return;
+      try {
+        final existing = await ShiftRepo.openShiftFor(u.id);
+        if (existing == null) {
+          await ShiftRepo.open(u.id, 0);
+          if (mounted) bump(ref);
+        }
+      } catch (e) {
+        Diag.warn('shift', 'auto-open: $e');
+      }
     });
   }
 
@@ -161,6 +180,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider)!;
     final page = ref.watch(pageProvider);
+    // إعادة رسم الواجهة عند تغيير الإعدادات المرئية (مثل خلفية البرنامج).
+    ref.watch(revisionProvider);
 
     // قفل الإعدادات عند الخروج منها
     ref.listen<String>(pageProvider, (prev, next) {
@@ -180,7 +201,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final shortcuts = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.f1): () => navigate(context, ref, 'dashboard'),
       const SingleActivator(LogicalKeyboardKey.f2): () => navigate(context, ref, 'stations'),
-      const SingleActivator(LogicalKeyboardKey.f3): () => navigate(context, ref, 'quick'),
       const SingleActivator(LogicalKeyboardKey.f4): () => navigate(context, ref, 'invoices'),
       const SingleActivator(LogicalKeyboardKey.f6): () => navigate(context, ref, 'cashbox'),
       const SingleActivator(LogicalKeyboardKey.f7): () => navigate(context, ref, 'customers'),
@@ -196,6 +216,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           onPointerSignal: (_) => _lastActive = DateTime.now(),
           child: Scaffold(
             body: AuroraBackground(
+              backgroundImage: appBackgroundImage(),
+              dim: (Settings.getD('app_bg_dim') / 100).clamp(0.0, .9),
               child: Row(children: [
                 _Sidebar(user: user, current: page, onLogout: _logout),
                 Expanded(
@@ -286,14 +308,21 @@ class _Sidebar extends ConsumerWidget {
             border: Border.all(color: C.line),
           ),
           child: Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(shape: BoxShape.circle, gradient: C.brand),
-              alignment: Alignment.center,
-              child: Text(
-                user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
-                style: T.h3.copyWith(color: const Color(0xFF021226)),
+            Pressable(
+              onTap: () => showAdminProfile(context, ref),
+              builder: (_, hover) => Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: C.brand,
+                  border: Border.all(color: hover ? C.cyan : Colors.transparent, width: 2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
+                  style: T.h3.copyWith(color: const Color(0xFF021226)),
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -397,37 +426,6 @@ class _TopBar extends ConsumerWidget {
   }
 
   void _showAlerts(BuildContext context, List<AlertItem> alerts) {
-    showGlassDialog<void>(
-      context,
-      builder: (c) => DialogShell(
-        title: 'التنبيهات',
-        width: 520,
-        child: alerts.isEmpty
-            ? const EmptyState(icon: Icons.check_circle_rounded, title: 'كل شيء على ما يرام')
-            : Column(children: [
-                for (final a in alerts)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: a.color.withOpacity(.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: a.color.withOpacity(.35)),
-                    ),
-                    child: Row(children: [
-                      Icon(a.icon, color: a.color),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(a.title, style: T.body.copyWith(fontWeight: FontWeight.w800)),
-                          Text(a.detail, style: T.small),
-                        ]),
-                      ),
-                    ]),
-                  ),
-              ]),
-        actions: [PHButton('إغلاق', kind: BtnKind.soft, onTap: () => Navigator.pop(c))],
-      ),
-    );
+    showNotificationsDialog(context);
   }
 }

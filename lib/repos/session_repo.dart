@@ -3,6 +3,7 @@ import '../core/format.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
+import '../services/loyalty.dart';
 import '../services/pricing.dart';
 import 'partition_repo.dart';
 import 'shift_repo.dart';
@@ -13,6 +14,7 @@ class SType {
   static const open = 'open';
   static const package = 'package';
   static const vip = 'vip';
+  static const multi = 'multi';
 
   static String label(String t) => switch (t) {
         payg => 'Pay As You Play',
@@ -20,6 +22,7 @@ class SType {
         open => 'جلسة مفتوحة',
         package => 'من باقة',
         vip => 'VIP',
+        multi => 'متعدد (Multi)',
         _ => t,
       };
 }
@@ -63,15 +66,44 @@ class SessionRepo {
       );
 
   /// سعر الساعة الفردي للوحدة بعد سعر الذروة (إن فعّله الأدمن).
-  static double baseHourly(Map<String, Object?> partition) {
-    var base = PartitionRepo.hourlyOf(partition);
-    if (Settings.getB('peak_enabled')) {
-      final h = DateTime.now().hour;
-      final from = Settings.getI('peak_from'), to = Settings.getI('peak_to');
-      final inPeak = from <= to ? (h >= from && h < to) : (h >= from || h < to);
-      if (inPeak) base = base * (1 + Settings.getD('peak_extra_percent') / 100);
-    }
+  static double baseHourly(Map<String, Object?> partition) =>
+      _applyPeak(PartitionRepo.hourlyOf(partition));
+
+  /// سعر ساعة اللعب الجماعي (Multi) من الإعدادات — بعد سعر الذروة أيضًا.
+  /// افتراضيًا يساوي السعر الفردي، فلا يتغير أي سعر قبل أن يضبطه الأدمن.
+  static double multiHourly() => _applyPeak(Settings.getD('multi_hourly'));
+
+  static double _applyPeak(double base) {
+    if (!Settings.getB('peak_enabled')) return base;
+    final h = DateTime.now().hour;
+    final from = Settings.getI('peak_from'), to = Settings.getI('peak_to');
+    final inPeak = from <= to ? (h >= from && h < to) : (h >= from || h < to);
+    if (inPeak) return base * (1 + Settings.getD('peak_extra_percent') / 100);
     return base;
+  }
+
+  /// سعر الساعة المطبّق على جلسة: 1–2 لاعب = Single (السعر الفردي + زيادة الجماعي
+  /// القديمة إن وُجدت)، 3–4 لاعبين = Multi (سعر Multi من الإعدادات).
+  static double hourlyFor(Map<String, Object?> partition, int players) =>
+      Pricing.isMultiPlayers(players) ? multiHourly() : Pricing.effectiveHourly(baseHourly(partition), players, Settings.policy());
+
+  /// تحقق خالص (بدون قاعدة بيانات) من مدخلات بدء الجلسة — قابل للاختبار.
+  /// يعيد رسالة الخطأ أو null إن كانت المدخلات سليمة.
+  static String? validateStart({
+    required String type,
+    required int players,
+    int? plannedMinutes,
+    int? customerPackageId,
+  }) {
+    if (players < 1 || players > Pricing.maxPlayers) {
+      return 'عدد اللاعبين من 1 إلى ${Pricing.maxPlayers}';
+    }
+    if (type == SType.multi && players < 3) return 'جلسة Multi تحتاج 3 أو 4 لاعبين';
+    if (type == SType.fixed && (plannedMinutes == null || plannedMinutes <= 0)) {
+      return 'حدد مدة الجلسة';
+    }
+    if (type == SType.package && customerPackageId == null) return 'اختر باقة العميل';
+    return null;
   }
 
   // ===== بدء الجلسة =====
@@ -91,9 +123,13 @@ class SessionRepo {
     if (await PartitionRepo.hasOpenSession(partitionId)) {
       throw Exception('يوجد جلسة قائمة على هذه الوحدة بالفعل');
     }
-    if (type == SType.fixed && (plannedMinutes == null || plannedMinutes <= 0)) {
-      throw Exception('حدد مدة الجلسة');
-    }
+    final inputError = validateStart(
+      type: type,
+      players: players,
+      plannedMinutes: plannedMinutes,
+      customerPackageId: customerPackageId,
+    );
+    if (inputError != null) throw Exception(inputError);
     if (type == SType.package) {
       if (customerPackageId == null) throw Exception('اختر باقة العميل');
       final cp = await AppDb.db.query('customer_packages', where: 'id = ?', whereArgs: [customerPackageId]);
@@ -105,7 +141,7 @@ class SessionRepo {
     }
 
     final policy = Settings.policy();
-    final hourly = Pricing.effectiveHourly(baseHourly(p), players, policy);
+    final hourly = hourlyFor(p, players);
     final shift = await ShiftRepo.openShiftFor(userId);
 
     final id = await AppDb.db.insert('sessions', {
@@ -282,7 +318,9 @@ class SessionRepo {
   }
 
   // ===== الدفع وإصدار الفاتورة =====
-  /// method: cash | electronic | mixed | balance | free
+  /// method: cash | electronic | mixed | balance | points | free
+  /// pointsUsed: عدد نقاط الولاء المستخدمة (0 = بدون نقاط). قيمتها تُحسب
+  /// من قاعدة الأدمن (كل X نقطة = Y جنيه) وتُخصم من رصيد نقاط العميل.
   static Future<int> checkout({
     required int sessionId,
     required int userId,
@@ -291,6 +329,7 @@ class SessionRepo {
     double discount = 0,
     String? discountReason,
     double cashPart = 0,
+    int pointsUsed = 0,
   }) async {
     final shift = await ShiftRepo.openShiftFor(userId);
     if (shift == null) throw Exception('افتح وردية أولًا من شاشة الورديات قبل تسجيل الدفع');
@@ -306,6 +345,14 @@ class SessionRepo {
       if (discount < 0 || discount > play + items) throw Exception('قيمة الخصم غير صحيحة');
       final total = Pricing.invoiceTotal(play, items, discount);
 
+      final custId = s['customer_id'];
+      final pointsValue = Loyalty.pointsValue(pointsUsed);
+      if (pointsUsed < 0) throw Exception('عدد النقاط غير صحيح');
+      if (pointsUsed > 0) {
+        if (!Loyalty.enabled) throw Exception('قاعدة استبدال النقاط غير مضبوطة');
+        if (custId == null) throw Exception('الدفع بالنقاط يتطلب عميلًا مسجلًا');
+        if (pointsValue > total + 0.001) throw Exception('قيمة النقاط أكبر من إجمالي الفاتورة');
+      }
       double cash = 0, elec = 0, bal = 0;
       switch (method) {
         case 'cash':
@@ -315,17 +362,22 @@ class SessionRepo {
           elec = total;
           break;
         case 'mixed':
-          if (cashPart < 0 || cashPart > total) throw Exception('مبلغ النقدي غير صحيح');
+          if (cashPart < 0 || cashPart + pointsValue > total + 0.001) throw Exception('مبلغ النقدي غير صحيح');
           cash = cashPart;
-          elec = total - cashPart;
+          elec = total - cashPart - pointsValue;
           break;
         case 'balance':
           bal = total;
           break;
+        case 'points':
+          if (pointsValue + 0.001 < total) throw Exception('النقاط لا تغطي كامل المبلغ');
+          break;
         default:
           if (total > 0) throw Exception('طريقة الدفع لا تغطي المبلغ');
       }
-      final custId = s['customer_id'];
+      if (pointsUsed > 0 && method != 'points' && method != 'mixed') {
+        throw Exception('اختر الدفع بالنقاط أو مختلط مع النقاط');
+      }
       if (bal > 0) {
         if (custId == null) throw Exception('الدفع من الرصيد يتطلب عميلًا مسجلًا');
         final c = await t.query('customers', where: 'id = ?', whereArgs: [custId]);
@@ -339,6 +391,13 @@ class SessionRepo {
           'user_id': userId,
           'ts': _now(),
         });
+      }
+
+      if (pointsUsed > 0) {
+        final c = await t.query('customers', where: 'id = ?', whereArgs: [custId]);
+        if (c.isEmpty) throw Exception('العميل غير موجود');
+        if (toI(c.first['loyalty_points']) < pointsUsed) throw Exception('نقاط العميل غير كافية');
+        await t.rawUpdate('UPDATE customers SET loyalty_points = loyalty_points - ? WHERE id = ?', [pointsUsed, custId]);
       }
 
       invoiceId = await t.insert('invoices', {
@@ -355,6 +414,8 @@ class SessionRepo {
         'cash_amount': cash,
         'electronic_amount': elec,
         'balance_amount': bal,
+        'points_used': pointsUsed,
+        'points_amount': pointsValue,
         'created_at': _now(),
       });
       if (cash > 0) {
@@ -373,6 +434,9 @@ class SessionRepo {
     });
     if (discount > 0) {
       await Audit.log('خصم على فاتورة', entity: 'invoice:$invoiceId', after: {'amount': discount, 'reason': discountReason});
+    }
+    if (pointsUsed > 0) {
+      await Audit.log('دفع بالنقاط', entity: 'invoice:$invoiceId', after: {'points': pointsUsed, 'value': Loyalty.pointsValue(pointsUsed)});
     }
     return invoiceId;
   }

@@ -2,10 +2,56 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../repos/session_repo.dart';
 import '../../repos/shift_repo.dart';
+
+/// نافذة التنبيهات (تُفتح من جرس الأعلى أو بالضغط على الـ toast).
+Future<void> showNotificationsDialog(BuildContext context) async {
+  await showGlassDialog<void>(
+    context,
+    builder: (c) => const _NotificationsDialog(),
+  );
+}
+
+class _NotificationsDialog extends ConsumerWidget {
+  const _NotificationsDialog();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alerts = ref.watch(alertsProvider);
+    return DialogShell(
+      title: 'التنبيهات',
+      width: 520,
+      child: alerts.isEmpty
+          ? const EmptyState(icon: Icons.check_circle_rounded, title: 'كل شيء على ما يرام')
+          : Column(children: [
+              for (final a in alerts)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: a.color.withOpacity(.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: a.color.withOpacity(.35)),
+                  ),
+                  child: Row(children: [
+                    Icon(a.icon, color: a.color),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(a.title, style: T.body.copyWith(fontWeight: FontWeight.w800)),
+                        Text(a.detail, style: T.small),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ]),
+      actions: [PHButton('إغلاق', kind: BtnKind.soft, onTap: () => Navigator.pop(context))],
+    );
+  }
+}
 
 class AlertItem {
   final String id;

@@ -6,7 +6,6 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../providers.dart';
 import '../../repos/report_repo.dart';
-import '../../repos/session_repo.dart';
 import '../shell/alerts.dart';
 import '../shell/app_shell.dart';
 import '../stations/live.dart';
@@ -77,7 +76,6 @@ class DashboardScreen extends ConsumerWidget {
           index: 8,
           child: Wrap(spacing: 12, runSpacing: 12, children: [
             PHButton('الأجهزة', icon: Icons.sports_esports_rounded, onTap: () => navigate(context, ref, 'stations')),
-            PHButton('كاشير سريع', icon: Icons.bolt_rounded, kind: BtnKind.soft, onTap: () => navigate(context, ref, 'quick')),
             PHButton('الورديات', icon: Icons.schedule_rounded, kind: BtnKind.soft, onTap: () => navigate(context, ref, 'shifts')),
             PHButton('العملاء', icon: Icons.groups_rounded, kind: BtnKind.soft, onTap: () => navigate(context, ref, 'customers')),
           ]),

@@ -39,6 +39,14 @@ class PricingPolicy {
 }
 
 class Pricing {
+  /// الحد الأقصى لعدد اللاعبين في الجلسة الواحدة (قرار المالك).
+  static const maxPlayers = 4;
+
+  /// 1–2 لاعب = Single (سعر عادي)، 3–4 لاعبين = Multi (سعر جماعي).
+  static bool isMultiPlayers(int players) => players >= 3;
+
+  /// نوع اللعب حسب عدد اللاعبين: 'single' أو 'multi'.
+  static String playKind(int players) => isMultiPlayers(players) ? 'multi' : 'single';
   /// سعر الساعة الفعلي بعد إضافة اللعب الجماعي.
   static double effectiveHourly(double base, int players, PricingPolicy p) {
     if (players <= 1) return base;

@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+
+import '../data/settings.dart';
 
 /// غيّر الاسم إلى 'Cairo' بعد إضافة الخط في pubspec.yaml
 const String kFontFamily = 'Segoe UI';
@@ -133,10 +136,23 @@ ThemeData buildTheme() {
   );
 }
 
-/// خلفية الشاشة: تدرّج عميق + هالات ضوئية ثابتة (بدون أي تكلفة أداء)
+/// خلفية البرنامج الحالية: الافتراضية المضمّنة أو صورة مخصصة اختارها الأدمن
+/// من الإعدادات (مسار ملف على الجهاز). أي مسار غير موجود يرجع للافتراضية.
+ImageProvider? appBackgroundImage() {
+  final v = Settings.get('app_bg');
+  if (v.isEmpty || v == 'default') return const AssetImage('assets/images/app_bg_default.webp');
+  final f = File(v);
+  if (f.existsSync()) return FileImage(f);
+  return const AssetImage('assets/images/app_bg_default.webp');
+}
+
+/// خلفية الشاشة: تدرّج عميق + هالات ضوئية ثابتة (بدون أي تكلفة أداء).
+/// إن مُرّرت صورة خلفية تُرسم تحت الهالات مع طبقة تعتيم ليبقى النص مقروءًا.
 class AuroraBackground extends StatelessWidget {
   final Widget child;
-  const AuroraBackground({super.key, required this.child});
+  final ImageProvider? backgroundImage;
+  final double dim;
+  const AuroraBackground({super.key, required this.child, this.backgroundImage, this.dim = .55});
   @override
   Widget build(BuildContext context) {
     return Stack(children: [
@@ -144,6 +160,10 @@ class AuroraBackground extends StatelessWidget {
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
             colors: [Color(0xFF050A18), C.bg]),
       ))),
+      if (backgroundImage != null) ...[
+        Positioned.fill(child: Image(image: backgroundImage!, fit: BoxFit.cover)),
+        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: Colors.black.withOpacity(dim.clamp(0.0, .9))))),
+      ],
       Positioned(top: -220, right: -160, child: _orb(620, C.blue, .30)),
       Positioned(bottom: -260, left: -180, child: _orb(680, C.cyan, .14)),
       Positioned(top: 260, left: 140, child: _orb(380, C.violet, .10)),

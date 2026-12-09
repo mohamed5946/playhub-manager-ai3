@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -35,6 +35,14 @@ class AppDb {
             b.execute(s);
           }
           await b.commit(noResult: true);
+        },
+        // ترقية قواعد البيانات الموجودة (مثل أجهزة المحل) دون مسح أي بيانات.
+        onUpgrade: (d, oldV, newV) async {
+          if (oldV < 2) {
+            // v1.3: الدفع بنقاط الولاء — عدد النقاط وقيمتها بالجنيه في كل فاتورة.
+            await d.execute("ALTER TABLE invoices ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0");
+            await d.execute("ALTER TABLE invoices ADD COLUMN points_amount REAL NOT NULL DEFAULT 0");
+          }
         },
       ),
     );
@@ -181,6 +189,8 @@ class AppDb {
       cash_amount REAL NOT NULL DEFAULT 0,
       electronic_amount REAL NOT NULL DEFAULT 0,
       balance_amount REAL NOT NULL DEFAULT 0,
+      points_used INTEGER NOT NULL DEFAULT 0,
+      points_amount REAL NOT NULL DEFAULT 0,
       refunded REAL NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL)''',
     '''CREATE TABLE cash_movements(

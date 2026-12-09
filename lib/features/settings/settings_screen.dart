@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
@@ -7,9 +8,9 @@ import '../../data/audit.dart';
 import '../../data/database.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
-import '../../services/auth_service.dart';
 import '../backup/backup_screen.dart';
 import '../employees/employees_screen.dart';
+import '../shell/admin_profile.dart';
 import '../stations/session_dialogs.dart' show ChoiceChipX;
 import 'settings_partitions.dart';
 import 'settings_pricing.dart';
@@ -117,19 +118,29 @@ class _ShopTabState extends State<_ShopTab> {
         title: 'صلاحيات الكاشير',
         subtitle: 'الكاشير لا يضيف منتجًا ولا يعدّل سعرًا ولا يضيف أجهزة في كل الأحوال',
         child: Column(children: [
-          Row(children: [Expanded(child: Text('السماح للكاشير بتطبيق خصم (بسبب مسجّل)', style: T.body)), Switch(value: Settings.getB('cashier_can_discount'), onChanged: (v) => _toggle('cashier_can_discount', v))]),
-          Row(children: [Expanded(child: Text('السماح للكاشير بتسجيل مصروف', style: T.body)), Switch(value: Settings.getB('cashier_can_expense'), onChanged: (v) => _toggle('cashier_can_expense', v))]),
+          Row(children: [Expanded(child: Text('السماح للكاشير بتطبيق خصم (بسبب مسجّل)', style: T.body)), Checkbox(value: Settings.getB('cashier_can_discount'), activeColor: C.electric, onChanged: (v) => _toggle('cashier_can_discount', v ?? false))]),
+          Row(children: [Expanded(child: Text('السماح للكاشير بتسجيل مصروف', style: T.body)), Checkbox(value: Settings.getB('cashier_can_expense'), activeColor: C.electric, onChanged: (v) => _toggle('cashier_can_expense', v ?? false))]),
         ]),
       ),
       SettingsSection(
         title: 'قواعد الولاء',
-        subtitle: 'تُعدَّل من الأدمن فقط',
+        subtitle: 'تُعدَّل من الأدمن فقط — والعميل يدفع بالنقاط حسب قاعدة الاستبدال',
         child: const SettingsForm(auditName: 'قواعد الولاء', fields: [
           SettingSpec('loyalty_pts_per_hour', 'نقاط لكل ساعة لعب'),
           SettingSpec('loyalty_pts_per_10egp', 'نقاط لكل 10 ج.م إنفاق'),
+          SettingSpec('loyalty_redeem_points', 'كل كم نقطة (للاستبدال)'),
+          SettingSpec('loyalty_redeem_egp', '= كم جنيه (للاستبدال)'),
           SettingSpec('tier_silver', 'نقاط المستوى الفضي'),
           SettingSpec('tier_gold', 'نقاط المستوى الذهبي'),
           SettingSpec('tier_vip', 'نقاط مستوى VIP'),
+        ]),
+      ),
+      const _BackgroundSection(),
+      SettingsSection(
+        title: 'الورديات',
+        child: Row(children: [
+          Checkbox(value: Settings.getB('auto_open_shift'), activeColor: C.electric, onChanged: (v) => _toggle('auto_open_shift', v ?? false)),
+          Expanded(child: Text('فتح وردية تلقائيًا عند تشغيل البرنامج', style: T.body)),
         ]),
       ),
       SettingsSection(
@@ -140,6 +151,69 @@ class _ShopTabState extends State<_ShopTab> {
   }
 }
 
+/// خلفية البرنامج: الافتراضية أو صورة يختارها الأدمن، مع درجة تعتيم ليبقى النص مقروءًا.
+class _BackgroundSection extends ConsumerStatefulWidget {
+  const _BackgroundSection();
+  @override
+  ConsumerState<_BackgroundSection> createState() => _BackgroundSectionState();
+}
+
+class _BackgroundSectionState extends ConsumerState<_BackgroundSection> {
+  Future<void> _pick() async {
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: false);
+      final path = r?.files.single.path;
+      if (path == null || path.isEmpty) return;
+      await Settings.set('app_bg', path);
+      await Audit.log('تغيير خلفية البرنامج', entity: 'settings', after: {'app_bg': path});
+      bump(ref);
+      if (mounted) setState(() {});
+    } catch (e) {
+      Diag.error('settings', 'pick background: $e');
+      if (mounted) toast(context, 'تعذر اختيار الصورة', error: true);
+    }
+  }
+
+  Future<void> _restore() async {
+    await Settings.set('app_bg', 'default');
+    await Audit.log('استعادة خلفية البرنامج الافتراضية', entity: 'settings');
+    bump(ref);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _dim(int v) async {
+    await Settings.set('app_bg_dim', '$v');
+    await Audit.log('تعديل إعدادات: تعتيم الخلفية', entity: 'settings', after: {'app_bg_dim': v});
+    bump(ref);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = Settings.get('app_bg');
+    final dim = Settings.getI('app_bg_dim');
+    return SettingsSection(
+      title: 'خلفية البرنامج',
+      subtitle: current == 'default' || current.isEmpty ? 'الخلفية الافتراضية' : 'صورة مخصصة: $current',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          PHButton('اختيار صورة', icon: Icons.image_rounded, onTap: _pick),
+          const SizedBox(width: 10),
+          PHButton('استعادة الافتراضية', kind: BtnKind.soft, icon: Icons.restore_rounded, onTap: _restore),
+        ]),
+        const SizedBox(height: 18),
+        Text('التعتيم (ليبقى النص مقروءًا على الصورة)', style: T.label),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          ChoiceChipX('فاتح', selected: dim == 35, onTap: () => _dim(35)),
+          ChoiceChipX('متوسط', selected: dim == 55, onTap: () => _dim(55)),
+          ChoiceChipX('داكن', selected: dim == 70, onTap: () => _dim(70)),
+        ]),
+      ]),
+    );
+  }
+}
+
 class _SecurityTab extends ConsumerStatefulWidget {
   const _SecurityTab();
   @override
@@ -147,47 +221,16 @@ class _SecurityTab extends ConsumerStatefulWidget {
 }
 
 class _SecurityTabState extends ConsumerState<_SecurityTab> {
-  final _cur = TextEditingController();
-  final _a = TextEditingController();
-  final _b = TextEditingController();
-  String? _err;
-
-  @override
-  void dispose() {
-    _cur.dispose();
-    _a.dispose();
-    _b.dispose();
-    super.dispose();
-  }
-
-  Future<void> _change() async {
-    if (!AuthService.verifyAdminPassword(_cur.text)) return setState(() => _err = 'كلمة المرور الحالية غير صحيحة');
-    final e = AuthService.validateNew(_a.text, _b.text);
-    if (e != null) return setState(() => _err = e);
-    await AuthService.setAdminPassword(_a.text);
-    await Audit.log('تغيير باسورد الأدمن', entity: 'settings');
-    _cur.clear();
-    _a.clear();
-    _b.clear();
-    setState(() => _err = null);
-    if (mounted) toast(context, 'تم تغيير باسورد الأدمن');
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SettingsSection(
-        title: 'تغيير باسورد الأدمن',
-        subtitle: 'مفتاح الإعدادات فقط — لا يفتح جلسات ولا يبيع',
+        title: 'باسورد الإعدادات',
+        subtitle: 'الإعدادات تُفتح الآن باختيار حساب أدمن وكلمة مروره — لا مفتاح مشترك',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 14, runSpacing: 14, children: [
-            SizedBox(width: 260, child: PHField(controller: _cur, label: 'الحالية', obscure: true)),
-            SizedBox(width: 260, child: PHField(controller: _a, label: 'الجديدة', obscure: true)),
-            SizedBox(width: 260, child: PHField(controller: _b, label: 'تأكيد الجديدة', obscure: true)),
-          ]),
-          if (_err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_err!, style: T.small.copyWith(color: C.red))),
+          Text('لتغيير الاسم أو كلمة المرور، افتح بروفايل الأدمن من دائرة الأفاتار أسفل القائمة الجانبية.', style: T.small),
           const SizedBox(height: 16),
-          PHButton('تغيير', icon: Icons.lock_reset_rounded, onTap: _change),
+          PHButton('فتح بروفايل الأدمن', icon: Icons.person_rounded, onTap: () => showAdminProfile(context, ref)),
         ]),
       ),
       SettingsSection(

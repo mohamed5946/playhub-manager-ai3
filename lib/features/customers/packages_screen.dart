@@ -104,10 +104,32 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
   Future<void> _sell(BuildContext context, Map<String, Object?> pkg) async {
     final cid = await _pickCustomer(context, 'بيع باقة «${pkg['name']}»');
     if (cid == null || !context.mounted) return;
+    // تأكيد قبل البيع: اسم العميل ورقمه + الباقة والسعر — البيع يُسجَّل على هذا العميل.
+    final customer = await CustomerRepo.byId(cid);
+    if (!context.mounted) return;
+    final confirmed = await showGlassDialog<bool>(
+      context,
+      builder: (d) => DialogShell(
+        title: 'تأكيد بيع الباقة',
+        width: 440,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('العميل: ${customer?['name'] ?? ''}', style: T.h3),
+          const SizedBox(height: 6),
+          Text('الهاتف: ${customer?['phone'] ?? '—'}', style: T.body),
+          const SizedBox(height: 6),
+          Text('الباقة: ${pkg['name']} — ${egp(toD(pkg['price']))}', style: T.body),
+        ]),
+        actions: [
+          PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(d, false)),
+          PHButton('تأكيد البيع', icon: Icons.check_rounded, kind: BtnKind.success, onTap: () => Navigator.pop(d, true)),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
     try {
       await CustomerRepo.sellPackage(cid, pkg['id'] as int, ref.read(currentUserProvider)!.id);
       bump(ref);
-      if (context.mounted) toast(context, 'تم بيع الباقة وتسجيل ${egp(toD(pkg['price']))} في الخزنة');
+      if (context.mounted) toast(context, 'تم بيع الباقة لـ ${customer?['name'] ?? ''} وتسجيل ${egp(toD(pkg['price']))} في الخزنة');
     } catch (e) {
       if (context.mounted) toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
     }

@@ -41,7 +41,7 @@ class StationsScreen extends ConsumerWidget {
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 380, mainAxisExtent: 330, crossAxisSpacing: 20, mainAxisSpacing: 20),
                       itemCount: list.length,
-                      itemBuilder: (_, i) => Staggered(index: i, child: StationCard(partition: list[i], session: byPart[list[i]['id'] as int])),
+                      itemBuilder: (_, i) => Staggered(index: i, child: StationCard(partition: list[i], session: byPart[list[i]['id'] as int], bgIndex: i)),
                     ),
             ),
           ]);
@@ -72,19 +72,40 @@ class _Count extends StatelessWidget {
       );
 }
 
+/// مسار صورة خلفية بطاقة الجهاز حسب ترتيبها في الشبكة (0-based).
+/// partition_1 معتمدة ومضمّنة؛ الخانات 2/3/4 جاهزة — تظهر فور إضافة
+/// ملفاتها إلى assets/images + pubspec، دون أي تغيير آخر في الكود.
+/// يعيد null إن لم توجد صورة لهذا الترتيب.
+String? partitionBgAsset(int index) {
+  switch (index) {
+    case 0:
+      return 'assets/images/partition_1.png';
+    case 1:
+      return 'assets/images/partition_2.png';
+    case 2:
+      return 'assets/images/partition_3.png';
+    case 3:
+      return 'assets/images/partition_4.png';
+    default:
+      return null;
+  }
+}
+
 class StationCard extends ConsumerWidget {
   final Map<String, Object?> partition;
   final Map<String, Object?>? session;
   final bool compact;
-  const StationCard({super.key, required this.partition, required this.session, this.compact = false});
+  final int bgIndex;
+  const StationCard({super.key, required this.partition, required this.session, this.compact = false, this.bgIndex = -1});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = PartitionState.of(partition, session);
     final s = session;
     final isVip = partition['room_class'] == 'vip';
+    final bg = partitionBgAsset(bgIndex);
 
-    return Glass(
+    final card = Glass(
       glow: st.key == 'available' ? null : st.color,
       tint: st.key == 'running' ? C.cyan : null,
       padding: const EdgeInsets.all(20),
@@ -109,6 +130,39 @@ class StationCard extends ConsumerWidget {
         Expanded(child: s == null ? _idle(st) : _live(s)),
         const SizedBox(height: 14),
         _actions(context, ref, st),
+      ]),
+    );
+    if (bg == null) return card;
+    // خلفية صورة مع طبقة تعتيم — تظهر فقط إن حُمّلت الصورة فعلًا؛
+    // إن لم توجد الصورة (خانة غير معتمدة بعد) تبقى البطاقة الزجاجية العادية.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(R.l),
+      child: Stack(children: [
+        Positioned.fill(
+          child: Image.asset(
+            bg,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (frame == null) return const SizedBox.shrink();
+              return Stack(children: [
+                Positioned.fill(child: child),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.black.withOpacity(.42), Colors.black.withOpacity(.72)],
+                      ),
+                    ),
+                  ),
+                ),
+              ]);
+            },
+          ),
+        ),
+        card,
       ]),
     );
   }
@@ -141,6 +195,7 @@ class StationCard extends ConsumerWidget {
       const Spacer(),
       Row(children: [
         Expanded(child: Text(SType.label(type), style: T.small)),
+        if (toI(s['players']) >= 3) ...[const StatusPill('Multi', C.violet), const SizedBox(width: 10)],
         LiveAmount(session: s, size: 22),
       ]),
       const SizedBox(height: 6),

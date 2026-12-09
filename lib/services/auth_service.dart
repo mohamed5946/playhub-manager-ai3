@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
@@ -86,6 +85,17 @@ class AuthService {
     });
     await Audit.log('إنشاء حساب', entity: 'user:$username', after: {'role': role});
     return id;
+  }
+
+  /// تغيير اسم المستخدم (فريد — يفشل إن كان الاسم مستخدمًا).
+  static Future<void> renameUser(int userId, String newName) async {
+    await AppDb.db.update(
+      'users',
+      {'username': newName.trim()},
+      where: 'id = ?',
+      whereArgs: [userId],
+    );
+    await Audit.log('تغيير اسم المستخدم', entity: 'user:$userId', after: {'username': newName.trim()});
   }
 
   static Future<void> changePassword(int userId, String newPassword) async {

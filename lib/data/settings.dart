@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../services/pricing.dart';
 import 'database.dart';
@@ -29,6 +30,12 @@ class Settings {
     'open_hours_per_day': '12',
     'loyalty_pts_per_hour': '10',
     'loyalty_pts_per_10egp': '1',
+    'loyalty_redeem_points': '100',
+    'loyalty_redeem_egp': '10',
+    'multi_hourly': '30',
+    'auto_open_shift': '0',
+    'app_bg': 'default',
+    'app_bg_dim': '55',
     'tier_silver': '100',
     'tier_gold': '500',
     'tier_vip': '1500',
@@ -56,6 +63,10 @@ class Settings {
   }
 
   static Future<void> setB(String key, bool v) => set(key, v ? '1' : '0');
+
+  /// للاختبارات فقط: يضبط قيمة في الذاكرة المؤقتة دون لمس قاعدة البيانات.
+  @visibleForTesting
+  static void setForTest(String key, String value) => _cache[key] = value;
 
   static PricingPolicy policy() => PricingPolicy(
         rounding: get('rounding'),

@@ -8,10 +8,10 @@ import '../../core/widgets.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../repos/customer_repo.dart';
-import '../../repos/partition_repo.dart';
 import '../../repos/product_repo.dart';
 import '../../repos/session_repo.dart';
 import '../../services/export_service.dart';
+import '../../services/loyalty.dart';
 import '../../services/pricing.dart';
 
 String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
@@ -92,6 +92,44 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
     });
   }
 
+  Future<void> _addCustomer() async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    String? err;
+    final id = await showGlassDialog<int>(
+      context,
+      builder: (d) => StatefulBuilder(builder: (d, set) => DialogShell(
+        title: 'عميل جديد',
+        width: 420,
+        child: Column(children: [
+          PHField(controller: name, label: 'اسم العميل', icon: Icons.person_rounded, autofocus: true),
+          const SizedBox(height: 12),
+          PHField(controller: phone, label: 'رقم الموبايل', icon: Icons.phone_rounded),
+          if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),
+        ]),
+        actions: [
+          PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(d)),
+          PHButton('حفظ واختيار', icon: Icons.check_rounded, onTap: () async {
+            if (name.text.trim().isEmpty) return set(() => err = 'اكتب اسم العميل');
+            try {
+              final nid = await CustomerRepo.create(name.text, phone.text.trim().isEmpty ? null : phone.text.trim());
+              if (d.mounted) Navigator.pop(d, nid);
+            } catch (e) {
+              set(() => err = _msg(e));
+            }
+          }),
+        ],
+      )),
+    );
+    name.dispose();
+    phone.dispose();
+    if (id != null) {
+      bump(ref);
+      setState(() => _customerId = id);
+      await _loadPackages();
+    }
+  }
+
   Future<void> _start() async {
     final user = ref.read(currentUserProvider)!;
     setState(() {
@@ -124,8 +162,9 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
   Widget build(BuildContext context) {
     final p = widget.partition;
     final customers = ref.watch(customersProvider).valueOrNull ?? const [];
-    final policy = Settings.policy();
-    final hourly = Pricing.effectiveHourly(SessionRepo.baseHourly(p), _players, policy);
+    final isMulti = Pricing.isMultiPlayers(_players);
+    final hourly = SessionRepo.hourlyFor(p, _players);
+    final perPlayer = _players > 0 ? hourly / _players : hourly;
     return DialogShell(
       title: 'بدء جلسة — ${p['name']}',
       subtitle: '${p['device_type']}${p['device_model'] != null ? ' · ${p['device_model']}' : ''}',
@@ -134,17 +173,26 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
         Text('نوع الجلسة', style: T.label),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in [SType.payg, SType.fixed, SType.open, SType.package, SType.vip])
+          for (final t in [SType.payg, SType.fixed, SType.open, SType.package, SType.vip, SType.multi])
             ChoiceChipX(SType.label(t), selected: _type == t, onTap: () {
-              setState(() => _type = t);
+              setState(() {
+                _type = t;
+                if (t == SType.multi && _players < 3) _players = 3;
+              });
             }),
         ]),
         const SizedBox(height: 20),
         Row(children: [
           Expanded(child: Text('عدد اللاعبين', style: T.label)),
-          IconBtn(Icons.remove_rounded, onTap: _players > 1 ? () => setState(() => _players--) : null),
+          IconBtn(Icons.remove_rounded, onTap: _players > (_type == SType.multi ? 3 : 1) ? () => setState(() => _players--) : null),
           SizedBox(width: 56, child: Text('$_players', style: T.num(24), textAlign: TextAlign.center)),
-          IconBtn(Icons.add_rounded, onTap: _players < 8 ? () => setState(() => _players++) : null),
+          IconBtn(Icons.add_rounded, onTap: _players < Pricing.maxPlayers ? () => setState(() => _players++) : null),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          StatusPill(isMulti ? 'Multi — جماعي' : 'Single — فردي', isMulti ? C.violet : C.cyan),
+          const SizedBox(width: 8),
+          Text(isMulti ? '3–4 لاعبين بسعر ساعة Multi' : '1–2 لاعب بالسعر الفردي', style: T.small),
         ]),
         if (_type == SType.fixed) ...[
           const SizedBox(height: 20),
@@ -173,6 +221,11 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
             _loadPackages();
           },
         ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: PHButton('عميل جديد', icon: Icons.person_add_rounded, kind: BtnKind.soft, onTap: _addCustomer),
+        ),
         if (_type == SType.package) ...[
           const SizedBox(height: 14),
           if (_customerId != null && _cps.isEmpty)
@@ -199,8 +252,12 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
           child: Row(children: [
             const Icon(Icons.payments_rounded, color: C.cyan),
             const SizedBox(width: 12),
-            Expanded(child: Text(_type == SType.package ? 'تُخصم الدقائق من الباقة' : 'سعر الساعة المطبّق', style: T.bodyDim)),
-            if (_type != SType.package) Text('${egp(hourly)} / ساعة', style: T.num(18, color: C.cyan)),
+            Expanded(child: Text(_type == SType.package ? 'تُخصم الدقائق من الباقة' : (isMulti ? 'سعر ساعة Multi' : 'سعر الساعة المطبّق'), style: T.bodyDim)),
+            if (_type != SType.package)
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${egp(hourly)} / ساعة', style: T.num(18, color: C.cyan)),
+                Text('للاعب: ${egp(perPlayer)} / ساعة', style: T.small.copyWith(color: C.text2)),
+              ]),
           ]),
         ),
         if (_error != null)
@@ -410,10 +467,13 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   Map<String, Object?>? _s;
   List<Map<String, Object?>> _items = [];
   double _balance = 0;
+  int _points = 0;
+  int _pointsUsed = 0;
   String _method = 'cash';
   final _discount = TextEditingController();
   final _reason = TextEditingController();
   final _cash = TextEditingController();
+  final _pointsC = TextEditingController();
   String? _error;
   int? _invoiceId;
   bool _busy = false;
@@ -429,6 +489,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
     _discount.dispose();
     _reason.dispose();
     _cash.dispose();
+    _pointsC.dispose();
     super.dispose();
   }
 
@@ -436,15 +497,18 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
     final s = await SessionRepo.byId(widget.sessionId);
     final it = await SessionRepo.items(widget.sessionId);
     var bal = 0.0;
+    var pts = 0;
     if (s?['customer_id'] != null) {
       final c = await CustomerRepo.byId(toI(s!['customer_id']));
       bal = toD(c?['balance']);
+      pts = toI(c?['loyalty_points']);
     }
     if (!mounted) return;
     setState(() {
       _s = s;
       _items = it;
       _balance = bal;
+      _points = pts;
     });
   }
 
@@ -452,6 +516,9 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   double get _itemsTotal => _items.fold(0.0, (a, i) => a + toD(i['price']) * toD(i['qty']));
   double get _disc => double.tryParse(_discount.text) ?? 0;
   double get _total => Pricing.invoiceTotal(_play, _itemsTotal, _disc);
+  int get _pointsToUse => (int.tryParse(_pointsC.text) ?? 0).clamp(0, _points);
+  double get _pointsValue => Loyalty.pointsValue(_pointsToUse);
+  double get _cashPart => double.tryParse(_cash.text) ?? 0;
 
   Future<void> _pay() async {
     final user = ref.read(currentUserProvider)!;
@@ -462,7 +529,17 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
     try {
       if (_disc > 0 && _reason.text.trim().isEmpty) throw Exception('اكتب سبب الخصم');
       var method = _method;
-      if (_total == 0) method = 'free';
+      var pts = 0;
+      if (_total == 0) {
+        method = 'free';
+      } else if (method == 'points') {
+        pts = _pointsToUse;
+        if (Loyalty.pointsValue(pts) + 0.001 < _total) {
+          throw Exception('النقاط لا تغطي كامل المبلغ — الباقي ${egp(_total - Loyalty.pointsValue(pts))}، استخدم «مختلط» مع النقاط');
+        }
+      } else if (method == 'mixed') {
+        pts = _pointsToUse;
+      }
       final id = await SessionRepo.checkout(
         sessionId: widget.sessionId,
         userId: user.id,
@@ -470,10 +547,14 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         method: method,
         discount: _disc,
         discountReason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
-        cashPart: double.tryParse(_cash.text) ?? 0,
+        cashPart: _cashPart,
+        pointsUsed: pts,
       );
       bump(ref);
-      if (mounted) setState(() => _invoiceId = id);
+      if (mounted) setState(() {
+        _invoiceId = id;
+        _pointsUsed = pts;
+      });
     } catch (e) {
       setState(() {
         _busy = false;
@@ -532,6 +613,10 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
           Text(egp(_total), style: T.num(34, color: C.green)),
           const SizedBox(height: 6),
           Text('الجهاز أصبح متاحًا لجلسة جديدة', style: T.small),
+          if (_pointsUsed > 0) ...[
+            const SizedBox(height: 8),
+            Text('منها بالنقاط: $_pointsUsed نقطة (= ${egp(Loyalty.pointsValue(_pointsUsed))})', style: T.small.copyWith(color: C.amber)),
+          ],
         ]),
         actions: [
           PHButton('طباعة', icon: Icons.print_rounded, kind: BtnKind.soft, onTap: _print),
@@ -571,10 +656,37 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
             ChoiceChipX('مختلط', icon: Icons.call_split_rounded, selected: _method == 'mixed', onTap: () => setState(() => _method = 'mixed')),
             if (hasCustomer)
               ChoiceChipX('من الرصيد (${egp(_balance)})', icon: Icons.account_balance_wallet_rounded, selected: _method == 'balance', onTap: () => setState(() => _method = 'balance')),
+            if (hasCustomer && Loyalty.enabled && _points > 0)
+              ChoiceChipX('من النقاط', icon: Icons.workspace_premium_rounded, selected: _method == 'points', onTap: () => setState(() {
+                    _method = 'points';
+                    _pointsC.text = '${Loyalty.pointsNeeded(_total).clamp(0, _points)}';
+                  })),
           ]),
           if (_method == 'mixed') ...[
             const SizedBox(height: 12),
-            PHField(controller: _cash, label: 'المبلغ النقدي (والباقي إلكتروني)', number: true),
+            PHField(controller: _cash, label: 'المبلغ النقدي (والباقي إلكتروني)', number: true, onChanged: (_) => setState(() {})),
+          ],
+          if (hasCustomer && Loyalty.enabled && _points > 0 && (_method == 'points' || _method == 'mixed')) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: C.amber.withOpacity(.07),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: C.amber.withOpacity(.3)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.workspace_premium_rounded, color: C.amber, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('نقاط العميل: $_points نقطة (= ${egp(Loyalty.pointsValue(_points))}) — ${Loyalty.ruleText}', style: T.small)),
+                ]),
+                const SizedBox(height: 12),
+                PHField(controller: _pointsC, label: 'النقاط المستخدمة', number: true, onChanged: (_) => setState(() {})),
+                const SizedBox(height: 8),
+                Text('قيمة النقاط المستخدمة: ${egp(_pointsValue)}${_method == 'mixed' ? ' — الباقي إلكتروني: ${egp(_total - _cashPart - _pointsValue)}' : ''}', style: T.small.copyWith(color: C.text)),
+              ]),
+            ),
           ],
         ],
         if (_error != null)

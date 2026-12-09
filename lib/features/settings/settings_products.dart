@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/anim.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -91,7 +90,7 @@ Future<void> editProduct(BuildContext context, WidgetRef ref, Map<String, Object
         const SizedBox(height: 14),
         Row(children: [
           Expanded(child: Text('تفعيل تتبّع المخزون', style: T.body)),
-          Switch(value: track, onChanged: (v) => set(() => track = v)),
+          Checkbox(value: track, activeColor: C.electric, onChanged: (v) => set(() => track = v ?? false)),
         ]),
         if (track) ...[
           const SizedBox(height: 10),
@@ -105,7 +104,7 @@ Future<void> editProduct(BuildContext context, WidgetRef ref, Map<String, Object
         PHField(controller: sku, label: 'SKU / Barcode (اختياري)'),
         if (p != null) ...[
           const SizedBox(height: 10),
-          Row(children: [Expanded(child: Text('متاح للبيع', style: T.body)), Switch(value: active, onChanged: (v) => set(() => active = v))]),
+          Row(children: [Expanded(child: Text('متاح للبيع', style: T.body)), Checkbox(value: active, activeColor: C.electric, onChanged: (v) => set(() => active = v ?? false))]),
         ],
         if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),
       ]),

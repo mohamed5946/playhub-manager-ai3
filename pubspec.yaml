@@ -1,7 +1,7 @@
 name: playhub_manager
 description: PlayHub Manager - نظام إدارة محلات الألعاب و Gaming Café (Windows Desktop, Local-First)
 publish_to: none
-version: 1.2.0+1
+version: 1.3.0+1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -17,6 +17,8 @@ dependencies:
   path_provider: ^2.1.3
   crypto: ^3.0.3
   intl: any
+  http: ^1.2.0
+  file_picker: ^8.0.0
 
 dev_dependencies:
   flutter_test:
@@ -25,6 +27,14 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # خلفية البرنامج الافتراضية (معتمدة 2026-12-09) + خلفية Partition 1 (معتمدة).
+    # خانات Partition 2/3/4 جاهزة في الكود (assets/images/partition_2.png ... 4) —
+    # تُضاف هنا فور اعتماد صورها، دون أي تغيير آخر في الكود.
+    - assets/images/app_bg_default.webp
+    - assets/images/partition_1.png
+    # أيقونة البرنامج — تُعرض في صفحة «عن التطبيق».
+    - assets/icon/playhub_icon.png
   # لأفضل مظهر عربي: نزّل خط Cairo أو IBM Plex Sans Arabic (ملفات .ttf) وضعها في assets/fonts
   # ثم فعّل السطور التالية (وغيّر kFontFamily في lib/core/theme.dart):
   # fonts:

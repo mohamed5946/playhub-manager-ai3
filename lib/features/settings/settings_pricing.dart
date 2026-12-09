@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
 import '../../data/audit.dart';
 import '../../data/settings.dart';
 import '../stations/session_dialogs.dart' show ChoiceChipX;
@@ -43,6 +42,11 @@ class _PricingTabState extends State<PricingTab> {
         ]),
       ),
       SettingsSection(
+        title: 'سعر اللعب الجماعي (Multi)',
+        subtitle: '1–2 لاعب = Single بالسعر الفردي، 3–4 لاعبين = Multi بهذا السعر. الحد الأقصى 4 لاعبين.',
+        child: const SettingsForm(auditName: 'سعر Multi', fields: [SettingSpec('multi_hourly', 'سعر ساعة Multi (ج.م)')]),
+      ),
+      SettingsSection(
         title: 'سياسة الحساب',
         subtitle: 'المبلغ الأساسي = المدة بالدقائق ÷ 60 × سعر الساعة',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -63,8 +67,8 @@ class _PricingTabState extends State<PricingTab> {
       SettingsSection(
         title: 'سعر الذروة',
         subtitle: 'زيادة نسبة على السعر في فترة زمنية يحددها الأدمن',
-        trailing: Switch(value: Settings.getB('peak_enabled'), onChanged: (v) async {
-          await Settings.setB('peak_enabled', v);
+        trailing: Checkbox(value: Settings.getB('peak_enabled'), activeColor: C.electric, onChanged: (v) async {
+          await Settings.setB('peak_enabled', v ?? false);
           await Audit.log('تعديل إعدادات: سعر الذروة', entity: 'settings', after: {'enabled': v});
           setState(() {});
         }),
