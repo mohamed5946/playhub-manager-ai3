@@ -34,7 +34,7 @@ class AuthService {
 
   /// Hash أحادي الاتجاه: SHA-256 مع Salt وتكرار 5000 مرة.
   static String hash(String password, String salt) {
-    var bytes = utf8.encode('$salt:$password');
+    List<int> bytes = utf8.encode('$salt:$password');
     for (var i = 0; i < 5000; i++) {
       bytes = sha256.convert(bytes).bytes;
     }
