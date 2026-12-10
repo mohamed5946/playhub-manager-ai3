@@ -61,6 +61,14 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  /// مضخة + انتظار حقيقي: عمليات قاعدة البيانات/الملفات تتم في زمن حقيقي،
+  /// لا في زمن الاختبار الوهمي — بدونه تفشل الـ expects بتذبذب.
+  Future<void> _settle(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 700));
+    await Future.delayed(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 700));
+  }
+
   Future<void> pumpShell(WidgetTester tester, {String username = 'admin', String role = 'admin', int? userId}) async {
     container = ProviderContainer(
       overrides: [
@@ -82,14 +90,6 @@ void main() {
   Future<void> goPage(WidgetTester tester, String id) async {
     container.read(pageProvider.notifier).state = id;
     await _settle(tester);
-  }
-
-  /// مضخة + انتظار حقيقي: عمليات قاعدة البيانات/الملفات تتم في زمن حقيقي،
-  /// لا في زمن الاختبار الوهمي — بدونه تفشل الـ expects بتذبذب.
-  Future<void> _settle(WidgetTester tester) async {
-    await tester.pump(const Duration(milliseconds: 700));
-    await Future.delayed(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 700));
   }
 
   Future<void> pumpGate(WidgetTester tester) async {
