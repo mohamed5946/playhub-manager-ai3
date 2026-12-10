@@ -355,6 +355,63 @@ class Seg<V> extends StatelessWidget {
       );
 }
 
+/// مفتاح تشغيل/إيقاف (ON/OFF) لإعدادات البرنامج (v1.3.4 — بديل الـ Checkbox).
+/// الحالة واضحة دائمًا: نص «تشغيل» أو «إيقاف» داخل المفتاح نفسه + لون
+/// مختلف (تدرّج العلامة عند التشغيل، رمادي عند الإيقاف)، والمقبض ينزلق.
+/// ملاحظة: لا يوجد مفتاح من هذا النوع في النسخة القديمة (v1.0.6.1 استخدمت
+/// Checkbox أيضًا) — هذا المفتاح مبني بلغة تصميم البرنامج الحالية نفسها
+/// (زجاج + تدرّج العلامة + خط Cairo) تلبيةً لطلب صريح بإعادته.
+class PHToggle extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  const PHToggle({super.key, required this.value, this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return Opacity(
+      opacity: enabled ? 1 : .45,
+      child: GestureDetector(
+        onTap: enabled ? () => onChanged!(!value) : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          width: 82,
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            gradient: value ? C.brand : null,
+            color: value ? null : Colors.white.withOpacity(.07),
+            border: Border.all(color: value ? Colors.transparent : C.line),
+            boxShadow: value ? [BoxShadow(color: C.electric.withOpacity(.35), blurRadius: 10)] : null,
+          ),
+          child: Stack(alignment: Alignment.center, children: [
+            Align(
+              alignment: value ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+              child: Text(value ? 'تشغيل' : 'إيقاف',
+                  style: T.tiny.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: value ? const Color(0xFF02101F) : C.text2)),
+            ),
+            Align(
+              alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(.3), blurRadius: 4, offset: const Offset(0, 1))],
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Dropdown بتصميم متناسق — قائمته زجاجية (blur) مثل النوافذ، لا لوحة سادة.
 /// القائمة تُرسم في Overlay فوق الحقل مع BackdropFilter عبر `Glass(blur: true)`،
 /// فتظهر زجاجية فعلًا مثل نافذة الحوار نفسها (v1.3.2).
@@ -398,9 +455,17 @@ class _PHDropdownState<V> extends State<PHDropdown<V>> {
     final screenH = MediaQuery.of(context).size.height;
     const itemH = 46.0;
     final menuH = (widget.items.length * itemH + 12).clamp(60.0, 320.0);
+    // v1.3.4: القائمة لا تُفتح أبدًا في اتجاه لا يتسع لها — إن لم تتسع
+    // تحت الحقل تُفتح لأعلى، وارتفاعها يُقصّ على المساحة المتاحة فعلًا
+    // في الاتجاه المختار (مع تمرير داخلي)، فتصل كل الخيارات دائمًا.
+    // (قبلها كان «below >= 120» يفتح لأسفل بقائمة 320px في فراغ 120px
+    // فتُقطع الخيارات السفلية ولا تصل إليها.)
     final below = screenH - pos.dy - size.height - 10;
-    final showBelow = below >= 120 || below >= menuH;
-    final top = showBelow ? pos.dy + size.height + 6 : pos.dy - 6 - menuH;
+    final above = pos.dy - 10;
+    final showBelow = below >= menuH || below >= above;
+    final avail = showBelow ? below : above;
+    final h = menuH <= avail ? menuH : avail.clamp(60.0, menuH);
+    final top = showBelow ? pos.dy + size.height + 6 : pos.dy - 6 - h;
     _entry = OverlayEntry(
       builder: (_) => Stack(children: [
         Positioned.fill(
@@ -421,7 +486,7 @@ class _PHDropdownState<V> extends State<PHDropdown<V>> {
               radius: R.m,
               padding: const EdgeInsets.all(6),
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: menuH),
+                constraints: BoxConstraints(maxHeight: h),
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     for (int i = 0; i < widget.items.length; i++)
@@ -581,7 +646,7 @@ class _IslandToastState extends State<_IslandToast> with SingleTickerProviderSta
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+    _c = AnimationController(vsync: this, duration: scaledMs(380));
     _c.forward();
     _timer = Timer(Duration(seconds: widget.error ? 4 : 2), _dismiss);
   }

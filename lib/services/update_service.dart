@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 
 /// إصدار البرنامج الحالي — يُحدَّث مع version في pubspec.yaml
 /// (يتحقق من تطابقهما اختبار test/version_test.dart).
-const String kAppVersion = '1.3.3';
+const String kAppVersion = '1.3.4';
 const String kRepoOwner = 'mohamed5946';
 const String kRepoName = 'playhub-manager-ai3';
 
@@ -70,4 +70,19 @@ class UpdateService {
   }
 
   static bool isNewer(String tag) => compareVersions(tag, kAppVersion) > 0;
+
+  /// الإصدارات المستقرة فقط — التجريبية (prerelease) لا تظهر في القائمة
+  /// الرئيسية ولا تُحسب كأحدث إصدار (v1.3.4).
+  static List<GhRelease> stableReleases(List<GhRelease> all) =>
+      [for (final r in all) if (!r.prerelease) r];
+
+  /// أحدث إصدار مستقر (بالمقارنة الرقمية، لا بترتيب الإرجاع)، أو null إن لم
+  /// يُنشر أي إصدار مستقر بعد.
+  static GhRelease? latestStable(List<GhRelease> all) {
+    GhRelease? best;
+    for (final r in stableReleases(all)) {
+      if (best == null || compareVersions(r.tag, best.tag) > 0) best = r;
+    }
+    return best;
+  }
 }

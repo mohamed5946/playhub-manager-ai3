@@ -63,23 +63,14 @@ class _Logo extends StatelessWidget {
         height: 92,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          gradient: C.brand,
           boxShadow: [
             BoxShadow(color: C.cyan.withOpacity(.45), blurRadius: 44, spreadRadius: -4),
             BoxShadow(color: C.blue.withOpacity(.5), blurRadius: 70, spreadRadius: -10, offset: const Offset(0, 20)),
           ],
         ),
-        child: Container(
-          margin: const EdgeInsets.all(1.5),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(27),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.white.withOpacity(.28), Colors.white.withOpacity(0)],
-            ),
-          ),
-          child: const Icon(Icons.sports_esports_rounded, size: 50, color: Color(0xFF021226)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Image.asset('assets/icon/playhub_icon.png', width: 92, height: 92, fit: BoxFit.cover),
         ),
       ),
     );

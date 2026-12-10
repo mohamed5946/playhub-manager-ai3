@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/anim.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -8,6 +9,7 @@ import '../../data/audit.dart';
 import '../../data/database.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
+import '../../services/fingerprint_service.dart';
 import '../backup/backup_screen.dart';
 import '../employees/employees_screen.dart';
 import '../shell/admin_profile.dart';
@@ -59,7 +61,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Expanded(
           child: SingleChildScrollView(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
+              duration: scaledMs(300),
               transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .015), end: Offset.zero).animate(a), child: c)),
               layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [...prev, if (cur != null) cur]),
               child: KeyedSubtree(key: ValueKey(_tab), child: _content()),
@@ -103,6 +105,12 @@ class _ShopTabState extends State<_ShopTab> {
     setState(() {});
   }
 
+  Future<void> _setSpeed(String v) async {
+    await Settings.set('anim_speed', v);
+    await Audit.log('تعديل إعدادات: سرعة الحركة', entity: 'settings', after: {'anim_speed': v});
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -118,8 +126,8 @@ class _ShopTabState extends State<_ShopTab> {
         title: 'صلاحيات الكاشير',
         subtitle: 'الكاشير لا يضيف منتجًا ولا يعدّل سعرًا ولا يضيف أجهزة في كل الأحوال',
         child: Column(children: [
-          Row(children: [Expanded(child: Text('السماح للكاشير بتطبيق خصم (بسبب مسجّل)', style: T.body)), Checkbox(value: Settings.getB('cashier_can_discount'), activeColor: C.electric, onChanged: (v) => _toggle('cashier_can_discount', v ?? false))]),
-          Row(children: [Expanded(child: Text('السماح للكاشير بتسجيل مصروف', style: T.body)), Checkbox(value: Settings.getB('cashier_can_expense'), activeColor: C.electric, onChanged: (v) => _toggle('cashier_can_expense', v ?? false))]),
+          Row(children: [Expanded(child: Text('السماح للكاشير بتطبيق خصم (بسبب مسجّل)', style: T.body)), PHToggle(value: Settings.getB('cashier_can_discount'), onChanged: (v) => _toggle('cashier_can_discount', v))]),
+          Row(children: [Expanded(child: Text('السماح للكاشير بتسجيل مصروف', style: T.body)), PHToggle(value: Settings.getB('cashier_can_expense'), onChanged: (v) => _toggle('cashier_can_expense', v))]),
         ]),
       ),
       SettingsSection(
@@ -137,9 +145,19 @@ class _ShopTabState extends State<_ShopTab> {
       ),
       const _BackgroundSection(),
       SettingsSection(
+        title: 'سرعة الحركة',
+        subtitle: 'تطبَّق على انتقالات الصفحات ودخول القوائم والتنبيهات',
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          ChoiceChipX('بطيئة', selected: Settings.get('anim_speed') == 'slow', onTap: () => _setSpeed('slow')),
+          ChoiceChipX('متوسطة', selected: Settings.get('anim_speed') == 'medium', onTap: () => _setSpeed('medium')),
+          ChoiceChipX('سريعة', selected: Settings.get('anim_speed') == 'fast', onTap: () => _setSpeed('fast')),
+        ]),
+      ),
+      SettingsSection(
         title: 'الورديات',
         child: Row(children: [
-          Checkbox(value: Settings.getB('auto_open_shift'), activeColor: C.electric, onChanged: (v) => _toggle('auto_open_shift', v ?? false)),
+          PHToggle(value: Settings.getB('auto_open_shift'), onChanged: (v) => _toggle('auto_open_shift', v)),
+          const SizedBox(width: 12),
           Expanded(child: Text('فتح وردية تلقائيًا عند تشغيل البرنامج', style: T.body)),
         ]),
       ),
@@ -221,6 +239,16 @@ class _SecurityTab extends ConsumerStatefulWidget {
 }
 
 class _SecurityTabState extends ConsumerState<_SecurityTab> {
+  bool _fpAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FingerprintService().isAvailable().then((v) {
+      if (mounted) setState(() => _fpAvailable = v);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -231,6 +259,31 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
           Text('لتغيير الاسم أو كلمة المرور، افتح بروفايل الأدمن من دائرة الأفاتار أسفل القائمة الجانبية.', style: T.small),
           const SizedBox(height: 16),
           PHButton('فتح بروفايل الأدمن', icon: Icons.person_rounded, onTap: () => showAdminProfile(context, ref)),
+        ]),
+      ),
+      SettingsSection(
+        title: 'دخول بالبصمة (الأدمن فقط)',
+        subtitle: 'Windows Hello — بصمة الإصبع تفتح حساب الأدمن فقط. الموظفون يبقون على رقم الموظف/كلمة المرور، لأن Windows Hello لا يميّز بصمة شخص عن آخر.',
+        child: Row(children: [
+          PHToggle(
+            value: Settings.getB('fingerprint_enabled'),
+            onChanged: _fpAvailable
+                ? (v) async {
+                    await Settings.setB('fingerprint_enabled', v);
+                    await Audit.log('تعديل إعدادات: دخول بالبصمة', entity: 'settings', after: {'fingerprint_enabled': v});
+                    setState(() {});
+                  }
+                : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _fpAvailable
+                  ? 'تفعيل الدخول بالبصمة للأدمن'
+                  : 'غير متاح على هذا الجهاز — لا يوجد مستشعر بصمة أو Windows Hello غير مفعّل',
+              style: T.body,
+            ),
+          ),
         ]),
       ),
       SettingsSection(

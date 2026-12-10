@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -67,6 +67,10 @@ class AppDb {
               locked_until TEXT,
               updated_at TEXT)''');
           }
+          if (oldV < 5) {
+            // v1.3.4: أفاتار لكل مستخدم (مفتاح الشخصية، مثل 'char-1').
+            await d.execute('ALTER TABLE users ADD COLUMN avatar TEXT');
+          }
         },
       ),
     );
@@ -90,6 +94,7 @@ class AppDb {
       must_change INTEGER NOT NULL DEFAULT 1,
       active INTEGER NOT NULL DEFAULT 1,
       pin_hash TEXT,
+      avatar TEXT,
       created_at INTEGER NOT NULL)''',
     '''CREATE TABLE partitions(
       id INTEGER PRIMARY KEY AUTOINCREMENT,

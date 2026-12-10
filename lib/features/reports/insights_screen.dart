@@ -132,7 +132,7 @@ class _Occupancy extends StatelessWidget {
           Text('مقارنة أداء الأجهزة', style: T.h3),
           const SizedBox(height: 12),
           PHTable(
-            flex: const [1.6, 1, 1.2, 1.4, 1.6],
+            flex: const [1.6, 1, 1.2, 1.5, 1.8],
             headers: const ['الغرفة', 'الجلسات', 'ساعات اللعب', 'معدل الإشغال', 'الإيراد'],
             rows: [
               for (final p in parts)
@@ -141,7 +141,8 @@ class _Occupancy extends StatelessWidget {
                   Text('${p['sessions']}', style: T.num(14, w: FontWeight.w600)),
                   Text(fmtMinutes(toI(p['minutes'])), style: T.num(14, w: FontWeight.w600)),
                   _rate(openMin == 0 ? 0 : (occ.byPartition[toI(p['id'])] ?? 0) / openMin),
-                  Text(egp(toD(p['revenue'])), style: T.num(14, color: C.cyan)),
+                  // الإيراد بمحاذاة اليسار (بعيدًا عن عمود الإشغال) — v1.3.4.
+                  Text(egp(toD(p['revenue'])), style: T.num(14, color: C.cyan), textAlign: TextAlign.left),
                 ],
             ],
           ),
@@ -152,10 +153,18 @@ class _Occupancy extends StatelessWidget {
 
   Widget _rate(double f) {
     final v = f.clamp(0.0, 1.0);
+    // v1.3.4: النسبة على يمين الخلية بعرض ثابت (بعيدًا عن عمود الإيراد)،
+    // والشريط يمتد يسارًا، وفاصل رأسي قبل الإيراد — فلا تلتصق «0%» برقم
+    // الإيراد أبدًا (كانت تظهر «5000% ج.م»).
     return Row(children: [
-      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: Colors.white.withOpacity(.08), valueColor: AlwaysStoppedAnimation(v > .6 ? C.green : (v > .3 ? C.cyan : C.amber))))),
+      SizedBox(
+        width: 38,
+        child: Text('${(v * 100).round()}%', style: T.num(12, w: FontWeight.w700), textAlign: TextAlign.right),
+      ),
       const SizedBox(width: 10),
-      Text('${(v * 100).round()}%', style: T.num(13, w: FontWeight.w700)),
+      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: Colors.white.withOpacity(.08), valueColor: AlwaysStoppedAnimation(v > .6 ? C.green : (v > .3 ? C.cyan : C.amber))))),
+      const SizedBox(width: 12),
+      Container(width: 1, height: 22, color: C.line),
     ]);
   }
 }

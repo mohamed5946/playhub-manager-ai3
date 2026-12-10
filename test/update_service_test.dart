@@ -31,10 +31,53 @@ void main() {
 
   group('isNewer', () {
     test('أحدث من الإصدار الحالي فقط', () {
-      expect(UpdateService.isNewer('1.3.4'), isTrue);
+      expect(UpdateService.isNewer('1.3.5'), isTrue);
       expect(UpdateService.isNewer('v1.4.0'), isTrue);
       expect(UpdateService.isNewer(kAppVersion), isFalse);
       expect(UpdateService.isNewer('1.2.9'), isFalse);
+    });
+  });
+
+  group('stableReleases / latestStable — v1.3.4', () {
+    List<GhRelease> sample() => [
+          GhRelease.fromJson({'tag_name': 'v1.3.4', 'name': 'v1.3.4', 'prerelease': false}),
+          GhRelease.fromJson({'tag_name': 'v1.0.6.1', 'name': 'Mini Max v1.0.6.1', 'prerelease': true}),
+          GhRelease.fromJson({'tag_name': 'v1.0.6', 'name': 'Mini Max v1.0.6', 'prerelease': true}),
+          GhRelease.fromJson({'tag_name': 'v1.3.3', 'name': 'v1.3.3', 'prerelease': false}),
+        ];
+
+    test('التجريبية تُستبعد من القائمة الرئيسية', () {
+      final stable = UpdateService.stableReleases(sample());
+      expect(stable.map((r) => r.tag), ['v1.3.4', 'v1.3.3']);
+    });
+
+    test('الأحدث هو أحدث إصدار مستقر — لا إصدار تجريبي ولا أقدم', () {
+      expect(UpdateService.latestStable(sample())?.tag, 'v1.3.4');
+    });
+
+    test('لا إصدار مستقر → null (لا يُقال إن تجريبيًا هو الأحدث)', () {
+      final onlyPre = [
+        GhRelease.fromJson({'tag_name': 'v1.0.6.1', 'prerelease': true}),
+        GhRelease.fromJson({'tag_name': 'v2.0.0-beta', 'prerelease': true}),
+      ];
+      expect(UpdateService.latestStable(onlyPre), isNull);
+      expect(UpdateService.stableReleases(onlyPre), isEmpty);
+    });
+
+    test('الأحدث يُحسب بالمقارنة الرقمية لا بترتيب الإرجاع', () {
+      final shuffled = [
+        GhRelease.fromJson({'tag_name': 'v1.3.3', 'prerelease': false}),
+        GhRelease.fromJson({'tag_name': 'v1.3.4', 'prerelease': false}),
+      ];
+      expect(UpdateService.latestStable(shuffled)?.tag, 'v1.3.4');
+    });
+
+    test('سيناريو الخطأ الميداني: المثبّت 1.3.3 وأحدث مستقر 1.0.6.1 لا يُسمى أحدثًا', () {
+      // قبل الإصلاح كانت الصفحة تقول «أنت على أحدث إصدار (v1.0.6.1)»
+      // والمثبّت أحدث منها. الآن latestStable يعيد null فلا تُعرض تلك الجملة.
+      final onlyOldPre = [GhRelease.fromJson({'tag_name': 'v1.0.6.1', 'prerelease': true})];
+      expect(UpdateService.latestStable(onlyOldPre), isNull);
+      expect(UpdateService.compareVersions('1.3.3', '1.0.6.1'), 1);
     });
   });
 

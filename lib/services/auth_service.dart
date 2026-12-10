@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import '../core/avatars.dart';
+import '../core/permissions.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
@@ -15,9 +17,11 @@ class AuthUser {
   final String username;
   final String role;
   final bool mustChange;
-  const AuthUser(this.id, this.username, this.role, this.mustChange);
+  final String? avatar;
+  const AuthUser(this.id, this.username, this.role, this.mustChange, [this.avatar]);
 
-  AuthUser copyWith({bool? mustChange}) => AuthUser(id, username, role, mustChange ?? this.mustChange);
+  AuthUser copyWith({bool? mustChange, String? avatar, bool clearAvatar = false}) =>
+      AuthUser(id, username, role, mustChange ?? this.mustChange, clearAvatar ? null : (avatar ?? this.avatar));
 }
 
 enum LoginStatus { ok, badCredentials, inactive, noPin }
@@ -71,7 +75,7 @@ class AuthService {
     if ((u['active'] as int) == 0) return const LoginResult(LoginStatus.inactive);
     return LoginResult(
       LoginStatus.ok,
-      AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1),
+      AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1, u['avatar'] as String?),
     );
   }
 
@@ -98,7 +102,7 @@ class AuthService {
     }
     return LoginResult(
       LoginStatus.ok,
-      AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1),
+      AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1, u['avatar'] as String?),
     );
   }
 
@@ -115,6 +119,48 @@ class AuthService {
   static Future<void> clearPin(int userId) async {
     await AppDb.db.update('users', {'pin_hash': null}, where: 'id = ?', whereArgs: [userId]);
     await Audit.log('إزالة رقم موظف (PIN)', entity: 'user:$userId');
+  }
+
+  // ===== الأفاتار (v1.3.4) =====
+  /// يختار المستخدم شخصيته من بروفايله. البوس (char-7) للأدمن فقط —
+  /// يُرفض للموظفين هنا أيضًا (لا يعتمد على إخفائه في الواجهة فقط).
+  static Future<void> setAvatar(int userId, String key) async {
+    if (!kAvatars.containsKey(key)) throw Exception('شخصية غير معروفة');
+    final rows = await AppDb.db.query('users', columns: ['role'], where: 'id = ?', whereArgs: [userId], limit: 1);
+    if (rows.isEmpty) throw Exception('حساب غير موجود');
+    if (key == kAvatarBossKey && rows.first['role'] != Role.admin) {
+      throw Exception('شخصية المدير للأدمن فقط');
+    }
+    await AppDb.db.update('users', {'avatar': key}, where: 'id = ?', whereArgs: [userId]);
+    await Audit.log('تغيير الأفاتار', entity: 'user:$userId', after: {'avatar': key});
+  }
+
+  // ===== الدخول بالبصمة (Windows Hello) — v1.3.4، للأدمن فقط =====
+  /// هل هذا المستخدم حساب أدمن (المالك) ونشط؟ البصمة للأدمن فقط.
+  static Future<bool> isAdminUser(String username) async {
+    final rows = await AppDb.db.query(
+      'users',
+      columns: ['role', 'active'],
+      where: 'username = ?',
+      whereArgs: [username.trim()],
+      limit: 1,
+    );
+    if (rows.isEmpty) return false;
+    return rows.first['role'] == Role.admin && (rows.first['active'] as int) == 1;
+  }
+
+  /// دخول الأدمن بعد نجاح تحقق البصمة — يُستدعى بعد FingerprintService.authenticate().
+  /// يعيد badCredentials إن لم يكن الحساب أدمن، وinactive إن كان موقوفًا.
+  static Future<LoginResult> loginAsOwnerViaBiometric(String username) async {
+    final rows = await AppDb.db.query('users', where: 'username = ?', whereArgs: [username.trim()], limit: 1);
+    if (rows.isEmpty) return const LoginResult(LoginStatus.badCredentials);
+    final u = rows.first;
+    if (u['role'] != Role.admin) return const LoginResult(LoginStatus.badCredentials);
+    if ((u['active'] as int) == 0) return const LoginResult(LoginStatus.inactive);
+    return LoginResult(
+      LoginStatus.ok,
+      AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1, u['avatar'] as String?),
+    );
   }
 
   static Future<bool> hasPin(int userId) async {

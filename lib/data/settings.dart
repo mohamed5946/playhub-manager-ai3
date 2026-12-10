@@ -41,6 +41,8 @@ class Settings {
     'tier_vip': '1500',
     'warn_minutes': '5',
     'applock_minutes': '0',
+    'anim_speed': 'slow',
+    'fingerprint_enabled': '0',
   };
 
   static Future<void> load() async {

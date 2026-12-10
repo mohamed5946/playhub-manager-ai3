@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/avatars.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -7,8 +8,8 @@ import '../../data/audit.dart';
 import '../../providers.dart';
 import '../../services/auth_service.dart';
 
-/// صفحة بروفايل الأدمن (تُفتح من دائرة الأفاتار أسفل القائمة الجانبية):
-/// تغيير الاسم + تغيير كلمة المرور — لحساب المستخدم الحالي نفسه.
+/// بروفايل المستخدم الحالي نفسه (يُفتح من دائرة الأفاتار أسفل القائمة الجانبية):
+/// تغيير الاسم + تغيير كلمة المرور + اختيار الأفاتار — لكل مستخدم في بروفايله.
 Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
   final user = ref.read(currentUserProvider)!;
   final nameC = TextEditingController(text: user.username);
@@ -16,6 +17,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
   final aC = TextEditingController();
   final bC = TextEditingController();
   String? err;
+  String? selectedAvatar = user.avatar;
   await showGlassDialog<void>(
     context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
@@ -36,9 +38,12 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
             changedName = true;
           }
           if (wantsPass) await AuthService.changePassword(user.id, aC.text);
-          if (changedName) {
+          final changedAvatar = selectedAvatar != user.avatar;
+          if (changedAvatar) await AuthService.setAvatar(user.id, selectedAvatar!);
+          if (changedName || changedAvatar) {
             Audit.currentUser = newName;
-            ref.read(currentUserProvider.notifier).state = AuthUser(user.id, newName, user.role, user.mustChange);
+            ref.read(currentUserProvider.notifier).state =
+                AuthUser(user.id, newName, user.role, user.mustChange, selectedAvatar);
           }
           if (ctx.mounted) Navigator.pop(ctx);
           toast(context, 'تم حفظ البروفايل');
@@ -48,11 +53,57 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
       }
 
       return DialogShell(
-        title: 'بروفايل الأدمن',
+        title: 'الملف الشخصي',
         subtitle: '${user.username} · ${Role.label(user.role)}',
         width: 460,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PHField(controller: nameC, label: 'الاسم', icon: Icons.person_rounded, autofocus: true),
+          const SizedBox(height: 20),
+          Text('الأفاتار', style: T.label),
+          const SizedBox(height: 12),
+          Row(children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: C.cyan, width: 2),
+                gradient: C.brand,
+              ),
+              alignment: Alignment.center,
+              child: selectedAvatar != null && avatarAsset(selectedAvatar) != null
+                  ? ClipOval(
+                      child: Image.asset(avatarAsset(selectedAvatar)!, width: 64, height: 64, fit: BoxFit.cover),
+                    )
+                  : Text(
+                      user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
+                      style: T.h3.copyWith(color: const Color(0xFF021226)),
+                    ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                selectedAvatar == null ? 'الحرف الأول من اسمك — اختر شخصية من الأسفل' : 'شخصيتك: ${kAvatarLabels[selectedAvatar]!}',
+                style: T.small,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final k in avatarKeysForRole(user.role))
+              GestureDetector(
+                onTap: () => set(() => selectedAvatar = k),
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: selectedAvatar == k ? C.cyan : C.line, width: selectedAvatar == k ? 2.5 : 1.5),
+                  ),
+                  child: ClipOval(child: Image.asset(kAvatars[k]!, width: 56, height: 56, fit: BoxFit.cover)),
+                ),
+              ),
+          ]),
           const SizedBox(height: 20),
           Text('تغيير كلمة المرور (اختياري)', style: T.label),
           const SizedBox(height: 12),

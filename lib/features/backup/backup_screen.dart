@@ -75,8 +75,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               Text('نسخة تلقائية يومية ${Settings.getB('auto_backup') ? 'مفعّلة' : 'متوقفة'} — يُحتفظ بآخر ${Settings.get('backup_keep')} نسخ', style: T.small),
             ]),
           ),
-          Checkbox(value: Settings.getB('auto_backup'), activeColor: C.electric, onChanged: (v) async {
-            await Settings.setB('auto_backup', v ?? false);
+          PHToggle(value: Settings.getB('auto_backup'), onChanged: (v) async {
+            await Settings.setB('auto_backup', v);
             setState(() {});
           }),
         ]),

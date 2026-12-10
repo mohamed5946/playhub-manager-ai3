@@ -1,6 +1,24 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../data/settings.dart';
 import 'format.dart';
+
+/// معامل سرعة الحركة من الإعدادات: بطيئة 1.0 (الحركة الحالية)، متوسطة 0.65، سريعة 0.4.
+/// تُقرأ لحظة بناء الحركة، فتسري على كل دخول/انتقال جديد بعد تغيير الإعداد.
+double animScaleFor(String v) {
+  switch (v) {
+    case 'medium':
+      return 0.65;
+    case 'fast':
+      return 0.4;
+    default:
+      return 1.0;
+  }
+}
+
+double animScale() => animScaleFor(Settings.get('anim_speed'));
+
+Duration scaledMs(int ms) => Duration(milliseconds: (ms * animScale()).round());
 
 /// دخول متدرّج للعناصر: انزلاق + تلاشٍ، يتكرر عند كل فتح للشاشة (initState).
 class Staggered extends StatelessWidget {
@@ -14,7 +32,7 @@ class Staggered extends StatelessWidget {
     final i = math.min(index, 14);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 380 + i * 70),
+      duration: Duration(milliseconds: ((380 + i * 70) * animScale()).round()),
       curve: Curves.easeOutCubic,
       child: child,
       builder: (context, t, child) => Opacity(
@@ -45,7 +63,7 @@ class CountUp extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: value),
-      duration: duration,
+      duration: Duration(milliseconds: (duration.inMilliseconds * animScale()).round()),
       curve: Curves.easeOutExpo,
       builder: (_, v, __) => Text(format(v), style: style),
     );
@@ -69,7 +87,7 @@ class GrowBar extends StatelessWidget {
         alignment: Alignment.bottomCenter,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: fraction.clamp(0.0, 1.0)),
-          duration: const Duration(milliseconds: 900),
+          duration: scaledMs(900),
           curve: Curves.easeOutCubic,
           builder: (_, v, __) => Container(
             height: math.max(3, height * v),
@@ -98,7 +116,7 @@ class ScreenSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 360),
+      duration: scaledMs(360),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (c, a) => FadeTransition(
@@ -116,8 +134,8 @@ class ScreenSwitcher extends StatelessWidget {
 
 /// مسار انتقال للشاشات الكاملة (تسجيل الدخول ← الشاشة الرئيسية)
 Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
-      transitionDuration: const Duration(milliseconds: 420),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionDuration: scaledMs(420),
+      reverseTransitionDuration: scaledMs(260),
       pageBuilder: (_, __, ___) => page,
       transitionsBuilder: (_, a, __, child) => FadeTransition(
         opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),

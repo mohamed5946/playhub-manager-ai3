@@ -56,12 +56,16 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final latest = _releases == null || _releases!.isEmpty ? null : _releases!.first;
+    // v1.3.4: القائمة الرئيسية مستقرة فقط؛ «الأحدث» هو أحدث إصدار مستقر،
+    // ولا يُقال أبدًا إن إصدارًا أقدم هو الأحدث بينما المثبّت أحدث منه.
+    final stable = _releases == null ? const <GhRelease>[] : UpdateService.stableReleases(_releases!);
+    final latest = _releases == null ? null : UpdateService.latestStable(_releases!);
     final hasNewer = latest != null && UpdateService.isNewer(latest.tag);
+    final installedNewer = latest != null && UpdateService.compareVersions(kAppVersion, latest.tag) > 0;
     return ScreenPad(
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PageHeader('التحديثات', subtitle: 'إصدارات PlayHub Manager على GitHub — التثبيت يدوي من صفحة الإصدار', actions: [
+          PageHeader('التحديثات', subtitle: 'الإصدارات المستقرة لـ PlayHub Manager على GitHub — التثبيت يدوي من صفحة الإصدار', actions: [
             PHButton('تحقق من التحديثات', icon: Icons.refresh_rounded, onTap: _loading ? null : _check),
           ]),
           Staggered(
@@ -88,11 +92,17 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     Text(
                       _loading
                           ? 'جارٍ التحقق...'
-                          : latest == null
+                          : _releases == null
                               ? 'لم تُجلب الإصدارات بعد'
-                              : hasNewer
-                                  ? 'يوجد إصدار أحدث: ${latest.tag} — افتح صفحته للتنزيل'
-                                  : 'أنت على أحدث إصدار (${latest.tag})',
+                              : latest == null
+                                  ? (_releases!.isEmpty
+                                      ? 'لا توجد إصدارات على GitHub بعد'
+                                      : 'لا توجد إصدارات مستقرة منشورة بعد — الإصدارات الحالية تجريبية فقط')
+                                  : hasNewer
+                                      ? 'يوجد إصدار أحدث: ${latest.tag} — افتح صفحته للتنزيل'
+                                      : installedNewer
+                                          ? 'أنت على إصدار أحدث من آخر إصدار مستقر منشور (${latest.tag})'
+                                          : 'أنت على أحدث إصدار (${latest.tag})',
                       style: T.small,
                     ),
                   ]),
@@ -116,8 +126,13 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
             const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()))
           else if (_releases != null && _releases!.isEmpty)
             const EmptyState(icon: Icons.inbox_rounded, title: 'لا توجد إصدارات على GitHub بعد')
+          else if (_releases != null && stable.isEmpty)
+            const EmptyState(
+                icon: Icons.science_rounded,
+                title: 'لا توجد إصدارات مستقرة منشورة بعد',
+                hint: 'الإصدارات التجريبية لا تظهر في هذه القائمة')
           else if (_releases != null)
-            for (int i = 0; i < _releases!.length; i++)
+            for (int i = 0; i < stable.length; i++)
               Staggered(
                 index: i,
                 child: Padding(
@@ -126,26 +141,25 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     padding: const EdgeInsets.all(20),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Expanded(child: Text(_releases![i].name.isEmpty ? _releases![i].tag : _releases![i].name, style: T.h3)),
-                        if (UpdateService.isNewer(_releases![i].tag)) const StatusPill('جديد', C.cyan, icon: Icons.fiber_new_rounded),
-                        if (_releases![i].prerelease) const StatusPill('تجريبي', C.amber),
+                        Expanded(child: Text(stable[i].name.isEmpty ? stable[i].tag : stable[i].name, style: T.h3)),
+                        if (UpdateService.isNewer(stable[i].tag)) const StatusPill('جديد', C.cyan, icon: Icons.fiber_new_rounded),
                         const SizedBox(width: 8),
                         Text(
-                          _releases![i].publishedAt == null ? '' : fmtDate(_releases![i].publishedAt!.millisecondsSinceEpoch),
+                          stable[i].publishedAt == null ? '' : fmtDate(stable[i].publishedAt!.millisecondsSinceEpoch),
                           style: T.tiny,
                         ),
                       ]),
-                      if (_releases![i].body.trim().isNotEmpty) ...[
+                      if (stable[i].body.trim().isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(
-                          _releases![i].body.trim(),
+                          stable[i].body.trim(),
                           style: T.small,
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
                       const SizedBox(height: 12),
-                      PHButton('فتح صفحة الإصدار', kind: BtnKind.soft, icon: Icons.open_in_new_rounded, onTap: () => _open(_releases![i].url)),
+                      PHButton('فتح صفحة الإصدار', kind: BtnKind.soft, icon: Icons.open_in_new_rounded, onTap: () => _open(stable[i].url)),
                     ]),
                   ),
                 ),

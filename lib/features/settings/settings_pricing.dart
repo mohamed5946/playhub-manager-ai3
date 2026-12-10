@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../data/audit.dart';
 import '../../data/settings.dart';
 import '../stations/session_dialogs.dart' show ChoiceChipX;
@@ -67,8 +68,8 @@ class _PricingTabState extends State<PricingTab> {
       SettingsSection(
         title: 'سعر الذروة',
         subtitle: 'زيادة نسبة على السعر في فترة زمنية يحددها الأدمن',
-        trailing: Checkbox(value: Settings.getB('peak_enabled'), activeColor: C.electric, onChanged: (v) async {
-          await Settings.setB('peak_enabled', v ?? false);
+        trailing: PHToggle(value: Settings.getB('peak_enabled'), onChanged: (v) async {
+          await Settings.setB('peak_enabled', v);
           await Audit.log('تعديل إعدادات: سعر الذروة', entity: 'settings', after: {'enabled': v});
           setState(() {});
         }),

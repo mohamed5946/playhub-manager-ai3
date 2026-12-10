@@ -234,14 +234,17 @@ class _ControllersAssignmentState extends ConsumerState<_ControllersAssignment> 
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(revisionProvider);
     final parts = ref.watch(partitionsProvider).valueOrNull ?? const [];
     final live = [for (final p in parts) if (toI(p['archived']) == 0) p];
-    return FutureBuilder<List<Map<String, Object?>>>(
-      future: MaintenanceRepo.controllers(),
-      builder: (context, snap) {
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final list = snap.data!;
+    // v1.3.4: كان FutureBuilder يُنشئ future جديدًا في كل build فيعيد
+    // الاشتراك ويدور في حلقة إعادة رسم لا تنتهي — تجمّد البرنامج عند
+    // تطبيق عدد الدراعات 13. الآن تُقرأ الدراعات من controllersProvider
+    // المربوط بـ revisionProvider (نفس نمط باقي القوائم).
+    final controllersAsync = ref.watch(controllersProvider);
+    return controllersAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('$e', style: T.small.copyWith(color: C.red))),
+      data: (list) {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(

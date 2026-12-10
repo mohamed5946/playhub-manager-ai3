@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/anim.dart';
+import '../../core/avatars.dart';
 import '../../core/format.dart';
 import '../../core/permissions.dart';
 import '../../core/theme.dart';
@@ -268,11 +269,13 @@ class _Sidebar extends ConsumerWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                gradient: C.brand,
                 borderRadius: BorderRadius.circular(15),
                 boxShadow: [BoxShadow(color: C.cyan.withOpacity(.4), blurRadius: 20, spreadRadius: -4)],
               ),
-              child: const Icon(Icons.sports_esports_rounded, color: Color(0xFF021226), size: 26),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: Image.asset('assets/icon/playhub_icon.png', width: 46, height: 46, fit: BoxFit.cover),
+              ),
             ),
             const SizedBox(width: 13),
             Expanded(
@@ -319,10 +322,12 @@ class _Sidebar extends ConsumerWidget {
                   border: Border.all(color: hover ? C.cyan : Colors.transparent, width: 2),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
-                  style: T.h3.copyWith(color: const Color(0xFF021226)),
-                ),
+                child: user.avatar != null && avatarAsset(user.avatar) != null
+                    ? ClipOval(child: Image.asset(avatarAsset(user.avatar)!, width: 40, height: 40, fit: BoxFit.cover))
+                    : Text(
+                        user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
+                        style: T.h3.copyWith(color: const Color(0xFF021226)),
+                      ),
               ),
             ),
             const SizedBox(width: 12),

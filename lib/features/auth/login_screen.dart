@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/audit.dart';
+import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../services/auth_service.dart';
+import '../../services/fingerprint_service.dart';
 import 'auth_scaffold.dart';
 import 'password_recovery_dialog.dart';
 
@@ -22,6 +24,56 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   int _shake = 0;
   bool _busy = false;
   bool _pinMode = false;
+  bool _fpAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkFingerprint();
+  }
+
+  Future<void> _checkFingerprint() async {
+    if (!Settings.getB('fingerprint_enabled')) return;
+    final ok = await FingerprintService().isAvailable();
+    if (mounted) setState(() => _fpAvailable = ok);
+  }
+
+  /// دخول الأدمن بالبصمة: الاسم أولًا (لازم أدمن)، ثم تحقق Windows Hello، ثم دخول.
+  Future<void> _loginFingerprint() async {
+    if (_busy) return;
+    final username = _user.text.trim();
+    if (username.isEmpty) {
+      _fail('اكتب اسم المستخدم أولًا');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    if (!await AuthService.isAdminUser(username)) {
+      _fail('البصمة لحساب الأدمن فقط — استخدم كلمة المرور');
+      return;
+    }
+    final ok = await FingerprintService().authenticate();
+    if (!ok) {
+      _fail('تعذّرت البصمة — استخدم كلمة المرور');
+      return;
+    }
+    final r = await AuthService.loginAsOwnerViaBiometric(username);
+    if (!mounted) return;
+    switch (r.status) {
+      case LoginStatus.ok:
+        Audit.currentUser = r.user!.username;
+        await Audit.log('تسجيل دخول بالبصمة');
+        ref.read(currentUserProvider.notifier).state = r.user;
+        break;
+      case LoginStatus.inactive:
+        _fail('هذا الحساب موقوف — راجع المالك');
+        break;
+      default:
+        _fail('تعذّرت البصمة — استخدم كلمة المرور');
+    }
+  }
 
   @override
   void dispose() {
@@ -133,7 +185,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Expanded(child: Divider(color: C.line)),
           ]),
           const SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
             PHButton(_pinMode ? 'الدخول بكلمة المرور' : 'دخول برقم الموظف PIN',
                 icon: _pinMode ? Icons.lock_rounded : Icons.pin_outlined,
                 kind: BtnKind.soft,
@@ -144,6 +196,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           _pass.clear();
                           _error = null;
                         })),
+            if (_fpAvailable)
+              PHButton('دخول بالبصمة',
+                  icon: Icons.fingerprint_rounded, kind: BtnKind.soft, onTap: _busy ? null : _loginFingerprint),
           ]),
         ]),
       ),
