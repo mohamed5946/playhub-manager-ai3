@@ -149,6 +149,23 @@ class AuthService {
     return rows.first['role'] == Role.admin && (rows.first['active'] as int) == 1;
   }
 
+  /// يحلّ حساب الأدمن للدخول بالبصمة دون كتابة اسم (v1.3.5):
+  /// آخر أدمن دخل بالبصمة إن ما زال نشطًا، وإلا أول أدمن نشط.
+  /// يُعاد null إن لم يوجد أي أدمن نشط.
+  static Future<String?> resolveFingerprintAdmin() async {
+    final last = Settings.get('last_fp_admin');
+    if (last.isNotEmpty && await isAdminUser(last)) return last;
+    final rows = await AppDb.db.query(
+      'users',
+      columns: ['username'],
+      where: "role = 'admin' AND active = 1",
+      orderBy: 'id',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['username'] as String;
+  }
+
   /// دخول الأدمن بعد نجاح تحقق البصمة — يُستدعى بعد FingerprintService.authenticate().
   /// يعيد badCredentials إن لم يكن الحساب أدمن، وinactive إن كان موقوفًا.
   static Future<LoginResult> loginAsOwnerViaBiometric(String username) async {

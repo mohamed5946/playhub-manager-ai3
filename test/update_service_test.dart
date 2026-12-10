@@ -1,9 +1,31 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:playhub_manager/services/update_service.dart';
+
+GhRelease sample135Release() => GhRelease.fromJson({
+      'tag_name': 'v1.3.5',
+      'name': 'PlayHub v1.3.5',
+      'prerelease': false,
+      'assets': [
+        {
+          'name': 'PlayHub-Manager-1.3.5-Portable.zip',
+          'browser_download_url': 'https://example.com/portable.zip',
+        },
+        {
+          'name': 'PlayHub-Manager-Setup-1.3.5.exe',
+          'browser_download_url': 'https://example.com/setup.exe',
+        },
+        {
+          'name': 'PlayHub-Manager-Setup-1.3.5.exe.sha256',
+          'browser_download_url': 'https://example.com/setup.exe.sha256',
+        },
+      ],
+    });
 
 void main() {
   group('compareVersions', () {
@@ -31,7 +53,7 @@ void main() {
 
   group('isNewer', () {
     test('أحدث من الإصدار الحالي فقط', () {
-      expect(UpdateService.isNewer('1.3.5'), isTrue);
+      expect(UpdateService.isNewer('1.3.6'), isTrue);
       expect(UpdateService.isNewer('v1.4.0'), isTrue);
       expect(UpdateService.isNewer(kAppVersion), isFalse);
       expect(UpdateService.isNewer('1.2.9'), isFalse);
@@ -143,6 +165,120 @@ void main() {
     test('كود غير 200 يرمي استثناءً', () async {
       final client = MockClient((_) async => http.Response('not found', 404));
       expect(() => UpdateService.fetchReleases(client: client), throwsException);
+    });
+  });
+
+  group('GhRelease assets — v1.3.5', () {
+    test('fromJson يقرأ المرفقات', () {
+      final r = sample135Release();
+      expect(
+        r.assets.map((a) => a.name),
+        [
+          'PlayHub-Manager-1.3.5-Portable.zip',
+          'PlayHub-Manager-Setup-1.3.5.exe',
+          'PlayHub-Manager-Setup-1.3.5.exe.sha256',
+        ],
+      );
+    });
+
+    test('setupAsset يختار ملف المثبّت', () {
+      expect(UpdateService.setupAsset(sample135Release())?.name, 'PlayHub-Manager-Setup-1.3.5.exe');
+    });
+
+    test('hashAsset يختار ملف البصمة للمثبّت', () {
+      final r = sample135Release();
+      expect(
+        UpdateService.hashAsset(r, UpdateService.setupAsset(r)!)?.name,
+        'PlayHub-Manager-Setup-1.3.5.exe.sha256',
+      );
+    });
+
+    test('بلا ملف تثبيت → null', () {
+      final r = GhRelease.fromJson({
+        'tag_name': 'v1.3.5',
+        'assets': [
+          {'name': 'x.zip', 'browser_download_url': 'https://example.com/x.zip'},
+        ],
+      });
+      expect(UpdateService.setupAsset(r), isNull);
+    });
+  });
+
+  group('parseSha256File', () {
+    test('صيغة HASH + اسم ملف', () {
+      expect(UpdateService.parseSha256File('${'a' * 64}  PlayHub-Manager-Setup-1.3.5.exe\n'), 'a' * 64);
+    });
+
+    test('البصمة وحدها (أحرف كبيرة تُطبَّع)', () {
+      expect(UpdateService.parseSha256File('${'B' * 64}\n'), 'b' * 64);
+    });
+
+    test('محتوى غير صالح → null', () {
+      expect(UpdateService.parseSha256File('not a hash'), isNull);
+      expect(UpdateService.parseSha256File(''), isNull);
+    });
+  });
+
+  group('downloadAndVerify — v1.3.5', () {
+    test('بصمة مطابقة → ok والملف موجود', () async {
+      final bytes = utf8.encode('fake-setup-binary');
+      final hash = sha256.convert(bytes).toString();
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('.sha256')) {
+          return http.Response('$hash  PlayHub-Manager-Setup-1.3.5.exe\n', 200);
+        }
+        return http.Response.bytes(bytes, 200);
+      });
+      final dir = await Directory.systemTemp.createTemp('ph135-upd');
+      try {
+        final r = await UpdateService.downloadAndVerify(sample135Release(), client: client, dirOverride: dir.path);
+        expect(r.ok, isTrue);
+        expect(r.path, isNotNull);
+        expect(await File(r.path!).readAsBytes(), bytes);
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    });
+
+    test('بصمة غير مطابقة → فشل والملف يُحذف', () async {
+      final bytes = utf8.encode('fake-setup-binary');
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('.sha256')) {
+          return http.Response('${'0' * 64}  PlayHub-Manager-Setup-1.3.5.exe\n', 200);
+        }
+        return http.Response.bytes(bytes, 200);
+      });
+      final dir = await Directory.systemTemp.createTemp('ph135-upd-bad');
+      try {
+        final r = await UpdateService.downloadAndVerify(sample135Release(), client: client, dirOverride: dir.path);
+        expect(r.ok, isFalse);
+        expect(r.path, isNull);
+        expect(await dir.list().toList(), isEmpty);
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    });
+
+    test('بلا بصمة منشورة → فشل دون تنزيل', () async {
+      final r0 = GhRelease.fromJson({
+        'tag_name': 'v1.3.5',
+        'assets': [
+          {'name': 'PlayHub-Manager-Setup-1.3.5.exe', 'browser_download_url': 'https://example.com/setup.exe'},
+        ],
+      });
+      var hits = 0;
+      final client = MockClient((_) async {
+        hits++;
+        return http.Response.bytes([], 200);
+      });
+      final dir = await Directory.systemTemp.createTemp('ph135-upd-nohash');
+      try {
+        final r = await UpdateService.downloadAndVerify(r0, client: client, dirOverride: dir.path);
+        expect(r.ok, isFalse);
+        expect(hits, 0); // لم يُنزَّل شيء
+      } finally {
+        await dir.delete(recursive: true);
+      }
     });
   });
 }

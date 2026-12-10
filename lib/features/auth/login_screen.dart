@@ -38,21 +38,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (mounted) setState(() => _fpAvailable = ok);
   }
 
-  /// دخول الأدمن بالبصمة: الاسم أولًا (لازم أدمن)، ثم تحقق Windows Hello، ثم دخول.
+  /// دخول الأدمن بالبصمة (v1.3.5): البصمة أولًا دون كتابة اسم.
+  /// إن كُتب اسم يُستخدم كما هو؛ وإلا يُحلّ حساب الأدمن (آخر أدمن دخل
+  /// بالبصمة، وإلا أول أدمن نشط). ثم تحقق Windows Hello، ثم دخول.
   Future<void> _loginFingerprint() async {
     if (_busy) return;
-    final username = _user.text.trim();
-    if (username.isEmpty) {
-      _fail('اكتب اسم المستخدم أولًا');
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
     });
-    if (!await AuthService.isAdminUser(username)) {
-      _fail('البصمة لحساب الأدمن فقط — استخدم كلمة المرور');
-      return;
+    final typed = _user.text.trim();
+    String username;
+    if (typed.isNotEmpty) {
+      if (!await AuthService.isAdminUser(typed)) {
+        _fail('البصمة لحساب الأدمن فقط — استخدم كلمة المرور');
+        return;
+      }
+      username = typed;
+    } else {
+      final resolved = await AuthService.resolveFingerprintAdmin();
+      if (resolved == null) {
+        _fail('لا يوجد حساب أدمن نشط — سجّل الدخول بكلمة المرور');
+        return;
+      }
+      username = resolved;
     }
     final ok = await FingerprintService().authenticate();
     if (!ok) {
@@ -65,6 +74,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       case LoginStatus.ok:
         Audit.currentUser = r.user!.username;
         await Audit.log('تسجيل دخول بالبصمة');
+        await Settings.set('last_fp_admin', r.user!.username);
+        _user.text = r.user!.username;
         ref.read(currentUserProvider.notifier).state = r.user;
         break;
       case LoginStatus.inactive:

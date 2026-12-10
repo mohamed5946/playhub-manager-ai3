@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -70,6 +70,15 @@ class AppDb {
           if (oldV < 5) {
             // v1.3.4: أفاتار لكل مستخدم (مفتاح الشخصية، مثل 'char-1').
             await d.execute('ALTER TABLE users ADD COLUMN avatar TEXT');
+          }
+          if (oldV < 6) {
+            // v1.3.5: قائمة أكواد الاستعادة المتغيّرة (الـ 15 الأحدث) —
+            // بصمات Argon2id فقط؛ النص الأصلي يعيش في secret.txt فقط.
+            await d.execute('''CREATE TABLE recovery_codes(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              code_hash TEXT NOT NULL UNIQUE,
+              created_at TEXT NOT NULL,
+              consumed INTEGER NOT NULL DEFAULT 0)''');
           }
         },
       ),
@@ -317,6 +326,11 @@ class AppDb {
       failed_attempts INTEGER NOT NULL DEFAULT 0,
       locked_until TEXT,
       updated_at TEXT)''',
+    '''CREATE TABLE recovery_codes(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      consumed INTEGER NOT NULL DEFAULT 0)''',
     '''CREATE INDEX idx_sessions_start ON sessions(start_ts)''',
     '''CREATE INDEX idx_invoices_created ON invoices(created_at)''',
     '''CREATE INDEX idx_audit_ts ON audit_log(ts)''',

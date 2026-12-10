@@ -8,9 +8,10 @@ import '../../services/recovery_service.dart';
 
 /// استعادة كلمة مرور المالك من شاشة الدخول — بلا بريد ولا رسائل.
 ///
-/// 3 مراحل: إدخال كود الاستعادة (المتغيّر أو الرئيسي) ← كلمة مرور
-/// جديدة إجبارية ← إن كان الكود متغيّرًا يُعرض الكود الجديد مرة واحدة.
-/// الكود المتغيّر يُستخدم مرة واحدة ثم يموت؛ الكود الرئيسي يبقى صالحًا.
+/// 3 مراحل: إدخال كود الاستعادة (من قائمة الأكواد المتغيّرة، أو الكود
+/// المتغيّر القديم، أو الكود الرئيسي) ← كلمة مرور جديدة إجبارية ← إن
+/// كان الكود متغيّرًا من النظام القديم يُعرض الكود الجديد مرة واحدة.
+/// كود القائمة يُستخدم مرة واحدة ثم يُستهلك؛ الكود الرئيسي يبقى صالحًا.
 class PasswordRecoveryDialog extends ConsumerStatefulWidget {
   const PasswordRecoveryDialog({super.key});
 
@@ -75,7 +76,7 @@ class _PasswordRecoveryDialogState extends ConsumerState<PasswordRecoveryDialog>
       _error = null;
     });
     try {
-      final newCode = await RecoveryService.completeRecovery(kind: _kind!, newPassword: _password.text);
+      final newCode = await RecoveryService.completeRecovery(kind: _kind!, newPassword: _password.text, usedCode: _code.text);
       if (!mounted) return;
       setState(() => _busy = false);
       if (newCode != null) {
@@ -109,7 +110,7 @@ class _PasswordRecoveryDialogState extends ConsumerState<PasswordRecoveryDialog>
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (_phase == 0) ...[
           Text(
-            'أدخل كود الاستعادة: الكود المتغيّر (يُستخدم مرة واحدة) أو الكود الرئيسي (يبقى صالحًا بعد كل استخدام). 5 محاولات خاطئة تقفل الاستعادة 15 دقيقة.',
+            'أدخل كود استعادة من قائمة الأكواد المتغيّرة (ملف secret.txt)، أو الكود المتغيّر القديم (يُستخدم مرة واحدة)، أو الكود الرئيسي (يبقى صالحًا بعد كل استخدام). 5 محاولات خاطئة تقفل الاستعادة 15 دقيقة.',
             style: T.small,
           ),
           const SizedBox(height: 16),
@@ -126,7 +127,9 @@ class _PasswordRecoveryDialogState extends ConsumerState<PasswordRecoveryDialog>
           Text(
             _kind == RecoveryCodeKind.variable
                 ? 'تم التحقق بالكود المتغيّر — اكتب كلمة مرور جديدة للمالك. بعد الحفظ سيُعرض كود استعادة جديد مرة واحدة.'
-                : 'تم التحقق بالكود الرئيسي — اكتب كلمة مرور جديدة للمالك. الكود الرئيسي يبقى صالحًا.',
+                : _kind == RecoveryCodeKind.variableList
+                    ? 'تم التحقق بكود من قائمة الأكواد المتغيّرة — اكتب كلمة مرور جديدة للمالك. بعد الحفظ سيُستهلك هذا الكود ولن يقبل مرة أخرى.'
+                    : 'تم التحقق بالكود الرئيسي — اكتب كلمة مرور جديدة للمالك. الكود الرئيسي يبقى صالحًا.',
             style: T.small,
           ),
           const SizedBox(height: 16),

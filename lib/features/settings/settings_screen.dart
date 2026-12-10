@@ -10,6 +10,7 @@ import '../../data/database.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../services/fingerprint_service.dart';
+import '../../services/recovery_service.dart';
 import '../backup/backup_screen.dart';
 import '../employees/employees_screen.dart';
 import '../shell/admin_profile.dart';
@@ -127,6 +128,7 @@ class _ShopTabState extends State<_ShopTab> {
         subtitle: 'الكاشير لا يضيف منتجًا ولا يعدّل سعرًا ولا يضيف أجهزة في كل الأحوال',
         child: Column(children: [
           Row(children: [Expanded(child: Text('السماح للكاشير بتطبيق خصم (بسبب مسجّل)', style: T.body)), PHToggle(value: Settings.getB('cashier_can_discount'), onChanged: (v) => _toggle('cashier_can_discount', v))]),
+          const SizedBox(height: 14),
           Row(children: [Expanded(child: Text('السماح للكاشير بتسجيل مصروف', style: T.body)), PHToggle(value: Settings.getB('cashier_can_expense'), onChanged: (v) => _toggle('cashier_can_expense', v))]),
         ]),
       ),
@@ -286,6 +288,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
           ),
         ]),
       ),
+      const _RecoveryCodeSection(),
       SettingsSection(
         title: 'القفل التلقائي',
         subtitle: 'بالدقائق — 0 يعني بدون قفل',
@@ -349,5 +352,82 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
     final a = '${r['after'] ?? ''}';
     if (b.isEmpty && a.isEmpty) return '${r['entity'] ?? ''}';
     return '${r['entity'] ?? ''}  ${b.isEmpty ? '' : 'قبل: $b '}${a.isEmpty ? '' : 'بعد: $a'}';
+  }
+}
+
+/// قسم «كود الاستعادة» (v1.3.5): إنشاء أكواد متغيّرة لاستعادة كلمة
+/// مرور الأدمن عند نسيانها. كل ضغطة تولّد كودًا جديدًا يُحفظ في ملف
+/// `secret.txt` (كود في كل سطر، آخر 15 كودًا) ويُعرض في المفكرة؛ أي
+/// كود منها يُقبل مرة واحدة من رابط «نسيت كلمة المرور؟» ثم يُستهلك.
+class _RecoveryCodeSection extends StatefulWidget {
+  const _RecoveryCodeSection();
+  @override
+  State<_RecoveryCodeSection> createState() => _RecoveryCodeSectionState();
+}
+
+class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
+  bool _busy = false;
+  int _seq = 0;
+
+  Future<({int count, String path})> _load() async {
+    final count = await RecoveryService.activeRecoveryCodeCount();
+    final path = await RecoveryService.secretFilePath();
+    return (count: count, path: path);
+  }
+
+  Future<void> _issue() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await RecoveryService.issueVariableCodeToFile();
+      if (!mounted) return;
+      toast(context, 'تم إنشاء الكود وعرضه في المفكرة');
+      setState(() {
+        _busy = false;
+        _seq++;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      toast(context, 'تعذّر إنشاء الكود: ${e.toString().replaceFirst('Exception: ', '')}');
+    }
+  }
+
+  Future<void> _openFile() async {
+    final path = await RecoveryService.secretFilePath();
+    await RecoveryService.openInNotepad(path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsSection(
+      title: 'كود الاستعادة',
+      subtitle: 'أكواد متغيّرة لاستعادة كلمة مرور الأدمن عند نسيانها — تُحفظ في ملف secret.txt (آخر 15 كودًا)، ويُقبل أي كود منها مرة واحدة من رابط «نسيت كلمة المرور؟».',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FutureBuilder<({int count, String path})>(
+          key: ValueKey(_seq),
+          future: _load(),
+          builder: (c, s) {
+            if (!s.hasData) return const Center(child: CircularProgressIndicator());
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('الأكواد الصالحة الآن: ${s.data!.count}', style: T.body),
+              const SizedBox(height: 6),
+              SelectableText('الملف: ${s.data!.path}', style: T.small.copyWith(color: C.text2)),
+            ]);
+          },
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'تنبيه: هذا الملف يحوي أكوادًا تعيد تعيين كلمة مرور الأدمن — لا تشاركه مع أحد، وأبقِ الجهاز بعيدًا عن متناول غير الموثوقين.',
+          style: T.small.copyWith(color: C.amber),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [
+          PHButton('إنشاء كود متغيّر', icon: Icons.key_rounded, onTap: _busy ? null : _issue),
+          const SizedBox(width: 10),
+          PHButton('فتح الملف في المفكرة', kind: BtnKind.soft, icon: Icons.description_rounded, onTap: _openFile),
+        ]),
+      ]),
+    );
   }
 }

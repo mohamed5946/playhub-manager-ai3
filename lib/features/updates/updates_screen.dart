@@ -8,9 +8,14 @@ import '../../data/audit.dart';
 import '../../services/update_service.dart';
 
 /// صفحة التحديثات: الإصدار الحالي مقابل آخر إصدار على GitHub،
-/// مع زر "تحقق من التحديثات" وقائمة بالإصدارات. قراءة فقط — لا تثبيت تلقائي.
+/// مع زر "تحقق من التحديثات" وقائمة بالإصدارات.
+/// التنزيل داخل البرنامج (v1.3.5): المثبّت يُنزَّل ويُتحقق من بصمته
+/// SHA-256 قبل عرضه للتثبيت؛ التثبيت نفسه يبقى عبر المثبّت (لا تثبيت صامت).
 class UpdatesScreen extends StatefulWidget {
-  const UpdatesScreen({super.key});
+  /// إصدارات أولية للحقن في الاختبارات فقط (تخطّي الجلب من GitHub).
+  /// في الاستخدام العادي تبقى null ويُجلب من GitHub.
+  final List<GhRelease>? initialReleases;
+  const UpdatesScreen({super.key, this.initialReleases});
   @override
   State<UpdatesScreen> createState() => _UpdatesScreenState();
 }
@@ -19,11 +24,20 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   List<GhRelease>? _releases;
   String? _error;
   bool _loading = false;
+  bool _downloading = false;
+  int _progressReceived = 0;
+  int? _progressTotal;
+  String? _downloadedPath;
+  String? _downloadError;
 
   @override
   void initState() {
     super.initState();
-    _check();
+    if (widget.initialReleases != null) {
+      _releases = widget.initialReleases;
+    } else {
+      _check();
+    }
   }
 
   Future<void> _check() async {
@@ -54,6 +68,52 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
     }
   }
 
+  /// تنزيل أحدث إصدار مستقر مع التحقق من بصمته SHA-256.
+  Future<void> _download() async {
+    final latest = _releases == null ? null : UpdateService.latestStable(_releases!);
+    if (latest == null) return;
+    setState(() {
+      _downloading = true;
+      _downloadError = null;
+      _downloadedPath = null;
+      _progressReceived = 0;
+      _progressTotal = null;
+    });
+    final r = await UpdateService.downloadAndVerify(
+      latest,
+      onProgress: (received, total) {
+        if (mounted) {
+          setState(() {
+            _progressReceived = received;
+            _progressTotal = total;
+          });
+        }
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _downloading = false;
+      if (r.ok) {
+        _downloadedPath = r.path;
+      } else {
+        _downloadError = r.error;
+      }
+    });
+    if (r.ok) {
+      await Audit.log('تنزيل تحديث', after: {'version': latest.tag});
+    } else {
+      Diag.error('updates', 'download: ${r.error}');
+    }
+  }
+
+  /// تشغيل المثبّت المنزَّل وإغلاق البرنامج.
+  Future<void> _install() async {
+    if (_downloadedPath == null) return;
+    await UpdateService.installAndExit(_downloadedPath!);
+  }
+
+  String _mb(int bytes) => (bytes / 1048576).toStringAsFixed(1);
+
   @override
   Widget build(BuildContext context) {
     // v1.3.4: القائمة الرئيسية مستقرة فقط؛ «الأحدث» هو أحدث إصدار مستقر،
@@ -65,7 +125,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
     return ScreenPad(
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PageHeader('التحديثات', subtitle: 'الإصدارات المستقرة لـ PlayHub Manager على GitHub — التثبيت يدوي من صفحة الإصدار', actions: [
+          PageHeader('التحديثات', subtitle: 'الإصدارات المستقرة لـ PlayHub Manager على GitHub — التنزيل داخل البرنامج مع التحقق من البصمة قبل التثبيت', actions: [
             PHButton('تحقق من التحديثات', icon: Icons.refresh_rounded, onTap: _loading ? null : _check),
           ]),
           Staggered(
@@ -98,17 +158,44 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                                   ? (_releases!.isEmpty
                                       ? 'لا توجد إصدارات على GitHub بعد'
                                       : 'لا توجد إصدارات مستقرة منشورة بعد — الإصدارات الحالية تجريبية فقط')
-                                  : hasNewer
-                                      ? 'يوجد إصدار أحدث: ${latest.tag} — افتح صفحته للتنزيل'
-                                      : installedNewer
-                                          ? 'أنت على إصدار أحدث من آخر إصدار مستقر منشور (${latest.tag})'
-                                          : 'أنت على أحدث إصدار (${latest.tag})',
+                                  : _downloadedPath != null
+                                      ? 'تم تنزيل ${latest.tag} والتحقق من بصمته — جاهز للتثبيت'
+                                      : hasNewer
+                                          ? 'يوجد إصدار أحدث: ${latest.tag} — نزّله من هنا، وسيتحقق البرنامج من بصمته قبل التثبيت'
+                                          : installedNewer
+                                              ? 'أنت على إصدار أحدث من آخر إصدار مستقر منشور (${latest.tag})'
+                                              : 'أنت على أحدث إصدار (${latest.tag})',
                       style: T.small,
                     ),
+                    if (_downloading) ...[
+                      const SizedBox(height: 12),
+                      LinearProgressIndicator(
+                        value: _progressTotal == null || _progressTotal == 0 ? null : _progressReceived / _progressTotal!,
+                        backgroundColor: Colors.white.withOpacity(.08),
+                        color: C.cyan,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _progressTotal == null
+                            ? 'جارٍ التنزيل... ${_mb(_progressReceived)} MB'
+                            : 'جارٍ التنزيل... ${_mb(_progressReceived)} / ${_mb(_progressTotal!)} MB',
+                        style: T.tiny,
+                      ),
+                    ],
+                    if (_downloadError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_downloadError!, style: T.small.copyWith(color: C.red)),
+                    ],
                   ]),
                 ),
-                if (hasNewer)
-                  PHButton('فتح صفحة الإصدار', icon: Icons.open_in_new_rounded, onTap: () => _open(latest.url)),
+                if (_downloadedPath != null)
+                  PHButton('تثبيت الآن', icon: Icons.download_done_rounded, onTap: _install)
+                else if (hasNewer)
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    PHButton('تنزيل التحديث', icon: Icons.download_rounded, onTap: _downloading ? null : _download),
+                    const SizedBox(height: 8),
+                    PHButton('فتح صفحة الإصدار', kind: BtnKind.soft, icon: Icons.open_in_new_rounded, onTap: () => _open(latest.url)),
+                  ]),
               ]),
             ),
           ),

@@ -5,14 +5,31 @@ import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/audit.dart';
+import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../services/auth_service.dart';
+import '../../services/fingerprint_service.dart';
 
-/// نافذة فتح الإعدادات: اختيار حساب أدمن ثم إدخال كلمة مروره.
+/// نافذة فتح الإعدادات: البصمة أولًا (v1.3.5) إن كانت مفعّلة ومتاحة،
+/// وإلا اختيار حساب أدمن ثم إدخال كلمة مروره.
 /// إن لم توجد حسابات أدمن في قاعدة البيانات، يُستخدم مفتاح الإعدادات
 /// القديم (admin_hash) كبديل احتياطي.
 Future<bool> askAdminPassword(BuildContext context, WidgetRef ref,
     {String reason = 'اختر حساب أدمن وأدخل كلمة مروره لفتح الإعدادات'}) async {
+  // v1.3.5 — البصمة أولًا: أي فشل أو إلغاء أو غياب حسّاس ينتقل مباشرة
+  // لنافذة كلمة المرور دون رسالة خطأ.
+  if (Settings.getB('fingerprint_enabled')) {
+    try {
+      final fp = FingerprintService();
+      if (await fp.isAvailable() && await fp.authenticate()) {
+        ref.read(settingsUnlockedProvider.notifier).state = true;
+        await Audit.log('فتح الإعدادات بالبصمة', entity: 'settings');
+        return true;
+      }
+    } catch (_) {
+      // أي خطأ في البصمة ينتقل لنافذة كلمة المرور.
+    }
+  }
   final rows = await AuthService.users();
   final admins = rows.where((u) => u['role'] == Role.admin && toI(u['active']) == 1).toList();
 

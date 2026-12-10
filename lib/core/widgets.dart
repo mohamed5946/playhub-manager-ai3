@@ -356,8 +356,8 @@ class Seg<V> extends StatelessWidget {
 }
 
 /// مفتاح تشغيل/إيقاف (ON/OFF) لإعدادات البرنامج (v1.3.4 — بديل الـ Checkbox).
-/// الحالة واضحة دائمًا: نص «تشغيل» أو «إيقاف» داخل المفتاح نفسه + لون
-/// مختلف (تدرّج العلامة عند التشغيل، رمادي عند الإيقاف)، والمقبض ينزلق.
+/// الحالة واضحة من الشكل واللون وحدهما دون نص (v1.3.5): تدرّج العلامة
+/// + المقبض يمين = تشغيل، رمادي + المقبض يسار = إيقاف.
 /// ملاحظة: لا يوجد مفتاح من هذا النوع في النسخة القديمة (v1.0.6.1 استخدمت
 /// Checkbox أيضًا) — هذا المفتاح مبني بلغة تصميم البرنامج الحالية نفسها
 /// (زجاج + تدرّج العلامة + خط Cairo) تلبيةً لطلب صريح بإعادته.
@@ -375,11 +375,11 @@ class PHToggle extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          width: 82,
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 5),
+          width: 56,
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(14),
             gradient: value ? C.brand : null,
             color: value ? null : Colors.white.withOpacity(.07),
             border: Border.all(color: value ? Colors.transparent : C.line),
@@ -387,17 +387,10 @@ class PHToggle extends StatelessWidget {
           ),
           child: Stack(alignment: Alignment.center, children: [
             Align(
-              alignment: value ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-              child: Text(value ? 'تشغيل' : 'إيقاف',
-                  style: T.tiny.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: value ? const Color(0xFF02101F) : C.text2)),
-            ),
-            Align(
               alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
               child: Container(
-                width: 26,
-                height: 26,
+                width: 20,
+                height: 20,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
