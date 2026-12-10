@@ -81,7 +81,14 @@ void main() {
 
   Future<void> goPage(WidgetTester tester, String id) async {
     container.read(pageProvider.notifier).state = id;
+    await _settle(tester);
+  }
+
+  /// مضخة + انتظار حقيقي: عمليات قاعدة البيانات/الملفات تتم في زمن حقيقي،
+  /// لا في زمن الاختبار الوهمي — بدونه تفشل الـ expects بتذبذب.
+  Future<void> _settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 700));
+    await Future.delayed(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 700));
   }
 
@@ -96,14 +103,37 @@ void main() {
   Future<void> openSettingsTab(WidgetTester tester, String tabLabel) async {
     await goPage(tester, 'settings');
     await tester.tap(find.text(tabLabel).first);
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 700));
+    await _settle(tester);
+  }
+
+  /// قائمة PHDropdown في نفس صف جدول عنوانه rowLabel (الأيقونة والنص إخوة
+  /// في الصف، فلا يصح find.ancestor — نختار القائمة على نفس ارتفاع السطر).
+  Future<void> tapRowDropdown(WidgetTester tester, String rowLabel) async {
+    await tester.ensureVisible(find.text(rowLabel));
+    await _settle(tester);
+    final labelCenter = tester.getCenter(find.text(rowLabel));
+    final candidates = find.byType(PHDropdown<int?>);
+    expect(candidates, findsWidgets);
+    Finder? match;
+    for (final e in candidates.evaluate()) {
+      final c = tester.getCenter(find.byWidget(e.widget));
+      if ((c.dy - labelCenter.dy).abs() < 40) {
+        match = find.byWidget(e.widget);
+        break;
+      }
+    }
+    expect(match, isNotNull, reason: 'no dropdown on the $rowLabel row');
+    await tester.tap(match!);
+    await _settle(tester);
   }
 
   /// أدمن + وحدتان + 6 دراعات (5 و 6 احتياطي) + عميل + وردية مفتوحة.
+  /// النسخ الاحتياطي التلقائي معطّل هنا: مؤقّت الواجهة (4 ثوانٍ) ينشئ نسخة
+  /// بعمل ملفات حقيقي، وذيله غير المتزامن كان يقع بعد إغلاق القاعدة في tearDown.
   Future<void> seedBase() async {
     await Settings.set('setup_done', '1');
     await Settings.set('base_hourly', '30');
+    await Settings.set('auto_backup', '0');
     adminId = await AuthService.createUser('admin', '1234', 'admin', mustChange: false);
     await ShiftRepo.open(adminId, 0);
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -177,9 +207,11 @@ void main() {
     await goPage(tester, 'stations');
     expect(find.text('Partition 1'), findsOneWidget);
     await goPage(tester, 'settings');
+    // الخروج من الإعدادات يقفلها تلقائيًا (سلوك مقصود) — نعيد فتحها هنا.
+    container.read(settingsUnlockedProvider.notifier).state = true;
+    await _settle(tester);
     await tester.tap(find.text('الأجهزة / الـ Partitions').first);
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 700));
+    await _settle(tester);
     expect(find.text('يد التحكم 13'), findsOneWidget);
   });
 
@@ -188,16 +220,7 @@ void main() {
     await MaintenanceRepo.setControllerCount(13);
     await pumpShell(tester);
     await openSettingsTab(tester, 'الأجهزة / الـ Partitions');
-    await tester.ensureVisible(find.text('يد التحكم 11'));
-    await tester.pump(const Duration(milliseconds: 500));
-    final dropdown = find.ancestor(
-      of: find.text('يد التحكم 11'),
-      matching: find.byType(PHDropdown<int?>),
-    );
-    expect(dropdown, findsOneWidget);
-    await tester.tap(dropdown);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tapRowDropdown(tester, 'يد التحكم 11');
     expect(find.text('احتياطي — بدون وحدة'), findsOneWidget);
     expect(find.text('Partition 1'), findsOneWidget);
     expect(find.text('Partition 2'), findsOneWidget);
@@ -215,8 +238,10 @@ void main() {
     expect(find.text('بطيئة'), findsOneWidget);
     expect(find.text('متوسطة'), findsOneWidget);
     expect(find.text('سريعة'), findsOneWidget);
+    await tester.ensureVisible(find.text('سريعة'));
+    await _settle(tester);
     await tester.tap(find.text('سريعة'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _settle(tester);
     expect(Settings.get('anim_speed'), 'fast');
     await _capture(tester, '04-shop-toggles-speed.png');
   });
@@ -248,9 +273,12 @@ void main() {
     await seedBase();
     await pumpShell(tester);
     await goPage(tester, 'updates');
-    // جلب حي من GitHub — مهلة سخية.
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(seconds: 1));
+    // جلب حي من GitHub — انتظار حقيقي حتى تصل الاستجابة (حتى 8 ثوانٍ).
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      if (find.textContaining('أنت على أحدث إصدار (v1.3.4)').evaluate().isNotEmpty) break;
     }
     expect(find.textContaining('أنت على أحدث إصدار (v1.3.4)'), findsOneWidget);
     expect(find.text('تجريبي'), findsNothing);
@@ -274,8 +302,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('شخصيتك: ${kAvatarLabels[kAvatarBossKey]!}'), findsOneWidget);
     await tester.tap(find.text('حفظ'));
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 700));
+    await _settle(tester);
     expect(find.text('الملف الشخصي'), findsNothing);
     await _capture(tester, '08b-sidebar-avatar-boss.png');
   });
@@ -295,8 +322,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('شخصيتك: ${kAvatarLabels['char-6']!}'), findsOneWidget);
     await tester.tap(find.text('حفظ'));
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 700));
+    await _settle(tester);
     expect(find.text('الملف الشخصي'), findsNothing);
     await _capture(tester, '09-employee-avatar.png');
   });
