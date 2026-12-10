@@ -290,7 +290,7 @@ void main() {
     expect(find.textContaining('ج.م'), findsWidgets);
     expect(find.textContaining('%'), findsWidgets);
     // انزل لجدول مقارنة الأجهزة نفسه (تحت المخطط) قبل اللقطة.
-    await tester.scrollUntilVisible(find.text('مقارنة أداء الأجهزة'), 250);
+    await tester.ensureVisible(find.text('مقارنة أداء الأجهزة'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
     await _capture(tester, '06-insights-separated.png');
