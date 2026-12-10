@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:playhub_manager/data/database.dart';
 import 'package:playhub_manager/data/settings.dart';
 import 'package:playhub_manager/services/auth_service.dart';
@@ -65,7 +66,7 @@ void main() {
   test('secretFilePath مع override يشير إلى secret.txt في المجلد نفسه', () async {
     expect(
       await RecoveryService.secretFilePath(dirOverride: secretDir.path),
-      '${secretDir.path}/secret.txt',
+      p.join(secretDir.path, 'secret.txt'),
     );
   });
 }
