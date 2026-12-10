@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../data/audit.dart';
 import '../data/database.dart';
+import 'shift_repo.dart';
 
 class MaintenanceRepo {
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -48,7 +49,10 @@ class MaintenanceRepo {
     await Audit.log('فتح تذكرة صيانة', entity: 'maintenance', after: {'partition': partitionId, 'kind': kind});
   }
 
-  static Future<void> close(int ticketId, double cost) async {
+  /// إغلاق تذكرة صيانة (v1.3.6): تكلفة الإصلاح تُخصم من الخزنة دائمًا —
+  /// على الوردية المفتوحة إن وُجدت، وإلا على الخزنة الثابتة مباشرة؛ فلا
+  /// تضيع التكلفة أبدًا لمجرد إغلاق الوردية أولًا.
+  static Future<void> close(int ticketId, double cost, {required int userId}) async {
     await AppDb.db.transaction((t) async {
       final r = await t.query('maintenance', where: 'id = ?', whereArgs: [ticketId], limit: 1);
       if (r.isEmpty) return;
@@ -67,6 +71,14 @@ class MaintenanceRepo {
         await t.update('controllers', {'status': 'ok'}, where: 'id = ?', whereArgs: [m['controller_id']]);
       }
     });
+    if (cost > 0) {
+      await ShiftRepo.recordMovement(
+        kind: 'expense',
+        amount: cost,
+        userId: userId,
+        note: 'تكلفة إصلاح تذكرة صيانة #$ticketId',
+      );
+    }
     await Audit.log('إغلاق تذكرة صيانة', entity: 'maintenance:$ticketId', after: {'cost': cost});
   }
 

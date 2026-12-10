@@ -84,33 +84,52 @@ class ShiftsScreen extends ConsumerWidget {
   }
 
   Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final c = TextEditingController(text: '0');
+    // v1.3.6 — الافتتاح الافتراضي = رصيد الخزنة المرحَّل من الوردية السابقة.
+    final expected = await ShiftRepo.safeBalance();
+    final c = TextEditingController(text: _plainNumber(expected));
     String? err;
     await showGlassDialog<void>(
       context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => DialogShell(
-        title: 'فتح وردية',
-        width: 420,
-        child: Column(children: [
-          PHField(controller: c, label: 'الرصيد الافتتاحي في الدرج (ج.م)', number: true, autofocus: true),
-          if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),
-        ]),
-        actions: [
-          PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(ctx)),
-          PHButton('فتح', icon: Icons.check_rounded, kind: BtnKind.success, onTap: () async {
-            try {
-              await ShiftRepo.open(ref.read(currentUserProvider)!.id, double.tryParse(c.text) ?? 0);
-              bump(ref);
-              if (ctx.mounted) Navigator.pop(ctx);
-            } catch (e) {
-              set(() => err = e.toString().replaceFirst('Exception: ', ''));
-            }
-          }),
-        ],
-      )),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final typed = double.tryParse(c.text) ?? 0;
+        final short = expected > 0 && typed < expected - 0.009 ? expected - typed : 0.0;
+        return DialogShell(
+          title: 'فتح وردية',
+          width: 420,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (expected > 0)
+              Text('الرصيد المتوقع من الوردية السابقة: ${egp(expected)} — عدّ الدرج واكتب الفعلي.',
+                  style: T.small.copyWith(color: C.text2)),
+            if (expected > 0) const SizedBox(height: 12),
+            PHField(controller: c, label: 'الرصيد الافتتاحي في الدرج (ج.م)', number: true, autofocus: true, onChanged: (_) => set(() {})),
+            if (short > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('أقل من المتوقع بمقدار ${egp(short)} — سيظهر تحذير عجز حتى يُقرّه المالك.',
+                    style: T.small.copyWith(color: C.amber)),
+              ),
+            if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),
+          ]),
+          actions: [
+            PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(ctx)),
+            PHButton('فتح', icon: Icons.check_rounded, kind: BtnKind.success, onTap: () async {
+              try {
+                await ShiftRepo.open(ref.read(currentUserProvider)!.id, double.tryParse(c.text) ?? 0);
+                bump(ref);
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                set(() => err = e.toString().replaceFirst('Exception: ', ''));
+              }
+            }),
+          ],
+        );
+      }),
     );
     c.dispose();
   }
+
+  /// رقم بلا كسور زائدة لحقل الإدخال (1000 لا «1000.0»).
+  static String _plainNumber(double v) => v.truncateToDouble() == v ? v.toInt().toString() : v.toString();
 
   Future<void> _close(BuildContext context, WidgetRef ref, Map<String, Object?> shift) async {
     final open = (await ref.read(openSessionsProvider.future)).where((s) => s['user_id'] == shift['user_id'] && s['status'] != 'paid').toList();

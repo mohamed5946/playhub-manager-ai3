@@ -1,7 +1,9 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:window_manager/window_manager.dart';
 import 'app.dart';
 import 'data/audit.dart';
 import 'data/database.dart';
@@ -9,6 +11,15 @@ import 'data/settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // v1.3.6 — نافذة Windows Hello قد تُفقد البرنامج تفعيل نافذته فيتوقف
+  // الكيبورد عن الكتابة؛ التهيئة هنا تتيح إعادة التفعيل بعد البصمة.
+  // أي فشل هنا لا يوقف التشغيل أبدًا.
+  if (Platform.isWindows) {
+    try {
+      await windowManager.ensureInitialized();
+    } catch (_) {}
+  }
 
   // سجل التشخيص الداخلي: أي خطأ غير متوقع يُسجَّل بسببه الدقيق دون بيانات حساسة
   FlutterError.onError = (details) {

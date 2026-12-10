@@ -4,6 +4,7 @@ import 'package:playhub_manager/core/theme.dart';
 import 'package:playhub_manager/core/widgets.dart';
 import 'package:playhub_manager/features/stations/stations_screen.dart';
 import 'package:playhub_manager/repos/maintenance_repo.dart';
+import 'package:playhub_manager/repos/session_repo.dart';
 
 /// v1.3.1 — أيدي التحكم والأزرار الموحّدة اللون.
 void main() {
@@ -59,6 +60,73 @@ void main() {
         {'id': 1, 'code': '1', 'partition_id': 1, 'status': 'ok'},
       ];
       expect(MaintenanceRepo.sessionControllers({}, 2, all), isEmpty);
+    });
+  });
+
+  group('resolveStartControllers — قاعدة v1.3.6 (لاعبون مقابل سليم)', () {
+    List<Map<String, Object?>> rows(List<(int, String)> cs) => [
+          for (final (id, status) in cs) {'id': id, 'code': '$id', 'status': status},
+        ];
+
+    test('لاعب واحد + [معطّل، سليم] يبدأ بالسليم فقط', () {
+      expect(
+        SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'faulty'), (2, 'ok')]), chosenIds: [1, 2], players: 1),
+        [2],
+      );
+    });
+
+    test('لاعبان + [معطّل، سليم] مرفوض', () {
+      expect(
+        () => SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'faulty'), (2, 'ok')]), chosenIds: [1, 2], players: 2),
+        throwsException,
+      );
+    });
+
+    test('لاعب واحد + [معطّل] مرفوض', () {
+      expect(
+        () => SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'faulty')]), chosenIds: [1], players: 1),
+        throwsException,
+      );
+    });
+
+    test('لاعبان + [سليم، سليم] يبدأ بالاثنين', () {
+      expect(
+        SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'ok'), (2, 'ok')]), chosenIds: [1, 2], players: 2),
+        [1, 2],
+      );
+    });
+
+    test('4 لاعبين (Multi) يحتاجان دراعين سليمين فقط لا 4', () {
+      expect(
+        SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'ok'), (2, 'ok')]), chosenIds: [1, 2], players: 4),
+        [1, 2],
+      );
+      expect(
+        () => SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'faulty'), (2, 'ok')]), chosenIds: [1, 2], players: 4),
+        throwsException,
+      );
+    });
+
+    test('معرّف غير موجود مرفوض', () {
+      expect(
+        () => SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'ok')]), chosenIds: [9], players: 1),
+        throwsException,
+      );
+    });
+
+    test('بلا أيدي مختارة مرفوض', () {
+      expect(
+        () => SessionRepo.resolveStartControllers(
+            rows: rows([(1, 'ok')]), chosenIds: [], players: 1),
+        throwsException,
+      );
     });
   });
 

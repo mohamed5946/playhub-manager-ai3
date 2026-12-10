@@ -8,7 +8,7 @@ import '../data/database.dart';
 
 /// إصدار البرنامج الحالي — يُحدَّث مع version في pubspec.yaml
 /// (يتحقق من تطابقهما اختبار test/version_test.dart).
-const String kAppVersion = '1.3.5';
+const String kAppVersion = '1.3.6';
 const String kRepoOwner = 'mohamed5946';
 const String kRepoName = 'playhub-manager-ai3';
 

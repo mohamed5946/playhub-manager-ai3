@@ -32,7 +32,9 @@ class CashboxScreen extends ConsumerWidget {
         error: (e, _) => EmptyState(icon: Icons.error_rounded, title: '$e'),
         data: (shift) {
           if (shift == null) {
-            return const EmptyState(icon: Icons.account_balance_wallet_rounded, title: 'لا توجد وردية مفتوحة', hint: 'افتح وردية من شاشة الورديات لتسجيل المقبوضات والمصروفات');
+            // v1.3.6 — الخزنة ثابتة عبر الورديات: بلا وردية مفتوحة تُعرض
+            // الخزنة نفسها، وتُسجَّل الحركات عليها مباشرة.
+            return _safeView(context, ref);
           }
           final id = shift['id'] as int;
           return FutureBuilder(
@@ -79,12 +81,58 @@ class CashboxScreen extends ConsumerWidget {
     );
   }
 
+  /// الخزنة الثابتة بلا وردية مفتوحة (v1.3.6): الرصيد المرحَّل من آخر
+  /// وردية مغلقة + حركاتها، مع تسجيل مصروف/إيداع/سحب عليها مباشرة —
+  /// فالمصروف لا يضيع أبدًا لعدم وجود وردية مفتوحة.
+  Widget _safeView(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider)!;
+    ref.watch(revisionProvider);
+    return FutureBuilder(
+      future: Future.wait([ShiftRepo.safeBalance(), ShiftRepo.safeMovements()]),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final balance = snap.data![0] as double;
+        final mv = snap.data![1] as List<Map<String, Object?>>;
+        return SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            PageHeader('الخزنة', subtitle: 'الخزنة الثابتة (درج المكتب) — بلا وردية مفتوحة', actions: [
+              if (Perm.expense(user.role))
+                PHButton('مصروف', icon: Icons.remove_circle_rounded, kind: BtnKind.soft, onTap: () => _move(context, ref, null, 'expense')),
+              PHButton('إيداع', icon: Icons.add_circle_rounded, kind: BtnKind.soft, onTap: () => _move(context, ref, null, 'deposit')),
+              if (Perm.isManager(user.role))
+                PHButton('سحب', icon: Icons.output_rounded, kind: BtnKind.soft, onTap: () => _move(context, ref, null, 'withdraw')),
+            ]),
+            _tile(0, 'رصيد الخزنة', balance, Icons.account_balance_wallet_rounded, C.cyan),
+            const SizedBox(height: 24),
+            Text('حركات الخزنة (بلا وردية)', style: T.h3),
+            const SizedBox(height: 12),
+            mv.isEmpty
+                ? Text('لا توجد حركات بعد — تُسجَّل المصروفات هنا حتى بلا وردية مفتوحة.', style: T.small)
+                : PHTable(
+                    flex: const [1, 1.2, 3, 1.2],
+                    headers: const ['الوقت', 'النوع', 'البيان', 'المبلغ'],
+                    rows: [
+                      for (final m in mv)
+                        [
+                          Text(fmtTime(toI(m['ts'])), style: T.num(14, w: FontWeight.w600)),
+                          StatusPill(kindLabel('${m['kind']}'), (m['kind'] == 'receipt' || m['kind'] == 'deposit') ? C.green : C.amber),
+                          Text('${m['note'] ?? ''}', style: T.small.copyWith(color: C.text)),
+                          Text(egp(toD(m['amount'])), style: T.num(14, color: (m['kind'] == 'receipt' || m['kind'] == 'deposit') ? C.green : C.red)),
+                        ],
+                    ],
+                  ),
+          ]),
+        );
+      },
+    );
+  }
+
   Widget _tile(int i, String label, double v, IconData icon, Color c) => Staggered(
         index: i,
         child: SizedBox(width: 250, child: StatTile(label: label, icon: icon, color: c, value: CountUp(value: v, style: T.num(28), format: egp))),
       );
 
-  Future<void> _move(BuildContext context, WidgetRef ref, int shiftId, String kind) async {
+  Future<void> _move(BuildContext context, WidgetRef ref, int? shiftId, String kind) async {
     final amount = TextEditingController();
     final note = TextEditingController();
     String? err;
@@ -106,7 +154,12 @@ class CashboxScreen extends ConsumerWidget {
               try {
                 final a = double.tryParse(amount.text) ?? 0;
                 if (kind == 'expense' && note.text.trim().isEmpty) throw Exception('اكتب بيان المصروف');
-                await ShiftRepo.addMovement(shiftId, kind, a, ref.read(currentUserProvider)!.id, note: note.text.trim());
+                if (shiftId != null) {
+                  await ShiftRepo.addMovement(shiftId, kind, a, ref.read(currentUserProvider)!.id, note: note.text.trim());
+                } else {
+                  // v1.3.6 — بلا وردية مفتوحة: الحركة على الخزنة الثابتة.
+                  await ShiftRepo.recordMovement(kind: kind, amount: a, userId: ref.read(currentUserProvider)!.id, note: note.text.trim());
+                }
                 bump(ref);
                 if (c.mounted) Navigator.pop(c);
               } catch (e) {

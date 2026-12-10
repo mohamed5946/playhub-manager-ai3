@@ -9,7 +9,7 @@
 ; لمرة واحدة عند أول تثبيت: «More info» ثم «Run anyway».
 
 #define MyAppName "PlayHub Manager"
-#define MyAppVersion "1.3.5"
+#define MyAppVersion "1.3.6"
 #define MyAppPublisher "PlayHub"
 #define MyAppExeName "playhub_manager.exe"
 
@@ -24,7 +24,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 OutputDir=output
-OutputBaseFilename=PlayHub-Manager-Setup-1.3.5
+OutputBaseFilename=PlayHub-Manager-Setup-1.3.6
 Compression=lzma2/max
 SolidCompression=yes
 ; هوية البرنامج على كل صفحات المعالج (v1.3.5): وضع داكن مفروض دائمًا

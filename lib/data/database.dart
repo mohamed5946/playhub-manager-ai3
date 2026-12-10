@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -79,6 +79,30 @@ class AppDb {
               code_hash TEXT NOT NULL UNIQUE,
               created_at TEXT NOT NULL,
               consumed INTEGER NOT NULL DEFAULT 0)''');
+          }
+          if (oldV < 7) {
+            // v1.3.6 — الخزنة الثابتة (درج المكتب) عبر كل الورديات:
+            // حركات تُسجَّل بلا وردية مفتوحة (مثل تكلفة إصلاح تُدفع بعد
+            // إغلاق الوردية)، وتحذيرات عجز الافتتاح التي تبقى حتى يُقرّها
+            // المالك، فتختفي نهائيًا.
+            await d.execute('''CREATE TABLE safe_movements(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              kind TEXT NOT NULL,
+              amount REAL NOT NULL,
+              note TEXT,
+              invoice_id INTEGER REFERENCES invoices(id),
+              user_id INTEGER NOT NULL,
+              ts INTEGER NOT NULL)''');
+            await d.execute('''CREATE TABLE safe_alerts(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              shift_id INTEGER REFERENCES shifts(id),
+              expected REAL NOT NULL,
+              counted REAL NOT NULL,
+              shortfall REAL NOT NULL,
+              created_ts INTEGER NOT NULL,
+              acknowledged INTEGER NOT NULL DEFAULT 0,
+              acknowledged_at INTEGER,
+              acknowledged_by INTEGER REFERENCES users(id))''');
           }
         },
       ),
@@ -331,6 +355,24 @@ class AppDb {
       code_hash TEXT NOT NULL UNIQUE,
       created_at TEXT NOT NULL,
       consumed INTEGER NOT NULL DEFAULT 0)''',
+    '''CREATE TABLE safe_movements(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      amount REAL NOT NULL,
+      note TEXT,
+      invoice_id INTEGER REFERENCES invoices(id),
+      user_id INTEGER NOT NULL,
+      ts INTEGER NOT NULL)''',
+    '''CREATE TABLE safe_alerts(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shift_id INTEGER REFERENCES shifts(id),
+      expected REAL NOT NULL,
+      counted REAL NOT NULL,
+      shortfall REAL NOT NULL,
+      created_ts INTEGER NOT NULL,
+      acknowledged INTEGER NOT NULL DEFAULT 0,
+      acknowledged_at INTEGER,
+      acknowledged_by INTEGER REFERENCES users(id))''',
     '''CREATE INDEX idx_sessions_start ON sessions(start_ts)''',
     '''CREATE INDEX idx_invoices_created ON invoices(created_at)''',
     '''CREATE INDEX idx_audit_ts ON audit_log(ts)''',

@@ -133,11 +133,18 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
         title: 'إغلاق التذكرة',
         subtitle: 'يعود الجهاز متاحًا إن لم تكن هناك تذاكر أخرى مفتوحة عليه',
         width: 420,
-        child: PHField(controller: cost, label: 'تكلفة الإصلاح (ج.م)', number: true, autofocus: true),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          PHField(controller: cost, label: 'تكلفة الإصلاح (ج.م)', number: true, autofocus: true),
+          const SizedBox(height: 10),
+          // v1.3.6 — التكلفة تُخصم من الخزنة دائمًا، حتى بلا وردية مفتوحة.
+          Text('التكلفة تُخصم من الخزنة (الوردية المفتوحة، أو الخزنة الثابتة إن لم توجد وردية).',
+              style: T.small.copyWith(color: C.text2)),
+        ]),
         actions: [
           PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(d)),
           PHButton('إغلاق', icon: Icons.check_rounded, kind: BtnKind.success, onTap: () async {
-            await MaintenanceRepo.close(t['id'] as int, double.tryParse(cost.text) ?? 0);
+            await MaintenanceRepo.close(t['id'] as int, double.tryParse(cost.text) ?? 0,
+                userId: ref.read(currentUserProvider)!.id);
             bump(ref);
             if (d.mounted) Navigator.pop(d);
           }),

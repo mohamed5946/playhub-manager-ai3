@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
+import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/settings.dart';
@@ -18,6 +19,20 @@ Future<void> showNotificationsDialog(BuildContext context) async {
 
 class _NotificationsDialog extends ConsumerWidget {
   const _NotificationsDialog();
+
+  /// إقرار تحذير عجز الافتتاح (v1.3.6): للمالك فقط؛ بعد الإقرار يختفي
+  /// التحذير نهائيًا ولا يظهر مجددًا.
+  Future<void> _ack(BuildContext context, WidgetRef ref, int alertId) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null || !Perm.isAdmin(user.role)) {
+      toast(context, 'إقرار التحذير للمالك فقط', error: true);
+      return;
+    }
+    await ShiftRepo.acknowledgeSafeAlert(alertId, user.id);
+    bump(ref);
+    if (context.mounted) toast(context, 'تم إقرار التحذير');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alerts = ref.watch(alertsProvider);
@@ -28,24 +43,27 @@ class _NotificationsDialog extends ConsumerWidget {
           ? const EmptyState(icon: Icons.check_circle_rounded, title: 'كل شيء على ما يرام')
           : Column(children: [
               for (final a in alerts)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: a.color.withOpacity(.1),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: a.color.withOpacity(.35)),
-                  ),
-                  child: Row(children: [
-                    Icon(a.icon, color: a.color),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(a.title, style: T.body.copyWith(fontWeight: FontWeight.w800)),
-                        Text(a.detail, style: T.small),
-                      ]),
+                GestureDetector(
+                  onTap: a.ackSafeAlertId == null ? null : () => _ack(context, ref, a.ackSafeAlertId!),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: a.color.withOpacity(.1),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: a.color.withOpacity(.35)),
                     ),
-                  ]),
+                    child: Row(children: [
+                      Icon(a.icon, color: a.color),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(a.title, style: T.body.copyWith(fontWeight: FontWeight.w800)),
+                          Text(a.detail, style: T.small),
+                        ]),
+                      ),
+                    ]),
+                  ),
                 ),
             ]),
       actions: [PHButton('إغلاق', kind: BtnKind.soft, onTap: () => Navigator.pop(context))],
@@ -61,12 +79,23 @@ class AlertItem {
   final IconData icon;
   final int? sessionId;
   final bool urgentSound;
-  const AlertItem(this.id, this.title, this.detail, this.color, this.icon, {this.sessionId, this.urgentSound = false});
+
+  /// v1.3.6 — رقم تحذير عجز الافتتاح (إن كان هذا التنبيه واحدًا منها):
+  /// الضغط عليه يُقرّه فيختفي نهائيًا.
+  final int? ackSafeAlertId;
+  const AlertItem(this.id, this.title, this.detail, this.color, this.icon,
+      {this.sessionId, this.urgentSound = false, this.ackSafeAlertId});
 }
 
 final cashDiffCountProvider = FutureProvider<int>((ref) {
   ref.watch(revisionProvider);
   return ShiftRepo.unreviewedDiffCount();
+});
+
+/// تحذيرات عجز الافتتاح غير المُقَرّة (v1.3.6) — تبقى ظاهرة حتى يُقرّها المالك.
+final safeAlertsProvider = FutureProvider<List<Map<String, Object?>>>((ref) {
+  ref.watch(revisionProvider);
+  return ShiftRepo.pendingSafeAlerts();
 });
 
 /// التنبيهات التشغيلية والمالية (القسم 11.5)
@@ -76,6 +105,7 @@ final alertsProvider = Provider<List<AlertItem>>((ref) {
   final low = ref.watch(lowStockProvider).valueOrNull ?? const [];
   final parts = ref.watch(partitionsProvider).valueOrNull ?? const [];
   final diffs = ref.watch(cashDiffCountProvider).valueOrNull ?? 0;
+  final safeAlerts = ref.watch(safeAlertsProvider).valueOrNull ?? const [];
   ref.watch(revisionProvider);
 
   final out = <AlertItem>[];
@@ -105,6 +135,17 @@ final alertsProvider = Provider<List<AlertItem>>((ref) {
   }
   if (diffs > 0) {
     out.add(AlertItem('diff', 'فرق في الخزنة', '$diffs وردية مُغلقة اليوم بها فرق', C.red, Icons.account_balance_wallet_rounded));
+  }
+  // v1.3.6 — عجز افتتاح الوردية: يبقى ظاهرًا حتى يُقرّه المالك بالضغط عليه.
+  for (final a in safeAlerts) {
+    out.add(AlertItem(
+      'safe-short-${a['id']}',
+      'عجز في افتتاح الوردية',
+      'المتوقع ${egp(toD(a['expected']))} — المعدود ${egp(toD(a['counted']))} — العجز ${egp(toD(a['shortfall']))}. اضغط للإقرار (المالك فقط).',
+      C.red,
+      Icons.warning_rounded,
+      ackSafeAlertId: toI(a['id']),
+    ));
   }
   if (Settings.get('last_backup_ok') == '0') {
     out.add(const AlertItem('backup', 'فشل النسخ الاحتياطي', 'آخر نسخة لم تكتمل — افتح شاشة النسخ الاحتياطي', C.red, Icons.backup_rounded));

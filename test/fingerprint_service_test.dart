@@ -92,6 +92,15 @@ void main() {
     expect(await s.authenticate(), false);
   });
 
+  test('v1.3.6: authenticate لا يتأثر بغياب استعادة تركيز النافذة', () async {
+    // استعادة التركيز بعد نافذة Hello تتم في finally؛ غياب إضافة
+    // window_manager (اختبارات/Linux) لا يغيّر نتيجة التحقق أبدًا —
+    // لا استثناء ولا قلب للنتيجة.
+    expect(await FingerprintService(FakeAuth(authResult: true)).authenticate(), true);
+    expect(await FingerprintService(FakeAuth(authResult: false)).authenticate(), false);
+    expect(await FingerprintService(FakeAuth(throwOnAuth: true)).authenticate(), false);
+  });
+
   test('v1.3.5: authenticate لا يمرّر biometricOnly أبدًا — خلل Windows', () async {
     // على Windows مكتبة local_auth_windows ترمي UnsupportedError قبل
     // ظهور أي نافذة إن مُرّر biometricOnly=true؛ فكان v1.3.4 يبتلع

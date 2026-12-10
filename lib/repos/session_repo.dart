@@ -109,6 +109,34 @@ class SessionRepo {
     return null;
   }
 
+  // ===== أيدي التحكم — قاعدة v1.3.6 =====
+  /// عدد أيدي التحكم السليمة التي تحتاجها الجلسة = عدد خانات الدراعات
+  /// التي تستخدمها فعلًا = min(عدد اللاعبين، 2)، لأن الوحدة لها خانتا
+  /// دراع كحد أقصى؛ لاعبو Multi (3–4) يتشاركون الدراعين.
+  static int requiredControllers(int players) => players < 2 ? players : 2;
+
+  /// قاعدة بدء الجلسة (v1.3.6): الأيدي المعطّلة لا تُسلَّم — تُسقط من
+  /// القائمة، والجلسة تبدأ إن بقي عدد سليم يكفي اللاعبين؛ وإلا تُرفض
+  /// برسالة واضحة. أمثلة: لاعب واحد + [معطّل، سليم] = [سليم]؛
+  /// لاعبان + [معطّل، سليم] = خطأ؛ 4 لاعبين + [سليم، سليم] = الاثنان.
+  static List<int> resolveStartControllers({
+    required List<Map<String, Object?>> rows,
+    required List<int> chosenIds,
+    required int players,
+  }) {
+    final byId = {for (final r in rows) r['id'] as int: r};
+    for (final id in chosenIds) {
+      if (!byId.containsKey(id)) throw Exception('يد التحكم غير موجودة');
+    }
+    final working = [for (final id in chosenIds) if (byId[id]!['status'] == 'ok') id];
+    final need = requiredControllers(players);
+    if (working.length < need) {
+      throw Exception(
+          'أيدي التحكم السليمة (${working.length}) أقل من المطلوب ($need) لعدد اللاعبين ($players) — بدّل العطلانة ببديلة سليمة أو قلّل عدد اللاعبين');
+    }
+    return working;
+  }
+
   // ===== بدء الجلسة =====
   static Future<int> start({
     required int partitionId,
@@ -148,22 +176,22 @@ class SessionRepo {
     final hourly = hourlyFor(p, players);
     final shift = await ShiftRepo.openShiftFor(userId);
 
-    // أيدي التحكم (v1.3.1): المختارة في النافذة، وإلا الافتراضية المعيّنة للوحدة.
-    // المختارة المعطّلة مرفوضة — لا تُسلَّم يد تحتاج صيانة.
-    var ctrlIds = (controllerIds ?? const []).where((e) => e > 0).toList();
-    if (ctrlIds.isEmpty) {
+    // أيدي التحكم (v1.3.1، قاعدة v1.3.6): المختارة في النافذة، وإلا
+    // الافتراضية المعيّنة للوحدة. المعطّلة تُسقط من القائمة، والجلسة تبدأ
+    // إن بقي عدد سليم يكفي اللاعبين (انظر resolveStartControllers).
+    final chosen = (controllerIds ?? const []).where((e) => e > 0).toList();
+    final List<Map<String, Object?>> ctrlRows;
+    final List<int> chosenIds;
+    if (chosen.isEmpty) {
       final defaults = await MaintenanceRepo.controllersForPartition(partitionId);
-      ctrlIds = [for (final c in defaults.take(2)) c['id'] as int];
+      ctrlRows = defaults;
+      chosenIds = [for (final c in defaults.take(2)) c['id'] as int];
     } else {
-      final rows = await AppDb.db.query(
-          'controllers', where: 'id IN (${ctrlIds.map((_) => '?').join(',')})', whereArgs: ctrlIds);
-      final byId = {for (final r in rows) r['id'] as int: r};
-      for (final id in ctrlIds) {
-        final row = byId[id];
-        if (row == null) throw Exception('يد التحكم غير موجودة');
-        if (row['status'] != 'ok') throw Exception('يد التحكم ${row['code']} تحتاج صيانة — اختر بديلة سليمة');
-      }
+      ctrlRows = await AppDb.db.query(
+          'controllers', where: 'id IN (${chosen.map((_) => '?').join(',')})', whereArgs: chosen);
+      chosenIds = chosen;
     }
+    final ctrlIds = resolveStartControllers(rows: ctrlRows, chosenIds: chosenIds, players: players);
 
     final id = await AppDb.db.insert('sessions', {
       'partition_id': partitionId,

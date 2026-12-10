@@ -82,14 +82,33 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
 
   /// أيدي التحكم الافتراضية للوحدة محددة مسبقًا — تركها كما هي يعني المتابعة
   /// بها بضغطة واحدة، وتبديلها اختياري (v1.3.1).
+  /// v1.3.6 — الدراع المعطّل في الافتراضية يُستبدل تلقائيًا ببديل سليم
+  /// متاح (غير معيّن لوحدة أخرى)، فيفتح لاعب واحد وقته دون تدخل؛ إن لم
+  /// يوجد بديل يبقى مكانه والقاعدة في الخادم تسقطه أو ترفض بوضوح.
   Future<void> _loadControllers() async {
     try {
       final all = await MaintenanceRepo.controllers();
       final defaults = await MaintenanceRepo.controllersForPartition(widget.partition['id'] as int);
       if (!mounted) return;
+      final slots = [for (final c in defaults.take(2)) c['id'] as int];
+      final byId = {for (final c in all) c['id'] as int: c};
+      final pid = widget.partition['id'] as int;
+      for (var i = 0; i < slots.length; i++) {
+        final row = byId[slots[i]];
+        if (row != null && row['status'] != 'ok') {
+          final spare = all.firstWhere(
+            (c) =>
+                c['status'] == 'ok' &&
+                !slots.contains(c['id'] as int) &&
+                (c['partition_id'] == null || c['partition_id'] == pid),
+            orElse: () => const <String, Object?>{},
+          );
+          if (spare.isNotEmpty) slots[i] = spare['id'] as int;
+        }
+      }
       setState(() {
         _allCtrls = all;
-        _slotCtrls = [for (final c in defaults.take(2)) c['id'] as int];
+        _slotCtrls = slots;
         _ctrlsLoaded = true;
       });
     } catch (e) {
