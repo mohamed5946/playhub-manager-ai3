@@ -52,9 +52,15 @@ class ShiftRepo {
   /// الخزنة خارج الورديات بعد إغلاقها. بلا وردية مغلقة سابقة الأساس صفر.
   /// افتتاح الوردية التالية = هذا الرصيد طالما لم يحدث سحب أو مصروف
   /// بينهما؛ وأي حركة بلا وردية تُخصم/تُضاف هنا لا من فراغ.
+  ///
+  /// ملاحظة: الترتيب `close_ts DESC, id DESC` — إغلاقان في نفس
+  /// الميلي ثانية (شائع في الاختبارات) يجعل ترتيب `close_ts` وحده غير
+  /// محدد؛ `id` الأعلى هو المغلق أخيرًا دائمًا. والمقارنة `ts >=` لا
+  /// `>` لأن حركة تُسجَّل في نفس ميلي ثانية الإغلاق حدثت بعده زمنيًا
+  /// (العدّ أولًا ثم المصروف) فيجب أن تُخصم.
   static Future<double> safeBalance() async {
     final last = await AppDb.db.rawQuery(
-        "SELECT actual, expected, close_ts FROM shifts WHERE status='closed' ORDER BY close_ts DESC LIMIT 1");
+        "SELECT actual, expected, close_ts FROM shifts WHERE status='closed' ORDER BY close_ts DESC, id DESC LIMIT 1");
     var base = 0.0;
     var since = 0;
     if (last.isNotEmpty) {
@@ -63,7 +69,7 @@ class ShiftRepo {
       since = toI(r['close_ts']);
     }
     final rows = await AppDb.db.rawQuery(
-        'SELECT kind, SUM(amount) a FROM safe_movements WHERE ts > ? GROUP BY kind', [since]);
+        'SELECT kind, SUM(amount) a FROM safe_movements WHERE ts >= ? GROUP BY kind', [since]);
     double g(String k) {
       for (final r in rows) {
         if (r['kind'] == k) return toD(r['a']);
