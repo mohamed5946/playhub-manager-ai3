@@ -92,6 +92,7 @@ class AppDb {
               note TEXT,
               invoice_id INTEGER REFERENCES invoices(id),
               user_id INTEGER NOT NULL,
+              applied_shift_id INTEGER REFERENCES shifts(id),
               ts INTEGER NOT NULL)''');
             await d.execute('''CREATE TABLE safe_alerts(
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -362,6 +363,7 @@ class AppDb {
       note TEXT,
       invoice_id INTEGER REFERENCES invoices(id),
       user_id INTEGER NOT NULL,
+      applied_shift_id INTEGER REFERENCES shifts(id),
       ts INTEGER NOT NULL)''',
     '''CREATE TABLE safe_alerts(
       id INTEGER PRIMARY KEY AUTOINCREMENT,

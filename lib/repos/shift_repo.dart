@@ -32,6 +32,9 @@ class ShiftRepo {
       'opening_balance': openingBalance,
       'status': 'open',
     });
+    // حركات الخزنة المعلّقة تُطوى في افتتاح هذه الوردية (فلا تُحسب مرتين).
+    await AppDb.db.rawUpdate(
+        'UPDATE safe_movements SET applied_shift_id = ? WHERE applied_shift_id IS NULL', [id]);
     if (openingBalance < expected - 0.009) {
       await AppDb.db.insert('safe_alerts', {
         'shift_id': id,
@@ -48,36 +51,39 @@ class ShiftRepo {
   }
 
   // ===== الخزنة الثابتة عبر الورديات (v1.3.6) =====
-  /// رصيد الخزنة الثابتة (درج المكتب): فعليّ آخر وردية مغلقة + حركات
-  /// الخزنة خارج الورديات بعد إغلاقها. بلا وردية مغلقة سابقة الأساس صفر.
-  /// افتتاح الوردية التالية = هذا الرصيد طالما لم يحدث سحب أو مصروف
-  /// بينهما؛ وأي حركة بلا وردية تُخصم/تُضاف هنا لا من فراغ.
-  ///
-  /// ملاحظة: الترتيب `close_ts DESC, id DESC` — إغلاقان في نفس
-  /// الميلي ثانية (شائع في الاختبارات) يجعل ترتيب `close_ts` وحده غير
-  /// محدد؛ `id` الأعلى هو المغلق أخيرًا دائمًا. والمقارنة `ts >=` لا
-  /// `>` لأن حركة تُسجَّل في نفس ميلي ثانية الإغلاق حدثت بعده زمنيًا
-  /// (العدّ أولًا ثم المصروف) فيجب أن تُخصم.
+  /// رصيد الخزنة الثابتة (درج المكتب) (v1.3.6): فعليّ آخر وردية مغلقة +
+  /// حركات الخزنة خارج الورديات التي لم تُطوَ بعد في افتتاح وردية؛
+  /// وإن كانت هناك وردية مفتوحة فالدرج «فيها»: متوقَّعها + تلك الحركات.
+  /// الربط برقم الوردية لا بالوقت — حركتان في نفس الميلي ثانية لا
+  /// تُحسبان مرتين ولا تضيعان (الخلل الذي كشفته اختبارات v1.3.6).
   static Future<double> safeBalance() async {
+    double kinds(List<Map<String, Object?>> rows) {
+      double g(String k) {
+        for (final r in rows) {
+          if (r['kind'] == k) return toD(r['a']);
+        }
+        return 0;
+      }
+
+      return g('receipt') + g('deposit') - g('expense') - g('refund') - g('withdraw');
+    }
+
+    final unsettled = await AppDb.db.rawQuery(
+        'SELECT kind, SUM(amount) a FROM safe_movements WHERE applied_shift_id IS NULL GROUP BY kind');
+    final open = await AppDb.db.rawQuery(
+        "SELECT id FROM shifts WHERE status='open' ORDER BY open_ts DESC, id DESC LIMIT 1");
+    if (open.isNotEmpty) {
+      final sm = await summary(open.first['id'] as int);
+      return sm.expected + kinds(unsettled);
+    }
     final last = await AppDb.db.rawQuery(
-        "SELECT actual, expected, close_ts FROM shifts WHERE status='closed' ORDER BY close_ts DESC, id DESC LIMIT 1");
+        "SELECT actual, expected FROM shifts WHERE status='closed' ORDER BY close_ts DESC, id DESC LIMIT 1");
     var base = 0.0;
-    var since = 0;
     if (last.isNotEmpty) {
       final r = last.first;
       base = r['actual'] != null ? toD(r['actual']) : toD(r['expected']);
-      since = toI(r['close_ts']);
     }
-    final rows = await AppDb.db.rawQuery(
-        'SELECT kind, SUM(amount) a FROM safe_movements WHERE ts >= ? GROUP BY kind', [since]);
-    double g(String k) {
-      for (final r in rows) {
-        if (r['kind'] == k) return toD(r['a']);
-      }
-      return 0;
-    }
-
-    return base + g('receipt') + g('deposit') - g('expense') - g('refund') - g('withdraw');
+    return base + kinds(unsettled);
   }
 
   static Future<List<Map<String, Object?>>> safeMovements({int limit = 60}) => AppDb.db.rawQuery(

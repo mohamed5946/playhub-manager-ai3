@@ -73,6 +73,8 @@ void main() {
     expect((r.inShift, r.shiftId), (true, id));
     final sm = await ShiftRepo.summary(id);
     expect(sm.expected, 450);
+    // والدرج «في» الوردية المفتوحة: رصيد الخزنة = متوقَّعها.
+    expect(await ShiftRepo.safeBalance(), 450);
   });
 
   test('عدّ أقل من المتوقع ينشئ تحذيرًا يبقى حتى إقرار المالك', () async {
