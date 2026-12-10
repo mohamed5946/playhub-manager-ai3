@@ -77,6 +77,15 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    // فكّ الواجهة في الـ tearDown أيضًا (يعمل حتى لو فشل جسم الاختبار
+    // قبل وصوله إلى _unmountShell الصريح) — وإلا يبقى mounted=true بعد
+    // dispose الـ container ويقع الـ callback المتأخر في نافذة سباق.
+    addTearDown(() async {
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      } catch (_) {}
+    });
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -310,8 +319,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('الملف الشخصي'), findsOneWidget);
     expect(find.text('الأفاتار'), findsOneWidget);
-    // معاينة + 7 شخصيات = 8 دوائر.
-    expect(find.byType(ClipOval), findsNWidgets(8));
+    // 7 شخصيات فقط — بلا معاينة ClipOval لأن الأفاتار غير مضبوط أصلًا.
+    expect(find.byType(ClipOval), findsNWidgets(7));
     await _capture(tester, '08a-avatar-picker-admin.png');
     // اختيار البوس (آخر شخصية) ثم حفظ.
     await tester.tap(find.byType(ClipOval).last);
@@ -333,8 +342,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('الملف الشخصي'), findsOneWidget);
     expect(find.text('الأفاتار'), findsOneWidget);
-    // معاينة + 6 شخصيات = 7 دوائر (لا بوس).
-    expect(find.byType(ClipOval), findsNWidgets(7));
+    // 6 شخصيات فقط — بلا معاينة ClipOval لأن الأفاتار غير مضبوط أصلًا (لا بوس).
+    expect(find.byType(ClipOval), findsNWidgets(6));
     await tester.tap(find.byType(ClipOval).last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('شخصيتك: ${kAvatarLabels['char-6']!}'), findsOneWidget);
