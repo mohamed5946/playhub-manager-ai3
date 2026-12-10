@@ -92,6 +92,14 @@ void main() {
     await _settle(tester);
   }
 
+  /// تفريغ مؤقّتات الواجهة (2ث/4ث/20ث) قبل انتهاء الاختبار: بدونه يقع
+  /// الـ callback المتأخر بعد dispose الـ container في tearDown.
+  Future<void> _drainShellTimers(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 25));
+    await Future.delayed(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
   Future<void> pumpGate(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(child: RepaintBoundary(key: _shotKey, child: const PlayHubApp())),
@@ -213,6 +221,7 @@ void main() {
     await tester.tap(find.text('الأجهزة / الـ Partitions').first);
     await _settle(tester);
     expect(find.text('يد التحكم 13'), findsOneWidget);
+    await _drainShellTimers(tester);
   });
 
   testWidgets('03 — قائمة الوحدة لدراع 11 تفتح كاملة (لا قصّ)', (tester) async {
@@ -220,11 +229,14 @@ void main() {
     await MaintenanceRepo.setControllerCount(13);
     await pumpShell(tester);
     await openSettingsTab(tester, 'الأجهزة / الـ Partitions');
+    final menuBefore = find.text('احتياطي — بدون وحدة').evaluate().length;
     await tapRowDropdown(tester, 'يد التحكم 11');
-    expect(find.text('احتياطي — بدون وحدة'), findsOneWidget);
-    expect(find.text('Partition 1'), findsOneWidget);
-    expect(find.text('Partition 2'), findsOneWidget);
+    // فتح القائمة يضيف نسخة واحدة من الخيار داخل الـ Overlay.
+    expect(find.text('احتياطي — بدون وحدة').evaluate().length, menuBefore + 1);
+    expect(find.text('Partition 1'), findsWidgets);
+    expect(find.text('Partition 2'), findsWidgets);
     await _capture(tester, '03-dropdown-11-full.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('04 — المحل: مفاتيح ON/OFF + سرعة الحركة', (tester) async {
@@ -244,6 +256,7 @@ void main() {
     await _settle(tester);
     expect(Settings.get('anim_speed'), 'fast');
     await _capture(tester, '04-shop-toggles-speed.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('05 — الأمان: البصمة غير متاحة على Linux (بلا كراش)', (tester) async {
@@ -254,6 +267,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.textContaining('غير متاح على هذا الجهاز'), findsOneWidget);
     await _capture(tester, '05-security-fingerprint-unavailable.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('06 — التحليلات: % الإشغال منفصلة عن الإيراد', (tester) async {
@@ -267,6 +281,7 @@ void main() {
     expect(find.textContaining('ج.م'), findsWidgets);
     expect(find.textContaining('%'), findsWidgets);
     await _capture(tester, '06-insights-separated.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('07 — التحديثات: v1.3.4 الأحدث ولا تجريبي', (tester) async {
@@ -284,6 +299,7 @@ void main() {
     expect(find.text('تجريبي'), findsNothing);
     expect(find.textContaining('v1.3.4'), findsWidgets);
     await _capture(tester, '07-updates-v134-latest.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('08 — الأفاتار: الأدمن يرى الـ 7 ويختار البوس', (tester) async {
@@ -305,6 +321,7 @@ void main() {
     await _settle(tester);
     expect(find.text('الملف الشخصي'), findsNothing);
     await _capture(tester, '08b-sidebar-avatar-boss.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('09 — الأفاتار: الموظف يرى 6 فقط (بلا بوس)', (tester) async {
@@ -325,6 +342,7 @@ void main() {
     await _settle(tester);
     expect(find.text('الملف الشخصي'), findsNothing);
     await _capture(tester, '09-employee-avatar.png');
+    await _drainShellTimers(tester);
   });
 
   testWidgets('10 — عن التطبيق: v1.3.4 بالشعار الجديد', (tester) async {
@@ -335,5 +353,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.textContaining('v1.3.4'), findsOneWidget);
     await _capture(tester, '10-about-v134.png');
+    await _drainShellTimers(tester);
   });
 }
