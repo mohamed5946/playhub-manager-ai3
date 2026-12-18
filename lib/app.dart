@@ -2,16 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme.dart';
-import 'data/settings.dart';
 import 'features/auth/change_password_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/setup_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'features/splash/splash_screen.dart';
 import 'providers.dart';
-
-/// هل اكتمل الإعداد الأول؟
-final setupDoneProvider = StateProvider<bool>((ref) => Settings.setupDone);
 
 class PlayHubApp extends ConsumerWidget {
   const PlayHubApp({super.key});

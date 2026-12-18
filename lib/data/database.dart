@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 10;
+  static const schemaVersion = 11;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -40,25 +40,36 @@ class AppDb {
         onUpgrade: (d, oldV, newV) async {
           if (oldV < 2) {
             // v1.3: الدفع بنقاط الولاء — عدد النقاط وقيمتها بالجنيه في كل فاتورة.
-            await d.execute("ALTER TABLE invoices ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0");
-            await d.execute("ALTER TABLE invoices ADD COLUMN points_amount REAL NOT NULL DEFAULT 0");
+            await d.execute(
+                "ALTER TABLE invoices ADD COLUMN points_used INTEGER NOT NULL DEFAULT 0");
+            await d.execute(
+                "ALTER TABLE invoices ADD COLUMN points_amount REAL NOT NULL DEFAULT 0");
           }
           if (oldV < 3) {
             // v1.3.1: أيدي التحكم الخاصة بالجلسة (JSON لقائمة الأرقام التعريفية).
-            await d.execute('ALTER TABLE sessions ADD COLUMN controller_ids TEXT');
+            await d
+                .execute('ALTER TABLE sessions ADD COLUMN controller_ids TEXT');
           }
           if (oldV < 4) {
             // v1.3.3: وقت إضافي للجلسات محددة المدة + المقدَّم والباقي في الفواتير
             // + رقم الموظف (PIN) + أكواد استعادة كلمة المرور.
-            await d.execute('ALTER TABLE sessions ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0');
-            await d.execute('ALTER TABLE sessions ADD COLUMN overtime_amount REAL NOT NULL DEFAULT 0');
-            await d.execute('ALTER TABLE sessions ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 1');
-            await d.execute('ALTER TABLE invoices ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0');
-            await d.execute('ALTER TABLE invoices ADD COLUMN overtime_amount REAL NOT NULL DEFAULT 0');
-            await d.execute('ALTER TABLE invoices ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 1');
+            await d.execute(
+                'ALTER TABLE sessions ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0');
+            await d.execute(
+                'ALTER TABLE sessions ADD COLUMN overtime_amount REAL NOT NULL DEFAULT 0');
+            await d.execute(
+                'ALTER TABLE sessions ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 1');
+            await d.execute(
+                'ALTER TABLE invoices ADD COLUMN overtime_minutes INTEGER NOT NULL DEFAULT 0');
+            await d.execute(
+                'ALTER TABLE invoices ADD COLUMN overtime_amount REAL NOT NULL DEFAULT 0');
+            await d.execute(
+                'ALTER TABLE invoices ADD COLUMN overtime_charged INTEGER NOT NULL DEFAULT 1');
             await d.execute('ALTER TABLE invoices ADD COLUMN tendered REAL');
-            await d.execute('ALTER TABLE invoices ADD COLUMN change_due REAL NOT NULL DEFAULT 0');
-            await d.execute('ALTER TABLE invoices ADD COLUMN change_action TEXT');
+            await d.execute(
+                'ALTER TABLE invoices ADD COLUMN change_due REAL NOT NULL DEFAULT 0');
+            await d
+                .execute('ALTER TABLE invoices ADD COLUMN change_action TEXT');
             await d.execute('ALTER TABLE users ADD COLUMN pin_hash TEXT');
             await d.execute('''CREATE TABLE security_codes(
               kind TEXT PRIMARY KEY,
@@ -115,7 +126,8 @@ class AppDb {
             if (hasCustomers.isNotEmpty) {
               final cols = await d.rawQuery('PRAGMA table_info(customers)');
               if (!cols.any((c) => c['name'] == 'archived')) {
-                await d.execute('ALTER TABLE customers ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+                await d.execute(
+                    'ALTER TABLE customers ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
               }
             }
           }
@@ -154,10 +166,49 @@ class AppDb {
                 updated_at TEXT,
                 key_fingerprint TEXT,
                 password_marker TEXT)''');
-              await d.execute('''INSERT INTO owner_password_recovery_new(id, ciphertext, updated_at)
+              await d.execute(
+                  '''INSERT INTO owner_password_recovery_new(id, ciphertext, updated_at)
                 SELECT id, ciphertext, updated_at FROM owner_password_recovery''');
               await d.execute('DROP TABLE owner_password_recovery');
-              await d.execute('ALTER TABLE owner_password_recovery_new RENAME TO owner_password_recovery');
+              await d.execute(
+                  'ALTER TABLE owner_password_recovery_new RENAME TO owner_password_recovery');
+            }
+          }
+          if (oldV < 11) {
+            // v1.3.7 (نظام الموظفين) — بيانات الموظف وجدوله وإجازاته
+            // وحضوره وخصوماته وتنبيهات الأدمن وصلاحيات الصفحات.
+            // إضافة أعمدة وجداول فقط — لا مسح لأي بيانات موجودة،
+            // والحسابات القديمة تكمل بقيم افتراضية آمنة.
+            // قواعد قديمة جدًا قد لا يكون فيها جدول المستخدمين أصلًا
+            // في fixture/نسخة جزئية — لا نكسر الترقية.
+            final ucols = await d.rawQuery('PRAGMA table_info(users)');
+            if (ucols.isNotEmpty) {
+              Future<void> addCol(String name, String def) async {
+                if (!ucols.any((c) => c['name'] == name)) {
+                  await d.execute('ALTER TABLE users ADD COLUMN $name $def');
+                }
+              }
+
+              await addCol('full_name', 'TEXT');
+              await addCol('salary', 'REAL NOT NULL DEFAULT 0');
+              await addCol('hire_date', 'INTEGER');
+              await addCol('archived', 'INTEGER NOT NULL DEFAULT 0');
+              await addCol('grace_minutes', 'INTEGER NOT NULL DEFAULT 10');
+              await addCol(
+                  'deduction_kind', "TEXT NOT NULL DEFAULT 'per_minute'");
+              await addCol('deduction_value', 'REAL NOT NULL DEFAULT 0');
+              await addCol('page_perms', 'TEXT');
+            }
+            // أرشفة الباقة (حذف ناعم): باقة لها اشتراكات منتهية
+            // تختفي من القائمة بدل حذف سجل عملائها.
+            final pcols = await d.rawQuery('PRAGMA table_info(packages)');
+            if (pcols.isNotEmpty &&
+                !pcols.any((c) => c['name'] == 'archived')) {
+              await d.execute(
+                  'ALTER TABLE packages ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+            }
+            for (final stmt in employeeSchema) {
+              await d.execute(stmt);
             }
           }
         },
@@ -184,6 +235,14 @@ class AppDb {
       active INTEGER NOT NULL DEFAULT 1,
       pin_hash TEXT,
       avatar TEXT,
+      full_name TEXT,
+      salary REAL NOT NULL DEFAULT 0,
+      hire_date INTEGER,
+      archived INTEGER NOT NULL DEFAULT 0,
+      grace_minutes INTEGER NOT NULL DEFAULT 10,
+      deduction_kind TEXT NOT NULL DEFAULT 'per_minute',
+      deduction_value REAL NOT NULL DEFAULT 0,
+      page_perms TEXT,
       created_at INTEGER NOT NULL)''',
     '''CREATE TABLE partitions(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -228,7 +287,8 @@ class AppDb {
       credit REAL NOT NULL DEFAULT 0,
       valid_days INTEGER,
       rules TEXT,
-      active INTEGER NOT NULL DEFAULT 1)''',
+      active INTEGER NOT NULL DEFAULT 1,
+      archived INTEGER NOT NULL DEFAULT 0)''',
     '''CREATE TABLE customer_packages(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       customer_id INTEGER NOT NULL REFERENCES customers(id),
@@ -441,5 +501,62 @@ class AppDb {
     '''CREATE INDEX idx_sessions_start ON sessions(start_ts)''',
     '''CREATE INDEX idx_invoices_created ON invoices(created_at)''',
     '''CREATE INDEX idx_audit_ts ON audit_log(ts)''',
+    ...employeeSchema,
+  ];
+
+  /// جداول نظام الموظفين (v1.3.7) — تُنشأ مع القاعدة الجديدة
+  /// وتُضاف بالترقية للقواعد الموجودة دون مسح أي بيانات.
+  static const employeeSchema = <String>[
+    '''CREATE TABLE IF NOT EXISTS employee_schedule(
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      weekday INTEGER NOT NULL,
+      start_min INTEGER NOT NULL,
+      end_min INTEGER NOT NULL,
+      PRIMARY KEY(user_id, weekday))''',
+    '''CREATE TABLE IF NOT EXISTS employee_leaves(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      day TEXT NOT NULL,
+      note TEXT,
+      created_by INTEGER,
+      created_at INTEGER NOT NULL,
+      UNIQUE(user_id, day))''',
+    '''CREATE TABLE IF NOT EXISTS attendance(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      day TEXT NOT NULL,
+      check_in INTEGER,
+      check_out INTEGER,
+      late_minutes INTEGER NOT NULL DEFAULT 0,
+      early_minutes INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'present',
+      UNIQUE(user_id, day))''',
+    '''CREATE TABLE IF NOT EXISTS deductions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      amount REAL NOT NULL,
+      reason TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'manual',
+      status TEXT NOT NULL DEFAULT 'approved',
+      day TEXT,
+      minutes INTEGER NOT NULL DEFAULT 0,
+      created_by INTEGER,
+      created_at INTEGER NOT NULL,
+      decided_by INTEGER,
+      decided_at INTEGER,
+      seen_by_employee INTEGER NOT NULL DEFAULT 0)''',
+    '''CREATE TABLE IF NOT EXISTS admin_notifications(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      user_id INTEGER,
+      title TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      deduction_id INTEGER REFERENCES deductions(id),
+      day TEXT,
+      created_at INTEGER NOT NULL,
+      seen INTEGER NOT NULL DEFAULT 0)''',
+    '''CREATE INDEX IF NOT EXISTS idx_attendance_day ON attendance(day)''',
+    '''CREATE INDEX IF NOT EXISTS idx_deductions_user ON deductions(user_id, status)''',
+    '''CREATE INDEX IF NOT EXISTS idx_admin_notif_seen ON admin_notifications(seen, created_at)''',
   ];
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/audit.dart';
+import 'data/settings.dart';
 import 'repos/customer_repo.dart';
 import 'repos/maintenance_repo.dart';
 import 'repos/partition_repo.dart';
@@ -8,6 +9,9 @@ import 'repos/product_repo.dart';
 import 'repos/session_repo.dart';
 import 'repos/shift_repo.dart';
 import 'services/auth_service.dart';
+
+/// هل اكتمل الإعداد الأول؟ (حذف قاعدة البيانات يرجّعه false)
+final setupDoneProvider = StateProvider<bool>((ref) => Settings.setupDone);
 
 /// المستخدم الحالي (null = غير مسجّل)
 final currentUserProvider = StateProvider<AuthUser?>((ref) => null);

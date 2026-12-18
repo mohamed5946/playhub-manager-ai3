@@ -10,6 +10,23 @@ class Tier {
   const Tier(this.name, this.level);
 }
 
+/// نتيجة حذف باقة (v1.3.7) — بلا تعديل schema وبلا مسح سجل أي عميل:
+/// deleted = لم تُبع أبدًا فحُذفت نهائيًا، archived = لها اشتراكات منتهية
+/// فقط فأُوقفت عن البيع (active=0) وبقيت لسجل العملاء،
+/// blocked = لها اشتراكات نشطة فلم يتغيّر شيء.
+enum PackageDeleteOutcome { deleted, archived, blocked }
+
+class PackageDeleteResult {
+  final PackageDeleteOutcome outcome;
+
+  /// عدد الاشتراكات النشطة وقت المحاولة (سبب الرفض عند blocked).
+  final int activeCount;
+
+  /// رسالة عربية جاهزة للعرض على المستخدم كما هي.
+  final String message;
+  const PackageDeleteResult(this.outcome, {required this.activeCount, required this.message});
+}
+
 class CustomerRepo {
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
@@ -144,7 +161,9 @@ class CustomerRepo {
 
   // ===== الباقات =====
   static Future<List<Map<String, Object?>>> packages({bool onlyActive = false}) =>
-      AppDb.db.query('packages', where: onlyActive ? 'active = 1' : null, orderBy: 'kind, name');
+      AppDb.db.query('packages',
+          where: onlyActive ? 'active = 1 AND archived = 0' : 'archived = 0',
+          orderBy: 'kind, name');
 
   static Future<int> createPackage({
     required String name,
@@ -165,6 +184,62 @@ class CustomerRepo {
 
   static Future<void> togglePackage(int id, bool active) =>
       AppDb.db.update('packages', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+
+  /// حذف باقة (v1.3.7): customer_packages.package_id مربوط بـ packages
+  /// بمفتاح خارجي، فالحذف النهائي مستحيل مع أي اشتراك قديم — ولا نمسح
+  /// سجل عميل أبدًا. لذلك: بلا اشتراكات أصلًا = حذف نهائي؛ اشتراكات
+  /// نشطة (متبقٍّ وغير منتهية) = رفض واضح بعددها ولا يتغيّر شيء؛
+  /// اشتراكات منتهية/مستهلكة فقط = إيقاف نهائي عن البيع (active=0)
+  /// حفاظًا على سجل العملاء، وتبقى ظاهرة باهتة ويمكن إعادة تفعيلها.
+  /// العدّ والتنفيذ في معاملة واحدة حتى لا يتغيّر العدد بينهما.
+  static Future<PackageDeleteResult> deletePackage(int id) async {
+    late Map<String, Object?> pkg;
+    late PackageDeleteResult result;
+    await AppDb.db.transaction((t) async {
+      final rows = await t.query('packages', where: 'id = ?', whereArgs: [id], limit: 1);
+      if (rows.isEmpty) throw Exception('الباقة غير موجودة');
+      pkg = rows.first;
+      Future<int> count(String sql, [List<Object?>? args]) async =>
+          toI((await t.rawQuery(sql, args ?? [id])).first['c']);
+      final active = await count(
+          "SELECT COUNT(*) c FROM customer_packages WHERE package_id = ? AND status = 'active' "
+          'AND (remaining_minutes > 0 OR remaining_credit > 0) '
+          'AND (expires_at IS NULL OR expires_at > ?)',
+          [id, _now()]);
+      if (active > 0) {
+        result = PackageDeleteResult(PackageDeleteOutcome.blocked,
+            activeCount: active,
+            message: 'لا يمكن حذف باقة «${pkg['name']}» — عدد الاشتراكات النشطة عليها: $active. '
+                'انتظر انتهاءها أو استهلاكها ثم احذفها، أو أوقفها عن البيع من زر الإيقاف.');
+        return;
+      }
+      final total = await count('SELECT COUNT(*) c FROM customer_packages WHERE package_id = ?');
+      if (total == 0) {
+        await t.delete('packages', where: 'id = ?', whereArgs: [id]);
+        result = PackageDeleteResult(PackageDeleteOutcome.deleted,
+            activeCount: 0, message: 'تم حذف باقة «${pkg['name']}» نهائيًا');
+      } else {
+        await t.update('packages', {'active': 0, 'archived': 1}, where: 'id = ?', whereArgs: [id]);
+        result = PackageDeleteResult(PackageDeleteOutcome.archived,
+            activeCount: 0,
+            message: 'تم حذف باقة «${pkg['name']}» من القائمة — اشتراكاتها السابقة المنتهية محفوظة في سجل العملاء');
+      }
+    });
+    final action = switch (result.outcome) {
+      PackageDeleteOutcome.deleted => 'حذف باقة نهائيًا',
+      PackageDeleteOutcome.archived => 'أرشفة باقة لها اشتراكات منتهية',
+      PackageDeleteOutcome.blocked => 'محاولة حذف باقة مرفوضة لاشتراكات نشطة',
+    };
+    await Audit.log(action,
+        entity: 'package:$id', before: pkg, after: {'active_subscriptions': result.activeCount});
+    final diagMsg = '$action: «${pkg['name']}» (نشطة: ${result.activeCount})';
+    if (result.outcome == PackageDeleteOutcome.blocked) {
+      await Diag.warn('packages', diagMsg);
+    } else {
+      await Diag.info('packages', diagMsg);
+    }
+    return result;
+  }
 
   /// بيع باقة لعميل: تُضاف ساعاتها/رصيدها، ويُسجَّل المبلغ نقدًا في الخزنة.
   static Future<void> sellPackage(int customerId, int packageId, int userId) async {

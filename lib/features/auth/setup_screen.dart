@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../app.dart';
+import '../../providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/audit.dart';

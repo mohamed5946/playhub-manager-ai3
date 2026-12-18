@@ -59,7 +59,7 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
               }
               return Wrap(spacing: 18, runSpacing: 18, children: [
                 for (int i = 0; i < s.data!.length; i++)
-                  Staggered(index: i, child: _PackageCard(pkg: s.data![i], canManage: Perm.managePackages(user.role), onSell: () => _sell(context, s.data![i]))),
+                  Staggered(index: i, child: _PackageCard(pkg: s.data![i], canManage: Perm.managePackages(user.role), onSell: () => _sell(context, s.data![i]), onDelete: () => _deletePackage(context, s.data![i]))),
               ]);
             },
           ),
@@ -146,6 +146,33 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
       await CustomerRepo.sellPackage(cid, pkg['id'] as int, ref.read(currentUserProvider)!.id);
       bump(ref);
       if (context.mounted) toast(context, 'تم بيع الباقة لـ ${customer?['name'] ?? ''} وتسجيل ${egp(toD(pkg['price']))} في الخزنة');
+    } catch (e) {
+      if (context.mounted) toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
+  /// حذف باقة بتأكيد يشرح النتيجة قبل التنفيذ (v1.3.7): بلا اشتراكات
+  /// حذف نهائي، اشتراكات نشطة رفض بعددها، منتهية فقط إيقاف عن البيع
+  /// حفاظًا على سجل العملاء. النتيجة أو سبب الرفض يظهر في toast.
+  Future<void> _deletePackage(BuildContext context, Map<String, Object?> pkg) async {
+    final ok = await confirmDialog(
+      context,
+      'حذف باقة «${pkg['name']}»؟',
+      'لو لم تُبع الباقة أبدًا ستُحذف نهائيًا ولا يمكن التراجع. '
+      'لو عليها اشتراكات نشطة متبقية سيُرفض الحذف ويظهر عددها. '
+      'ولو اشتراكاتها كلها منتهية ستُوقَف عن البيع وتبقى ظاهرة باهتة هنا '
+      'حفاظًا على سجل العملاء، ويمكن إعادة تفعيلها من زر التفعيل. '
+      'يُسجَّل الحذف في سجل التدقيق.',
+      ok: 'حذف الباقة',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      final r = await CustomerRepo.deletePackage(pkg['id'] as int);
+      bump(ref);
+      if (context.mounted) {
+        toast(context, r.message, error: r.outcome == PackageDeleteOutcome.blocked);
+      }
     } catch (e) {
       if (context.mounted) toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
     }
@@ -247,7 +274,8 @@ class _PackageCard extends ConsumerWidget {
   final Map<String, Object?> pkg;
   final bool canManage;
   final VoidCallback onSell;
-  const _PackageCard({required this.pkg, required this.canManage, required this.onSell});
+  final VoidCallback onDelete;
+  const _PackageCard({required this.pkg, required this.canManage, required this.onSell, required this.onDelete});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = toI(pkg['active']) == 1;
@@ -259,7 +287,12 @@ class _PackageCard extends ConsumerWidget {
           glow: C.violet,
           padding: const EdgeInsets.all(24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text('${pkg['name']}', style: T.h3, softWrap: true)), const SizedBox(width: 8), StatusPill(pkgKindLabel('${pkg['kind']}'), C.violet)]),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Text('${pkg['name']}', style: T.h3, softWrap: true)),
+              const SizedBox(width: SP.sm),
+              if (!active) ...[StatusPill('موقوفة', C.red), const SizedBox(width: SP.sm)],
+              StatusPill(pkgKindLabel('${pkg['kind']}'), C.violet),
+            ]),
             const SizedBox(height: 12),
             Text(egp(toD(pkg['price'])), style: T.num(30, color: C.cyan)),
             const SizedBox(height: 8),
@@ -271,11 +304,13 @@ class _PackageCard extends ConsumerWidget {
             Row(children: [
               Expanded(child: PHButton('بيع لعميل', icon: Icons.sell_rounded, expand: true, onTap: active ? onSell : null)),
               if (canManage) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: SP.sm),
                 IconBtn(active ? Icons.visibility_off_rounded : Icons.visibility_rounded, tooltip: active ? 'إيقاف' : 'تفعيل', onTap: () async {
                   await CustomerRepo.togglePackage(pkg['id'] as int, !active);
                   bump(ref);
                 }),
+                const SizedBox(width: SP.sm),
+                IconBtn(Icons.delete_rounded, tooltip: 'حذف الباقة', color: C.red, onTap: onDelete),
               ],
             ]),
           ]),

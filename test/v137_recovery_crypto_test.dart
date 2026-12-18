@@ -168,7 +168,7 @@ void main() {
       await old.close();
 
       await AppDb.open(oldPath);
-      expect(AppDb.schemaVersion, 10);
+      expect(AppDb.schemaVersion, 11);
       final tables = await AppDb.db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='owner_password_recovery'",
       );

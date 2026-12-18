@@ -11,6 +11,7 @@ import '../../core/widgets.dart';
 import '../../data/audit.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
+import '../../repos/employee_repo.dart';
 import '../../repos/shift_repo.dart';
 import '../../services/backup_service.dart';
 import '../../services/update_service.dart';
@@ -23,6 +24,8 @@ import '../customers/customers_screen.dart';
 import '../customers/loyalty_screen.dart';
 import '../customers/packages_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../database/database_screen.dart';
+import '../employees/employees_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../invoices/invoices_screen.dart';
 import '../maintenance/maintenance_screen.dart';
@@ -71,12 +74,14 @@ final List<(String, List<NavItem>)> kNav = [
   ('الإدارة', [
     NavItem('inventory', 'المنتجات والمخزون', Icons.inventory_2_rounded, _all, () => const InventoryScreen()),
     NavItem('maintenance', 'الصيانة', Icons.build_circle_rounded, _all, () => const MaintenanceScreen()),
+    NavItem('employees', 'الموظفون والحضور', Icons.badge_rounded, Perm.employees, () => const EmployeesScreen()),
   ]),
   ('النظام', [
     NavItem('backup', 'النسخ الاحتياطي', Icons.cloud_sync_rounded, Perm.backup, () => const BackupScreen()),
     NavItem('display', 'شاشة العميل', Icons.connected_tv_rounded, _all, () => const CustomerDisplayScreen()),
     NavItem('updates', 'التحديثات', Icons.system_update_rounded, _all, () => const UpdatesScreen()),
     NavItem('about', 'عن التطبيق', Icons.info_rounded, _all, () => const AboutScreen()),
+    NavItem('database', 'قاعدة البيانات', Icons.storage_rounded, Perm.employees, () => const DatabaseScreen()),
     NavItem('settings', 'الإعدادات', Icons.tune_rounded, Perm.openSettings, () => const SettingsScreen()),
   ]),
 ];
@@ -85,7 +90,19 @@ Iterable<NavItem> get _flat => kNav.expand((g) => g.$2);
 
 /// التنقل مع بوابة الإعدادات
 Future<void> navigate(BuildContext context, WidgetRef ref, String id) async {
-  final role = ref.read(currentUserProvider)?.role ?? Role.cashier;
+  final me = ref.read(currentUserProvider);
+  final role = me?.role ?? Role.cashier;
+  // صلاحيات الصفحات لكل موظف (v1.3.7): المسموح له فقط يتنقل إليه.
+  NavItem? target;
+  for (final n in _flat) {
+    if (n.id == id) target = n;
+  }
+  if (target != null &&
+      !canViewPage(role, me?.pagePerms, id, target.visible)) {
+    await Audit.log('محاولة وصول مرفوضة لصفحة', entity: id);
+    if (context.mounted) toast(context, 'هذه الصفحة ليست ضمن صلاحياتك', error: true);
+    return;
+  }
   if (id == 'settings') {
     if (!Perm.openSettings(role)) {
       await Audit.log('محاولة وصول مرفوضة للإعدادات', entity: 'settings');
@@ -118,6 +135,32 @@ class _AppShellState extends ConsumerState<AppShell> {
     onIslandToastTap = (ctx) => showNotificationsDialog(ctx);
     HardwareKeyboard.instance.addHandler(_onKey);
     _watch = Timer.periodic(const Duration(seconds: 20), (_) => _idleCheck());
+    // نظام الموظفين (v1.3.7): حضور تلقائي عند فتح البرنامج بحساب
+    // الموظف، وعرض أي خصم معتمد لم يره بعد. دخول الأدمن يفحص
+    // غياب الأيام الفاتت وينبّه بتنبيهات الموظفين الجديدة.
+    Future.delayed(const Duration(milliseconds: 800), () async {
+      final u = ref.read(currentUserProvider);
+      if (u == null || !mounted) return;
+      try {
+        if (u.role == Role.admin) {
+          await EmployeeRepo.scanAbsences();
+          final unseen = await EmployeeRepo.unseenNotificationsCount();
+          if (unseen > 0 && mounted) {
+            toast(context,
+                'عندك $unseen تنبيه موظفين جديد — افتح صفحة الموظفون والحضور');
+          }
+        } else {
+          await EmployeeRepo.checkIn(u.id);
+          if (mounted) bump(ref);
+          final unseen = await EmployeeRepo.unseenDeductions(u.id);
+          if (unseen.isNotEmpty && mounted) {
+            await _showDeductions(unseen);
+          }
+        }
+      } catch (e) {
+        Diag.warn('attendance', 'check-in flow: $e');
+      }
+    });
     // فحص تحديث صامت مرة عند الفتح: تنبيه فقط إن وُجد إصدار مستقر أحدث،
     // والتنزيل/التثبيت من صفحة التحديثات بعد تحقق البصمة. فشل الشبكة صامت.
     Future.delayed(const Duration(seconds: 6), () async {
@@ -177,13 +220,53 @@ class _AppShellState extends ConsumerState<AppShell> {
     final lock = Settings.getI('applock_minutes');
     if (lock > 0 && idle.inMinutes >= lock) {
       Audit.log('قفل تلقائي للتطبيق');
+      final u = ref.read(currentUserProvider);
+      if (u != null) EmployeeRepo.checkOut(u.id);
       ref.read(settingsUnlockedProvider.notifier).state = false;
       ref.read(pageProvider.notifier).state = 'dashboard';
       ref.read(currentUserProvider.notifier).state = null;
     }
   }
 
+  /// شاشة الخصم للموظف أول ما يفتح: القيمة والسبب والتاريخ،
+  /// وزرار «فهمت» يقفلها ولا تظهر تاني.
+  Future<void> _showDeductions(List<Map<String, Object?>> deductions) async {
+    await showGlassDialog<void>(
+      context,
+      builder: (c) => DialogShell(
+        title: 'تم تطبيق خصم',
+        width: 460,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final d in deductions) ...[
+            Text('خصم بقيمة ${egp(toD(d['amount']))}',
+                style: T.h3.copyWith(color: C.danger)),
+            const SizedBox(height: SP.sm),
+            Text('السبب: ${d['reason']}', style: T.body),
+            if (d['day'] != null)
+              Text('التاريخ: ${fmtIsoDay('${d['day']}')}', style: T.small),
+            const SizedBox(height: SP.lg),
+          ],
+        ]),
+        actions: [
+          PHButton('فهمت', icon: Icons.check_rounded,
+              onTap: () => Navigator.pop(c)),
+        ],
+      ),
+    );
+    await EmployeeRepo.markDeductionsSeen(
+        [for (final d in deductions) toI(d['id'])]);
+  }
+
   Future<void> _logout() async {
+    // انصراف الموظف يتسجل عند الخروج، والمشي بدري ينبّه الأدمن.
+    final u = ref.read(currentUserProvider);
+    if (u != null) {
+      try {
+        await EmployeeRepo.checkOut(u.id);
+      } catch (e) {
+        Diag.warn('attendance', 'check-out: $e');
+      }
+    }
     await Audit.log('تسجيل خروج');
     ref.read(settingsUnlockedProvider.notifier).state = false;
     ref.read(pageProvider.notifier).state = 'dashboard';
@@ -211,7 +294,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
 
     final item = _flat.firstWhere((n) => n.id == page, orElse: () => _flat.first);
-    final allowed = item.visible(user.role);
+    final allowed = canViewPage(user.role, user.pagePerms, item.id, item.visible);
     final shortcuts = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.f1): () => navigate(context, ref, 'dashboard'),
       const SingleActivator(LogicalKeyboardKey.f2): () => navigate(context, ref, 'stations'),
@@ -395,7 +478,7 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                 controller: _scroll,
                 slivers: [
                   for (final g in kNav)
-                    if (g.$2.any((n) => n.id != 'settings' && n.visible(user.role))) ...[
+                    if (g.$2.any((n) => n.id != 'settings' && canViewPage(user.role, user.pagePerms, n.id, n.visible))) ...[
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: _SectionHeaderDelegate(g.$1),
@@ -404,7 +487,7 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         sliver: SliverList.list(children: [
                           for (final n in g.$2)
-                            if (n.id != 'settings' && n.visible(user.role))
+                            if (n.id != 'settings' && canViewPage(user.role, user.pagePerms, n.id, n.visible))
                               Staggered(
                                 index: stagger++,
                                 from: const Offset(16, 0),
@@ -422,7 +505,7 @@ class _SidebarState extends ConsumerState<_Sidebar> {
               ),
             ),
           ),
-          if (settings.visible(user.role))
+          if (canViewPage(user.role, user.pagePerms, settings.id, settings.visible))
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
               child: _NavTile(

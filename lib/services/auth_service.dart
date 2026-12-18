@@ -18,13 +18,28 @@ class AuthUser {
   final String role;
   final bool mustChange;
   final String? avatar;
+
+  /// صلاحيات الصفحات المضبوطة لهذا الموظف (v1.3.7) — null يعني
+  /// لم تُضبط بعد فيكمل بصلاحيات دوره، وقائمة تعني المفعّل فقط.
+  final List<String>? pagePerms;
   const AuthUser(this.id, this.username, this.role, this.mustChange,
-      [this.avatar]);
+      [this.avatar, this.pagePerms]);
 
   AuthUser copyWith(
           {bool? mustChange, String? avatar, bool clearAvatar = false}) =>
       AuthUser(id, username, role, mustChange ?? this.mustChange,
-          clearAvatar ? null : (avatar ?? this.avatar));
+          clearAvatar ? null : (avatar ?? this.avatar), pagePerms);
+
+  /// فك صلاحيات الصفحات المحفوظة JSON — أي قيمة تالفة تعني null
+  /// (صلاحيات الدور) بدل قفل الموظف بره البرنامج.
+  static List<String>? parsePagePerms(Object? raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final v = jsonDecode(raw);
+      if (v is List) return [for (final e in v) '$e'];
+    } catch (_) {}
+    return null;
+  }
 }
 
 enum LoginStatus { ok, badCredentials, badUsername, badPassword, inactive, noPin }
@@ -107,7 +122,8 @@ class AuthService {
     return LoginResult(
       LoginStatus.ok,
       AuthUser(u['id'] as int, u['username'] as String, u['role'] as String,
-          (u['must_change'] as int) == 1, u['avatar'] as String?),
+          (u['must_change'] as int) == 1, u['avatar'] as String?,
+          AuthUser.parsePagePerms(u['page_perms'])),
     );
   }
 
@@ -137,7 +153,8 @@ class AuthService {
     return LoginResult(
       LoginStatus.ok,
       AuthUser(u['id'] as int, u['username'] as String, u['role'] as String,
-          (u['must_change'] as int) == 1, u['avatar'] as String?),
+          (u['must_change'] as int) == 1, u['avatar'] as String?,
+          AuthUser.parsePagePerms(u['page_perms'])),
     );
   }
 
@@ -221,7 +238,8 @@ class AuthService {
     return LoginResult(
       LoginStatus.ok,
       AuthUser(u['id'] as int, u['username'] as String, u['role'] as String,
-          (u['must_change'] as int) == 1, u['avatar'] as String?),
+          (u['must_change'] as int) == 1, u['avatar'] as String?,
+          AuthUser.parsePagePerms(u['page_perms'])),
     );
   }
 
@@ -232,7 +250,13 @@ class AuthService {
   }
 
   static Future<int> createUser(String username, String password, String role,
-      {bool mustChange = true}) async {
+      {bool mustChange = true,
+      String? fullName,
+      double salary = 0,
+      int? hireDate,
+      int graceMinutes = 10,
+      String deductionKind = 'per_minute',
+      double deductionValue = 0}) async {
     final id = await AppDb.db.insert('users', {
       'username': username.trim(),
       'password_hash': await PasswordService.hash(password),
@@ -240,6 +264,12 @@ class AuthService {
       'role': role,
       'must_change': mustChange ? 1 : 0,
       'active': 1,
+      'full_name': fullName,
+      'salary': salary,
+      'hire_date': hireDate,
+      'grace_minutes': graceMinutes,
+      'deduction_kind': deductionKind,
+      'deduction_value': deductionValue,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
     await Audit.log('إنشاء حساب',

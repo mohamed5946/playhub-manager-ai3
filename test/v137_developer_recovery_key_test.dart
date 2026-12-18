@@ -343,7 +343,7 @@ void main() {
       await old.close();
 
       await AppDb.open(oldPath);
-      expect(AppDb.schemaVersion, 10);
+      expect(AppDb.schemaVersion, 11);
       expect(await RecoveryCryptoService.legacyCiphertext(), 'PHR1.old-copy');
       final cols =
           await AppDb.db.rawQuery('PRAGMA table_info(owner_password_recovery)');
