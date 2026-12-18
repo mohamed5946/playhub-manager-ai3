@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 import 'app.dart';
+import 'core/theme.dart' show kAppTitle;
 import 'data/audit.dart';
 import 'data/database.dart';
 import 'data/settings.dart';
@@ -18,6 +19,9 @@ Future<void> main() async {
   if (Platform.isWindows) {
     try {
       await windowManager.ensureInitialized();
+      // عنوان النافذة باسم البرنامج لا باسم الملف التنفيذي (v1.3.7) —
+      // لا يوجد windows runner في هذا الفرع، فالعنوان يُضبط من هنا.
+      await windowManager.setTitle(kAppTitle);
     } catch (_) {}
   }
 

@@ -113,7 +113,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final titles = ['كلمة مرور المالك', 'عدد الأجهزة', 'بيانات المحل', 'أكواد استعادة كلمة المرور'];
     final subs = [
       'هذه الكلمة هي مفتاح الإعدادات: المنتجات والأسعار والأجهزة. لن تُعرض مرة أخرى.',
-      'كل Partition = غرفة بها جهاز PlayStation واحد. تقدر تضيف المزيد في أي وقت من الإعدادات.',
+      'كل غرفة بها جهاز PlayStation واحد. تقدر تضيف المزيد في أي وقت من الإعدادات.',
       'اسم المحل يظهر على الفواتير، وسعر الساعة هو السعر الفردي الأساسي.',
       'لو نسيت كلمة مرور المالك، هذان الكودان هما طريق الاستعادة الوحيد من داخل البرنامج — احفظهما الآن.',
     ];
@@ -196,7 +196,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ]);
       case 1:
         return Column(children: [
-          Text('بكم Partition يبدأ المحل؟', style: T.bodyDim),
+          Text('بكم غرفة يبدأ المحل؟', style: T.bodyDim),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconBtn(Icons.remove_rounded, onTap: _count > 1 ? () => setState(() => _count--) : null),

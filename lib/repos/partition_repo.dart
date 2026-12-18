@@ -1,3 +1,4 @@
+import '../core/format.dart';
 import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
@@ -31,7 +32,7 @@ class PartitionRepo {
     final b = AppDb.db.batch();
     for (var i = 1; i <= count; i++) {
       b.insert('partitions', {
-        'name': 'Partition $i',
+        'name': '$kLabelRoom $i',
         'device_type': 'PS4',
         'room_class': 'normal',
         'status': 'available',
@@ -40,7 +41,7 @@ class PartitionRepo {
       });
     }
     await b.commit(noResult: true);
-    await Audit.log('إنشاء الـ Partitions الابتدائية', entity: 'partitions', after: {'count': count});
+    await Audit.log('إنشاء الغرف الابتدائية', entity: 'partitions', after: {'count': count});
   }
 
   static Future<int> create({
@@ -64,7 +65,7 @@ class PartitionRepo {
       'sort_order': n,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
-    await Audit.log('إضافة Partition', entity: 'partition:$id', after: {
+    await Audit.log('إضافة غرفة', entity: 'partition:$id', after: {
       'name': name,
       'type': deviceType,
       'hourly': hourly,
@@ -76,7 +77,7 @@ class PartitionRepo {
   static Future<void> update(int id, Map<String, Object?> values) async {
     final before = await byId(id);
     await AppDb.db.update('partitions', values, where: 'id = ?', whereArgs: [id]);
-    await Audit.log('تعديل Partition', entity: 'partition:$id', before: before, after: values);
+    await Audit.log('تعديل غرفة', entity: 'partition:$id', before: before, after: values);
   }
 
   static Future<bool> hasOpenSession(int id) async {
@@ -102,17 +103,17 @@ class PartitionRepo {
   /// نتيجة الحذف: 'deleted' أو 'archived'. يمنع الحذف إن كان عليها جلسة نشطة.
   static Future<String> deleteOrArchive(int id) async {
     if (await hasOpenSession(id)) {
-      throw Exception('لا يمكن حذف Partition عليه جلسة نشطة — أنهِ الجلسة وسوِّ فاتورتها أولًا');
+      throw Exception('لا يمكن حذف غرفة عليها جلسة نشطة — أنهِ الجلسة وسوِّ فاتورتها أولًا');
     }
     final p = await byId(id);
     if (await hasHistory(id)) {
       await AppDb.db.update('partitions', {'archived': 1, 'status': 'disabled'}, where: 'id = ?', whereArgs: [id]);
-      await Audit.log('أرشفة Partition', entity: 'partition:$id', before: p);
+      await Audit.log('أرشفة غرفة', entity: 'partition:$id', before: p);
       return 'archived';
     }
     await AppDb.db.delete('controllers', where: 'partition_id = ?', whereArgs: [id]);
     await AppDb.db.delete('partitions', where: 'id = ?', whereArgs: [id]);
-    await Audit.log('حذف Partition نهائيًا', entity: 'partition:$id', before: p);
+    await Audit.log('حذف غرفة نهائيًا', entity: 'partition:$id', before: p);
     return 'deleted';
   }
 }

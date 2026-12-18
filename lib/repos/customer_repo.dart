@@ -14,16 +14,22 @@ class CustomerRepo {
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
   static Tier tierOf(int points) {
-    if (points >= Settings.getI('tier_vip')) return const Tier('VIP', 3);
+    if (points >= Settings.getI('tier_vip')) return const Tier(kLabelVip, 3);
     if (points >= Settings.getI('tier_gold')) return const Tier('ذهبي', 2);
     if (points >= Settings.getI('tier_silver')) return const Tier('فضي', 1);
     return const Tier('برونزي', 0);
   }
 
+  /// العملاء الظاهرون فقط — المؤرشف (محذوف ناعمًا) لا يظهر في أي قائمة/اختيار.
   static Future<List<Map<String, Object?>>> all({String? q}) {
-    if (q == null || q.trim().isEmpty) return AppDb.db.query('customers', orderBy: 'name');
+    if (q == null || q.trim().isEmpty) {
+      return AppDb.db.query('customers', where: 'archived = 0', orderBy: 'name');
+    }
     final like = '%${q.trim()}%';
-    return AppDb.db.query('customers', where: 'name LIKE ? OR phone LIKE ?', whereArgs: [like, like], orderBy: 'name');
+    return AppDb.db.query('customers',
+        where: 'archived = 0 AND (name LIKE ? OR phone LIKE ?)',
+        whereArgs: [like, like],
+        orderBy: 'name');
   }
 
   static Future<Map<String, Object?>?> byId(int id) async {
@@ -37,9 +43,61 @@ class CustomerRepo {
         'created_at': _now(),
       });
 
-  static Future<void> update(int id, String name, String? phone) => AppDb.db.update(
-      'customers', {'name': name.trim(), 'phone': (phone ?? '').trim().isEmpty ? null : phone!.trim()},
-      where: 'id = ?', whereArgs: [id]);
+  static Future<void> update(int id, String name, String? phone) async {
+    final before = await byId(id);
+    final values = {
+      'name': name.trim(),
+      'phone': (phone ?? '').trim().isEmpty ? null : phone!.trim(),
+    };
+    await AppDb.db.update('customers', values, where: 'id = ?', whereArgs: [id]);
+    await Audit.log('تعديل عميل', entity: 'customer:$id', before: before, after: values);
+  }
+
+  /// حذف عميل (v1.3.7) بنمط حذف الـ Partition/المنتج: من له سجل
+  /// (جلسات/فواتير/حركات رصيد/باقات/بطولات أو نقاط/إنفاق) يُؤرشَف
+  /// (يختفي من القوائم ويبقى سجله للتقارير)، ومن لم يُستخدم يُحذف نهائيًا.
+  /// ممنوع أصلًا إن عليه جلسة مفتوحة أو رصيد موجب أو باقة نشطة متبقية —
+  /// دي فلوس/حق للعميل لازم تتسوّى الأول. النتيجة: 'deleted' أو 'archived'.
+  static Future<String> deleteOrArchive(int id) async {
+    final c = await byId(id);
+    if (c == null) throw Exception('العميل غير موجود');
+    Future<int> count(String sql) async =>
+        toI((await AppDb.db.rawQuery(sql, [id])).first['c']);
+    if (await count(
+            "SELECT COUNT(*) c FROM sessions WHERE customer_id = ? AND status IN ('active','paused','ended')") >
+        0) {
+      throw Exception('لا يمكن حذف عميل عليه جلسة مفتوحة — أنهِ الجلسة وسوِّ فاتورتها أولًا');
+    }
+    if (toD(c['balance']) > 0) {
+      throw Exception('للعميل رصيد ${egp(toD(c['balance']))} — سوِّ الرصيد (تسوية رصيد) قبل الحذف');
+    }
+    if (await count(
+            "SELECT COUNT(*) c FROM customer_packages WHERE customer_id = ? AND status = 'active' "
+            'AND (remaining_minutes > 0 OR remaining_credit > 0) '
+            'AND (expires_at IS NULL OR expires_at > ${DateTime.now().millisecondsSinceEpoch})') >
+        0) {
+      throw Exception('للعميل باقة نشطة متبقية — استهلكها أو انتظر انتهاءها قبل الحذف');
+    }
+    var history = toI(c['loyalty_points']) > 0 ||
+        toD(c['total_spent']) > 0 ||
+        toI(c['total_minutes']) > 0;
+    if (!history) {
+      for (final t in ['sessions', 'invoices', 'balance_tx', 'customer_packages', 'tournament_players']) {
+        if (await count('SELECT COUNT(*) c FROM $t WHERE customer_id = ?') > 0) {
+          history = true;
+          break;
+        }
+      }
+    }
+    if (history) {
+      await AppDb.db.update('customers', {'archived': 1}, where: 'id = ?', whereArgs: [id]);
+      await Audit.log('أرشفة عميل', entity: 'customer:$id', before: c);
+      return 'archived';
+    }
+    await AppDb.db.delete('customers', where: 'id = ?', whereArgs: [id]);
+    await Audit.log('حذف عميل نهائيًا', entity: 'customer:$id', before: c);
+    return 'deleted';
+  }
 
   static Future<List<Map<String, Object?>>> sessionsOf(int id) => AppDb.db.rawQuery('''
       SELECT s.*, p.name AS partition_name FROM sessions s JOIN partitions p ON p.id = s.partition_id
@@ -147,6 +205,7 @@ class CustomerRepo {
   static Future<List<Map<String, Object?>>> allCustomerPackages() => AppDb.db.rawQuery('''
       SELECT cp.*, p.name AS package_name, c.name AS customer_name FROM customer_packages cp
       JOIN packages p ON p.id = cp.package_id JOIN customers c ON c.id = cp.customer_id
+      WHERE c.archived = 0
       ORDER BY cp.created_at DESC LIMIT 200''');
 
   // ===== الولاء =====

@@ -7,6 +7,7 @@ import 'features/auth/change_password_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/setup_screen.dart';
 import 'features/shell/app_shell.dart';
+import 'features/splash/splash_screen.dart';
 import 'providers.dart';
 
 /// هل اكتمل الإعداد الأول؟
@@ -19,7 +20,7 @@ class PlayHubApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(auditUserSyncProvider);
     return MaterialApp(
-      title: 'PlayHub Manager',
+      title: kAppTitle,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: const Locale('ar', 'EG'),
@@ -36,11 +37,22 @@ class PlayHubApp extends ConsumerWidget {
 }
 
 /// بوابة الدخول: إعداد أول ← تسجيل دخول ← تغيير إجباري ← النظام.
-class Gate extends ConsumerWidget {
+class Gate extends ConsumerStatefulWidget {
   const Gate({super.key});
+  @override
+  ConsumerState<Gate> createState() => _GateState();
+}
+
+class _GateState extends ConsumerState<Gate> {
+  bool _splashDone = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    if (!_splashDone) {
+      return SplashScreen(onDone: () {
+        if (mounted) setState(() => _splashDone = true);
+      });
+    }
     final setupDone = ref.watch(setupDoneProvider);
     final user = ref.watch(currentUserProvider);
 

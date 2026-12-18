@@ -33,15 +33,25 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             future: CustomerRepo.all(q: _q),
             builder: (c, s) {
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
+              final searching = _q.trim().isNotEmpty;
               return SingleChildScrollView(
                 child: PHTable(
-                  flex: const [2, 1.4, 1.2, 1.2, 1.2, 1.2, .8],
+                  // عمود الاسم أوسع، والاسم الطويل يلفّ على سطرين بدل ما يتقص بنقط.
+                  flex: const [2.6, 1.4, 1.2, 1.2, 1.2, 1.2, .8],
                   headers: const ['الاسم', 'الهاتف', 'المستوى', 'النقاط', 'الرصيد', 'الإنفاق', ''],
+                  emptyTitle: searching ? 'لا نتائج للبحث' : 'لا يوجد عملاء بعد',
+                  emptyHint: searching
+                      ? 'جرّب اسمًا أو رقم هاتف آخر، أو أضف العميل جديدًا'
+                      : 'أضف أول عميل عشان تتابع رصيده وباقاته ونقاط ولائه وسجل جلساته',
+                  emptyActionLabel: 'عميل جديد',
+                  onEmptyAction: () => editCustomer(context, ref, null),
+                  // الضغط على صف العميل كله يفتح ملفه (مش السهم بس).
+                  onRowTap: (i) => showCustomer(context, ref, toI(s.data![i]['id'])),
                   rows: [
                     for (final r in s.data!)
                       [
-                        Text('${r['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700)),
-                        Text('${r['phone'] ?? '-'}', style: T.small.copyWith(color: C.text)),
+                        Text('${r['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700), softWrap: true),
+                        Text('${r['phone'] ?? '-'}', style: T.small.copyWith(color: C.text), softWrap: true),
                         Builder(builder: (_) {
                           final t = CustomerRepo.tierOf(toI(r['loyalty_points']));
                           return StatusPill(t.name, tierColor(t.level), icon: Icons.workspace_premium_rounded);
@@ -92,8 +102,8 @@ Future<void> editCustomer(BuildContext context, WidgetRef ref, Map<String, Objec
       ],
     )),
   );
-  name.dispose();
-  phone.dispose();
+  // dispose بعد أنيميشن القفل، وإلا الحقل المركّز يرمي used-after-dispose.
+  Future.delayed(const Duration(milliseconds: 400), () { name.dispose(); phone.dispose(); });
 }
 
 Future<void> showCustomer(BuildContext context, WidgetRef ref, int id) async {
@@ -109,12 +119,12 @@ Future<void> showCustomer(BuildContext context, WidgetRef ref, int id) async {
     context,
     builder: (d) => DialogShell(
       title: '${c['name']}',
-      subtitle: '${c['phone'] ?? 'بدون هاتف'} · عميل منذ ${fmtDate(toI(c['created_at']))}',
+      subtitle: '${c['phone'] ?? 'بدون هاتف'} · مستوى ${tier.name} · عميل منذ ${fmtDate(toI(c['created_at']))}',
       width: 700,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 12, runSpacing: 12, children: [
           _mini('الرصيد', egp(toD(c['balance'])), C.cyan),
-          _mini('نقاط الولاء', num0(toI(c['loyalty_points'])), tierColor(tier.level)),
+          _mini('نقاط الولاء (${tier.name})', num0(toI(c['loyalty_points'])), tierColor(tier.level)),
           _mini('ساعات اللعب', fmtMinutes(toI(c['total_minutes'])), C.green),
           _mini('إجمالي الإنفاق', egp(toD(c['total_spent'])), C.violet),
         ]),
@@ -141,10 +151,45 @@ Future<void> showCustomer(BuildContext context, WidgetRef ref, int id) async {
             Navigator.pop(d);
             await _adjust(context, ref, c);
           }),
+        if (Perm.isManager(user.role))
+          // «حذف» قصيرة عشان صف أزرار الملف ما يفيضش عن عرض النافذة؛
+          // التأكيد اللي بعدها عنوانه وزرّه «حذف العميل» كاملين.
+          PHButton('حذف', icon: Icons.delete_rounded, kind: BtnKind.danger, onTap: () async {
+            Navigator.pop(d);
+            await _deleteCustomer(context, ref, c);
+          }),
         PHButton('إغلاق', onTap: () => Navigator.pop(d)),
       ],
     ),
   );
+}
+
+/// حذف عميل بتأكيد واضح (v1.3.7): النص يقول ما سيحدث فعلًا —
+/// له سجل = أرشفة (يختفي ويبقى سجله للتقارير)، بلا سجل = حذف نهائي.
+/// الرصيد الموجب/الباقة النشطة/الجلسة المفتوحة تمنع الحذف برسالة صريحة.
+Future<void> _deleteCustomer(BuildContext context, WidgetRef ref, Map<String, Object?> c) async {
+  final pts = toI(c['loyalty_points']);
+  final ok = await confirmDialog(
+    context,
+    'حذف العميل «${c['name']}»؟',
+    'سيختفي العميل من كل القوائم فورًا ولا يمكن التراجع من البرنامج. '
+    'لو له جلسات أو فواتير أو حركات سابقة سيُؤرشَف بدل الحذف النهائي حفاظًا على التقارير، '
+    'ولو لم يُستخدم أبدًا سيُحذف نهائيًا.'
+    '${pts > 0 ? ' نقاط ولائه الحالية ${num0(pts)} نقطة ستضيع مع الحذف.' : ''} '
+    'لو له رصيد أو باقة نشطة أو جلسة مفتوحة سيُرفض الحذف حتى تُسوّى. يُسجَّل الحذف في سجل التدقيق.',
+    ok: 'حذف العميل',
+    danger: true,
+  );
+  if (!ok || !context.mounted) return;
+  try {
+    final r = await CustomerRepo.deleteOrArchive(toI(c['id']));
+    bump(ref);
+    if (context.mounted) {
+      toast(context, r == 'archived' ? 'تمت أرشفة العميل «${c['name']}» — سجله محفوظ للتقارير' : 'تم حذف العميل «${c['name']}» نهائيًا');
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
+  }
 }
 
 Widget _mini(String l, String v, Color c) => Container(
@@ -187,6 +232,5 @@ Future<void> _adjust(BuildContext context, WidgetRef ref, Map<String, Object?> c
       ],
     )),
   );
-  amount.dispose();
-  note.dispose();
+  Future.delayed(const Duration(milliseconds: 400), () { amount.dispose(); note.dispose(); });
 }

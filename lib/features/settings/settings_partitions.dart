@@ -27,9 +27,9 @@ class PartitionsTab extends ConsumerWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text('$active Partition = $active ${active == 1 ? 'جهاز' : 'أجهزة'} (علاقة 1:1) — هذا العدد هو مرجع النظام الوحيد لعدد الأجهزة', style: T.bodyDim),
+              child: Text('$active ${active == 1 ? 'غرفة' : 'غرف'} = $active ${active == 1 ? 'جهاز' : 'أجهزة'} (علاقة 1:1) — هذا العدد هو مرجع النظام الوحيد لعدد الأجهزة', style: T.bodyDim),
             ),
-            PHButton('Partition جديد', icon: Icons.add_rounded, onTap: () => _edit(context, ref, null)),
+            PHButton('غرفة جديدة', icon: Icons.add_rounded, onTap: () => _edit(context, ref, null)),
           ]),
           const SizedBox(height: 16),
           PHTable(
@@ -41,7 +41,7 @@ class PartitionsTab extends ConsumerWidget {
                   Text('${p['name']}${toI(p['archived']) == 1 ? '  (مؤرشف)' : ''}', style: T.body.copyWith(fontWeight: FontWeight.w700, color: toI(p['archived']) == 1 ? C.text3 : C.text)),
                   Text('${p['device_type']}${p['device_model'] != null && '${p['device_model']}'.isNotEmpty ? ' ${p['device_model']}' : ''}', style: T.small.copyWith(color: C.text)),
                   Text(p['hourly_price'] == null ? 'الأساسي (${egp(Settings.getD('base_hourly'))})' : egp(toD(p['hourly_price'])), style: T.small.copyWith(color: C.text)),
-                  Text(p['room_class'] == 'vip' ? 'VIP' : 'عادية', style: T.small),
+                  Text(p['room_class'] == 'vip' ? kLabelVipF : 'عادية', style: T.small),
                   Builder(builder: (_) {
                     final st = toI(p['archived']) == 1 ? const PartitionState('x', 'مؤرشف', C.text3, Icons.archive_rounded) : PartitionState.of(p, byPart[p['id'] as int]);
                     return StatusPill(st.label, st.color);
@@ -87,7 +87,7 @@ class PartitionsTab extends ConsumerWidget {
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Map<String, Object?>? p) async {
     final nextN = await PartitionRepo.nextNumber();
-    final name = TextEditingController(text: p == null ? 'Partition $nextN' : '${p['name']}');
+    final name = TextEditingController(text: p == null ? '$kLabelRoom $nextN' : '${p['name']}');
     final model = TextEditingController(text: '${p?['device_model'] ?? ''}');
     final price = TextEditingController(text: p?['hourly_price'] == null ? '' : num2(toD(p!['hourly_price'])));
     final notes = TextEditingController(text: '${p?['notes'] ?? ''}');
@@ -99,11 +99,11 @@ class PartitionsTab extends ConsumerWidget {
     await showGlassDialog<void>(
       context,
       builder: (c) => StatefulBuilder(builder: (c, set) => DialogShell(
-        title: p == null ? 'إضافة Partition جديد' : 'تعديل ${p['name']}',
+        title: p == null ? 'إضافة غرفة جديدة' : 'تعديل ${p['name']}',
         subtitle: p == null ? 'غرفة جديدة بجهاز جديد — تظهر فورًا في كل الشاشات دون إعادة تشغيل' : null,
         width: 560,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PHField(controller: name, label: 'رقم / اسم الـ Partition (اسم الغرفة)', autofocus: true),
+          PHField(controller: name, label: 'رقم / اسم الغرفة', autofocus: true),
           const SizedBox(height: 14),
           Text('نوع الجهاز', style: T.label),
           const SizedBox(height: 8),
@@ -119,7 +119,7 @@ class PartitionsTab extends ConsumerWidget {
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             ChoiceChipX('عادية', selected: cls == 'normal', onTap: () => set(() => cls = 'normal')),
-            ChoiceChipX('VIP', selected: cls == 'vip', onTap: () => set(() => cls = 'vip')),
+            ChoiceChipX(kLabelVipF, selected: cls == 'vip', onTap: () => set(() => cls = 'vip')),
           ]),
           if (p == null) ...[
             const SizedBox(height: 14),
@@ -138,7 +138,7 @@ class PartitionsTab extends ConsumerWidget {
         actions: [
           PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(c)),
           PHButton('حفظ', icon: Icons.check_rounded, onTap: () async {
-            if (name.text.trim().isEmpty) return set(() => err = 'اكتب اسم الـ Partition');
+            if (name.text.trim().isEmpty) return set(() => err = 'اكتب اسم الغرفة');
             final pr = price.text.trim().isEmpty ? null : double.tryParse(price.text);
             if (price.text.trim().isNotEmpty && (pr == null || pr <= 0)) return set(() => err = 'سعر الساعة غير صحيح');
             try {

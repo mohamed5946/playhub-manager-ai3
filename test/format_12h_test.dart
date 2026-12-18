@@ -16,6 +16,7 @@ void main() {
 
   test('fmtDateTime uses the 12-hour time', () {
     final t = DateTime(2026, 12, 9, 17, 33).millisecondsSinceEpoch;
-    expect(fmtDateTime(t), '2026/12/09  05:33 م');
+    // v1.3.7: التاريخ باسم الشهر بدل yyyy/MM/dd الملتبسة.
+    expect(fmtDateTime(t), '9 ديسمبر 2026 · 05:33 م');
   });
 }

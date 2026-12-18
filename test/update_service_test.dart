@@ -53,8 +53,8 @@ void main() {
 
   group('isNewer', () {
     test('أحدث من الإصدار الحالي فقط', () {
-      // v1.3.6: الإصدار الحالي الآن 1.3.6، فالأحدث منه 1.3.7.
-      expect(UpdateService.isNewer('1.3.7'), isTrue);
+      // v1.3.7: الإصدار الحالي الآن 1.3.7، فالأحدث منه 1.3.8.
+      expect(UpdateService.isNewer('1.3.8'), isTrue);
       expect(UpdateService.isNewer('v1.4.0'), isTrue);
       expect(UpdateService.isNewer(kAppVersion), isFalse);
       expect(UpdateService.isNewer('1.2.9'), isFalse);

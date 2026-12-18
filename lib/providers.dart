@@ -15,6 +15,11 @@ final currentUserProvider = StateProvider<AuthUser?>((ref) => null);
 /// إعدادات الأدمن مفتوحة؟ (تُقفل تلقائيًا)
 final settingsUnlockedProvider = StateProvider<bool>((ref) => false);
 
+/// تبويب الإعدادات المطلوب فتحه عند الدخول التالي (v1.3.7) — زر
+/// «سجّل الدراعات» يضبطه على 'partitions' فيفتح إعداد الأجهزة
+/// والدراعات مباشرة بدل أول تبويب. شاشة الإعدادات تستهلكه وتصفّره.
+final settingsTabProvider = StateProvider<String>((ref) => 'products');
+
 /// رقم يزداد بعد كل تعديل على البيانات ليُعاد تحميل القوائم
 final revisionProvider = StateProvider<int>((ref) => 0);
 

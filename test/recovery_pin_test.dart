@@ -87,7 +87,7 @@ void main() {
       final login = await AuthService.login('admin', 'newpass99');
       expect(login.status, LoginStatus.ok);
       expect((await AuthService.login('admin', 'oldpass')).status, LoginStatus.badCredentials);
-      expect(AuthService.verifyAdminPassword('newpass99'), isTrue);
+      expect(await AuthService.verifyAdminPassword('newpass99'), isTrue);
       // الكود الجديد المعروض مرة واحدة يعمل، والقديم مات.
       expect(await RecoveryService.verifyRecoveryCode(fresh), RecoveryCodeKind.variable);
       expect(await RecoveryService.verifyRecoveryCode(code), isNull);

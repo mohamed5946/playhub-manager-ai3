@@ -12,7 +12,7 @@ import '../stations/session_dialogs.dart' show ChoiceChipX;
 String pkgKindLabel(String k) => switch (k) {
       'hours' => 'ساعات',
       'cash' => 'نقدية',
-      'vip' => 'VIP',
+      'vip' => kLabelVipF,
       'limited' => 'محددة الصلاحية',
       'gift' => 'هدايا',
       'prepaid' => 'رصيد مدفوع مسبقًا',
@@ -43,7 +43,20 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
             future: CustomerRepo.packages(),
             builder: (c, s) {
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
-              if (s.data!.isEmpty) return const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.card_giftcard_rounded, title: 'لا توجد باقات', hint: 'أنشئ باقة ثم بعها لعميل'));
+              if (s.data!.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(40),
+                  child: EmptyState(
+                    icon: Icons.card_giftcard_rounded,
+                    title: 'لا توجد باقات بعد',
+                    hint: Perm.managePackages(user.role)
+                        ? 'أنشئ أول باقة (ساعات أو رصيد) ثم بعها لعميل من هنا'
+                        : 'الباقات ينشئها المدير — ستظهر هنا فور إضافتها',
+                    actionLabel: Perm.managePackages(user.role) ? 'باقة جديدة' : null,
+                    onAction: Perm.managePackages(user.role) ? () => _newPackage(context) : null,
+                  ),
+                );
+              }
               return Wrap(spacing: 18, runSpacing: 18, children: [
                 for (int i = 0; i < s.data!.length; i++)
                   Staggered(index: i, child: _PackageCard(pkg: s.data![i], canManage: Perm.managePackages(user.role), onSell: () => _sell(context, s.data![i]))),
@@ -58,13 +71,16 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
             builder: (c, s) {
               if (!s.hasData) return const SizedBox();
               return PHTable(
-                flex: const [1.6, 1.6, 1.2, 1.4, 1],
+                // اسما العميل والباقة في عمودين أوسع ويلفّان بدل القص بنقط.
+                flex: const [2.2, 2.2, 1.2, 1.4, 1],
                 headers: const ['العميل', 'الباقة', 'المتبقي', 'الصلاحية', 'الحالة'],
+                emptyTitle: 'لم تُبع أي باقة بعد',
+                emptyHint: 'بع باقة لعميل من البطاقات بالأعلى، وستظهر هنا بمتبقيها وصلاحيتها',
                 rows: [
                   for (final r in s.data!)
                     [
-                      Text('${r['customer_name']}', style: T.body),
-                      Text('${r['package_name']}', style: T.small.copyWith(color: C.text)),
+                      Text('${r['customer_name']}', style: T.body, softWrap: true),
+                      Text('${r['package_name']}', style: T.small.copyWith(color: C.text), softWrap: true),
                       Text(fmtMinutes(toI(r['remaining_minutes'])), style: T.num(14, color: C.cyan)),
                       Text(r['expires_at'] == null ? 'مفتوحة' : fmtDate(toI(r['expires_at'])), style: T.small),
                       StatusPill(r['status'] == 'active' ? 'نشطة' : 'مستهلكة', r['status'] == 'active' ? C.green : C.text3),
@@ -166,8 +182,7 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         ],
       )),
     );
-    amount.dispose();
-    promo.dispose();
+    Future.delayed(const Duration(milliseconds: 400), () { amount.dispose(); promo.dispose(); });
   }
 
   Future<void> _newPackage(BuildContext context) async {
@@ -220,9 +235,11 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         ],
       )),
     );
-    for (final x in [name, price, hours, credit, days, rules]) {
-      x.dispose();
-    }
+    Future.delayed(const Duration(milliseconds: 400), () {
+      for (final x in [name, price, hours, credit, days, rules]) {
+        x.dispose();
+      }
+    });
   }
 }
 
@@ -235,14 +252,14 @@ class _PackageCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = toI(pkg['active']) == 1;
     return SizedBox(
-      width: 300,
+      width: 320,
       child: Opacity(
         opacity: active ? 1 : .5,
         child: Glass(
           glow: C.violet,
           padding: const EdgeInsets.all(22),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [Expanded(child: Text('${pkg['name']}', style: T.h3)), StatusPill(pkgKindLabel('${pkg['kind']}'), C.violet)]),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text('${pkg['name']}', style: T.h3, softWrap: true)), const SizedBox(width: 8), StatusPill(pkgKindLabel('${pkg['kind']}'), C.violet)]),
             const SizedBox(height: 14),
             Text(egp(toD(pkg['price'])), style: T.num(30, color: C.cyan)),
             const SizedBox(height: 8),

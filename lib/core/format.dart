@@ -31,8 +31,33 @@ String fmtTime(int ms) {
   return '${two(h12)}:${two(d.minute)} ${d.hour < 12 ? 'ص' : 'م'}';
 }
 
-String fmtDateTime(int ms) => '${fmtDate(ms)}  ${fmtTime(ms)}';
-String fmtDate(int ms) => DateFormat('yyyy/MM/dd').format(dt(ms));
+/// أسماء الشهور كما تُقرأ في مصر — التاريخ باسم الشهر لا أرقامًا ملتبسة (v1.3.7).
+const List<String> kMonthNames = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+];
+
+/// «8 ديسمبر 2026» — يوم وشهر بالاسم وسنة، بلا أي التباس يوم/شهر.
+String fmtDate(int ms) {
+  final d = dt(ms);
+  return '${d.day} ${kMonthNames[d.month - 1]} ${d.year}';
+}
+
+/// «8 ديسمبر» — للعناوين والمحاور حيث السنة معروفة من السياق.
+String fmtDayMonth(int ms) {
+  final d = dt(ms);
+  return '${d.day} ${kMonthNames[d.month - 1]}';
+}
+
+/// تاريخ ISO من قاعدة البيانات («2026-12-08») بصيغة العرض العربية.
+String fmtIsoDay(String iso, {bool withYear = true}) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  final ms = d.millisecondsSinceEpoch;
+  return withYear ? fmtDate(ms) : fmtDayMonth(ms);
+}
+
+String fmtDateTime(int ms) => '${fmtDate(ms)} · ${fmtTime(ms)}';
 
 /// ساعة من اليوم (0–23) بصيغة 12 ساعة: «05:00 م».
 String fmtHour12(int h) {
@@ -52,3 +77,14 @@ int endOfDay(DateTime d) => DateTime(d.year, d.month, d.day, 23, 59, 59, 999).mi
 double toD(Object? v) => v == null ? 0 : (v as num).toDouble();
 int toI(Object? v) => v == null ? 0 : (v as num).toInt();
 double round2(double v) => (v * 100).roundToDouble() / 100;
+
+/// تسميات عربية موحدة للمصطلحات التي كانت تظهر بالإنجليزية (v1.3.7).
+/// المفاتيح الداخلية في قاعدة البيانات (payg/multi/vip...) لا تتغير أبدًا —
+/// هذه نصوص العرض فقط، وكل الشاشات تقرأ منها حتى لا تتعدد الصياغات.
+const String kLabelPayg = 'حسب اللعب'; // Pay As You Play
+const String kLabelSingle = 'فردي'; // Single
+const String kLabelMulti = 'جماعي'; // Multi
+const String kLabelRoom = 'غرفة'; // Partition
+const String kLabelRooms = 'غرف';
+const String kLabelVip = 'مميز'; // VIP
+const String kLabelVipF = 'مميزة'; // غرفة/باقة مميزة

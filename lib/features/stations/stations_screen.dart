@@ -36,7 +36,7 @@ class StationsScreen extends ConsumerWidget {
             ]),
             Expanded(
               child: list.isEmpty
-                  ? const EmptyState(icon: Icons.sports_esports_rounded, title: 'لا توجد أجهزة', hint: 'يضيفها الأدمن من الإعدادات ← الأجهزة / الـ Partitions')
+                  ? const EmptyState(icon: Icons.sports_esports_rounded, title: 'لا توجد أجهزة', hint: 'يضيفها الأدمن من الإعدادات ← الأجهزة والغرف')
                   : GridView.builder(
                       padding: const EdgeInsets.only(bottom: 20),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -184,7 +184,7 @@ class StationCard extends ConsumerWidget {
       const Spacer(),
       Row(children: [
         Expanded(child: Text(SType.label(type), style: T.small)),
-        if (toI(s['players']) >= 3) ...[const StatusPill('Multi', C.violet), const SizedBox(width: 10)],
+        if (toI(s['players']) >= 3) ...[const StatusPill(kLabelMulti, C.primarySoft), const SizedBox(width: 10)],
         LiveAmount(session: s, size: 22),
       ]),
       const SizedBox(height: 6),

@@ -67,7 +67,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
               height: 64,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: C.cyan, width: 2),
+                border: Border.all(color: C.primary, width: 2),
                 gradient: C.brand,
               ),
               alignment: Alignment.center,
@@ -98,7 +98,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
                   height: 56,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: selectedAvatar == k ? C.cyan : C.line, width: selectedAvatar == k ? 2.5 : 1.5),
+                    border: Border.all(color: selectedAvatar == k ? C.primary : C.line, width: selectedAvatar == k ? 2.5 : 1.5),
                   ),
                   child: ClipOval(child: Image.asset(kAvatars[k]!, width: 56, height: 56, fit: BoxFit.cover)),
                 ),
@@ -112,7 +112,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
           PHField(controller: aC, label: 'كلمة المرور الجديدة', icon: Icons.lock_reset_rounded, obscure: true),
           const SizedBox(height: 12),
           PHField(controller: bC, label: 'أعد كتابتها', icon: Icons.lock_reset_rounded, obscure: true, onSubmitted: (_) => save()),
-          if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: T.small.copyWith(color: C.red))),
+          if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: T.small.copyWith(color: C.danger))),
         ]),
         actions: [
           PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(ctx)),

@@ -14,6 +14,7 @@ import '../../repos/session_repo.dart';
 import '../../services/export_service.dart';
 import '../../services/loyalty.dart';
 import '../../services/pricing.dart';
+import '../shell/app_shell.dart' show navigate;
 
 String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
 
@@ -50,12 +51,26 @@ class ChoiceChipX extends StatelessWidget {
 
 // ======================= بدء جلسة =======================
 Future<void> showStartSession(BuildContext context, WidgetRef ref, Map<String, Object?> partition) async {
-  await showGlassDialog<void>(context, builder: (_) => _StartDialog(partition: partition));
+  await showGlassDialog<void>(
+    context,
+    builder: (_) => _StartDialog(
+      partition: partition,
+      // v1.3.7: زر «سجّل الدراعات» يقفل النافذة ويفتح الإعدادات على
+      // تبويب الأجهزة والدراعات مباشرة (ببوابة باسورد الأدمن المعتادة).
+      // السياق والـ ref هنا من الشاشة التي فتحت النافذة، فيبقيان
+      // صالحين بعد قفلها.
+      onOpenControllerSettings: () {
+        ref.read(settingsTabProvider.notifier).state = 'partitions';
+        navigate(context, ref, 'settings');
+      },
+    ),
+  );
 }
 
 class _StartDialog extends ConsumerStatefulWidget {
   final Map<String, Object?> partition;
-  const _StartDialog({required this.partition});
+  final VoidCallback? onOpenControllerSettings;
+  const _StartDialog({required this.partition, this.onOpenControllerSettings});
   @override
   ConsumerState<_StartDialog> createState() => _StartDialogState();
 }
@@ -242,9 +257,9 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          StatusPill(isMulti ? 'Multi — جماعي' : 'Single — فردي', isMulti ? C.violet : C.cyan),
+          StatusPill(isMulti ? kLabelMulti : kLabelSingle, isMulti ? C.primarySoft : C.primary),
           const SizedBox(width: 8),
-          Text(isMulti ? '3–4 لاعبين بسعر ساعة Multi' : '1–2 لاعب بالسعر الفردي', style: T.small),
+          Text(isMulti ? '3–4 لاعبين بسعر اللعب الجماعي' : '1–2 لاعب بالسعر الفردي', style: T.small),
         ]),
         if (_type == SType.fixed) ...[
           const SizedBox(height: 20),
@@ -300,8 +315,39 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
         const SizedBox(height: 10),
         if (!_ctrlsLoaded)
           const Center(child: CircularProgressIndicator())
-        else if (_slotCtrls.isEmpty)
-          Text('لم يتم تعيين أيدي تحكم افتراضية لهذه الوحدة — يمكن التعيين من الإعدادات.', style: T.small.copyWith(color: C.amber))
+        else if (_slotCtrls.isEmpty || !_allCtrls.any((k) => k['status'] == 'ok')) ...[
+          // v1.3.7: بلا دراع سليم معيّن سيرفض بدء الجلسة — قلها صراحة
+          // وادّ زرًا يوصل لإعداد الدراعات بدل رسالة بلا مخرج.
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.warning_amber_rounded, color: C.amber, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _allCtrls.isEmpty
+                    ? 'مفيش دراعات مسجلة لسه — سجّل الدراعات عشان تقدر تبدأ جلسات.'
+                    : _slotCtrls.isEmpty
+                        ? 'الدراعات مسجلة بس مش معيّنة للوحدة دي — عيّنها من الإعدادات عشان تقدر تبدأ جلسة.'
+                        : 'مفيش دراع سليم متاح دلوقتي — راجع حالة الدراعات من الإعدادات.',
+                style: T.small.copyWith(color: C.amber),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PHButton(
+              'سجّل الدراعات من الإعدادات',
+              icon: Icons.sports_esports_rounded,
+              kind: BtnKind.soft,
+              onTap: widget.onOpenControllerSettings == null
+                  ? null
+                  : () {
+                      Navigator.pop(context);
+                      widget.onOpenControllerSettings!();
+                    },
+            ),
+          ),
+        ]
         else
           for (var i = 0; i < _slotCtrls.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
@@ -333,7 +379,7 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
           child: Row(children: [
             const Icon(Icons.payments_rounded, color: C.cyan),
             const SizedBox(width: 12),
-            Expanded(child: Text(_type == SType.package ? 'تُخصم الدقائق من الباقة' : (isMulti ? 'سعر ساعة Multi' : 'سعر الساعة المطبّق'), style: T.bodyDim)),
+            Expanded(child: Text(_type == SType.package ? 'تُخصم الدقائق من الباقة' : (isMulti ? 'سعر ساعة اللعب الجماعي' : 'سعر الساعة المطبّق'), style: T.bodyDim)),
             if (_type != SType.package)
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text('${egp(hourly)} / ساعة', style: T.num(18, color: C.cyan)),

@@ -68,7 +68,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     switch (_report) {
       case 'daily':
         final r = await ReportRepo.revenueByDay(f, t);
-        return _Data(['اليوم', 'الفواتير', 'وقت اللعب', 'المنتجات', 'الإيراد'], [for (final x in r) [x['day'], x['n'], egp(toD(x['play'])), egp(toD(x['items'])), egp(toD(x['revenue']))]]);
+        return _Data(['اليوم', 'الفواتير', 'وقت اللعب', 'المنتجات', 'الإيراد'], [for (final x in r) [fmtIsoDay('${x['day']}'), x['n'], egp(toD(x['play'])), egp(toD(x['items'])), egp(toD(x['revenue']))]]);
       case 'partitions':
         final r = await ReportRepo.revenueByPartition(f, t);
         return _Data(['الغرفة / الجهاز', 'الجلسات', 'ساعات اللعب', 'الإيراد'], [for (final x in r) [x['name'], x['sessions'], fmtMinutes(toI(x['minutes'])), egp(toD(x['revenue']))]]);
@@ -160,9 +160,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 18),
                       child: Wrap(spacing: 18, runSpacing: 18, children: [
-                        _tile(0, 'صافي الإيراد', d.summary!.revenue, Icons.payments_rounded, C.cyan),
-                        _tile(1, 'المصروفات', d.summary!.expenses, Icons.north_east_rounded, C.red),
-                        _tile(2, 'الصافي', d.summary!.net, Icons.trending_up_rounded, C.green),
+                        _tile(0, 'صافي الإيراد', d.summary!.revenue, Icons.payments_rounded, C.primary),
+                        _tile(1, 'المصروفات', d.summary!.expenses, Icons.north_east_rounded, C.danger),
+                        _tile(2, 'الصافي', d.summary!.net, Icons.trending_up_rounded, d.summary!.net >= 0 ? C.success : C.danger),
                       ]),
                     ),
                   Row(children: [
@@ -180,7 +180,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     }),
                   ]),
                   const SizedBox(height: 12),
-                  PHTable(headers: d.headers, rows: [for (final r in d.rows) [for (final cell in r) Text('${cell ?? ''}', style: T.small.copyWith(color: C.text))]]),
+                  PHTable(headers: d.headers, rows: [for (final r in d.rows) [for (int ci = 0; ci < r.length; ci++) ci == 0 ? NameText('${r[ci] ?? ''}', style: T.small.copyWith(color: C.text)) : Text('${r[ci] ?? ''}', style: T.small.copyWith(color: C.text), softWrap: true)]]),
                 ]),
               );
             },

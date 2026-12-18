@@ -43,9 +43,9 @@ class _PricingTabState extends State<PricingTab> {
         ]),
       ),
       SettingsSection(
-        title: 'سعر اللعب الجماعي (Multi)',
-        subtitle: '1–2 لاعب = Single بالسعر الفردي، 3–4 لاعبين = Multi بهذا السعر. الحد الأقصى 4 لاعبين.',
-        child: const SettingsForm(auditName: 'سعر Multi', fields: [SettingSpec('multi_hourly', 'سعر ساعة Multi (ج.م)')]),
+        title: 'سعر اللعب الجماعي',
+        subtitle: '1–2 لاعب بالسعر الفردي، 3–4 لاعبين بالسعر الجماعي. الحد الأقصى 4 لاعبين.',
+        child: const SettingsForm(auditName: 'سعر اللعب الجماعي', fields: [SettingSpec('multi_hourly', 'سعر ساعة اللعب الجماعي (ج.م)')]),
       ),
       SettingsSection(
         title: 'سياسة الحساب',

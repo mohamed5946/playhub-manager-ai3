@@ -193,11 +193,23 @@ class RecoveryService {
     await File(path).writeAsString(codes.isEmpty ? '' : '${codes.join('\n')}\n');
   }
 
-  /// عدد أكواد القائمة الصالحة (غير المستهلكة) في قاعدة البيانات.
-  static Future<int> activeRecoveryCodeCount() async {
+  /// تفصيل أكواد الاستعادة الصالحة الآن بكل أنواعها (v1.3.7 — إصلاح
+  /// بند 4): الكود المتغيّر الذي يظهر عند إنشاء الحساب (جدول
+  /// `security_codes`)، والكود الرئيسي إن وُجد، وأكواد قائمة
+  /// `secret.txt` غير المستهلكة (جدول `recovery_codes`).
+  /// الجذر كان أن العداد يحسب جدول القائمة فقط، فكود إنشاء الحساب
+  /// محفوظ ويعمل من «نسيت كلمة المرور؟» لكن العداد يظهر صفرًا.
+  static Future<({int setupVariable, int main, int list, int total})> recoveryCodeBreakdown() async {
     final rows = await AppDb.db.rawQuery('SELECT COUNT(*) AS c FROM recovery_codes WHERE consumed = 0');
-    return (rows.first['c'] as int?) ?? 0;
+    final list = (rows.first['c'] as int?) ?? 0;
+    final setupVariable = await hasVariableCode() ? 1 : 0;
+    final main = await hasMainCode() ? 1 : 0;
+    return (setupVariable: setupVariable, main: main, list: list, total: setupVariable + main + list);
   }
+
+  /// عدد أكواد الاستعادة الصالحة الآن بكل أنواعها — صفر يعني لا
+  /// طريق لاستعادة كلمة مرور المالك من داخل البرنامج.
+  static Future<int> activeRecoveryCodeCount() async => (await recoveryCodeBreakdown()).total;
 
   /// يولّد كودًا متغيّرًا جديدًا ويضيفه إلى قائمة الاستعادة:
   /// بصمته في جدول `recovery_codes`، ونصه سطرًا جديدًا في

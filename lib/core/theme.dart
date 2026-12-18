@@ -8,7 +8,18 @@ import '../data/settings.dart';
 const String kFontFamily = 'Segoe UI';
 const List<String> kFontFallback = ['Tahoma', 'Arial', 'Noto Sans Arabic'];
 
-/// Design tokens — Dark Gaming Glass
+/// اسم البرنامج كما يظهر للمستخدم: عنوان النافذة وعنوان التطبيق وداخل الواجهة.
+/// (اسم الحزمة/الملف التنفيذي playhub_manager يبقى كما هو — لا يظهر للمستخدم.)
+const String kAppTitle = 'PlayHub Manager';
+
+/// خريطة الألوان الدلالية الموحدة (v1.3.7) — لون واحد لكل معنى في البرنامج كله:
+/// - [primary] هوية البرنامج والتفاعل (اختيار، تركيز، روابط، سلسلة رسم أساسية).
+/// - [success] نجاح/زين (متاح، مطابق، صافي موجب، نزول مصروفات/مرتجعات).
+/// - [danger] خطر/سيئ (عجز، فشل، نزول إيراد، حذف).
+/// - [warning] تحذير/انتظار (اقتراب انتهاء، مخزون منخفض، بانتظار الدفع).
+/// - المحايد [text]/[text2]/[text3]/[surface]/[line] للنصوص والخلفيات والحدود.
+/// لا يُستخدم لون زخرفي خارج هذه الخريطة في الشارات والحالات والرسوم؛
+/// [violet] يبقى متاحًا كاسم قديم فقط ولا يُستخدم لمعنى جديد.
 class C {
   static const bg = Color(0xFF04070F);
   static const bg2 = Color(0xFF070D1F);
@@ -17,22 +28,80 @@ class C {
   static const surfaceHi = Color(0xFF14254F);
   static const line = Color(0x1FFFFFFF); // 12% white
   static const lineHi = Color(0x33FFFFFF);
-  static const blue = Color(0xFF2E7CF6);
-  static const electric = Color(0xFF3D8BFF);
-  static const cyan = Color(0xFF00D4FF);
   static const text = Color(0xFFF2F6FF);
   static const text2 = Color(0xFFA9BAD9);
   static const text3 = Color(0xFF6F84AD);
-  static const green = Color(0xFF2EE6A8);
-  static const amber = Color(0xFFFFB340);
-  static const red = Color(0xFFFF5C7A);
+
+  // المعاني الدلالية — استخدم هذه الأسماء في أي كود جديد.
+  static const primary = Color(0xFF00D4FF); // هوية/تفاعل
+  static const primaryDeep = Color(0xFF2E7CF6); // تعبئة الأساسي (أزرار/تدرّج)
+  static const primarySoft = Color(0xFF3D8BFF); // أساسي أفتح للرسوم/التوهج
+  static const success = Color(0xFF2EE6A8);
+  static const danger = Color(0xFFFF5C7A);
+  static const warning = Color(0xFFFFB340);
+  static const neutral = text2;
+  static const neutralFaint = text3;
+
+  // أسماء قديمة بنفس القيم — توافق مع الشاشات القائمة، لا تُستخدم لمعنى جديد.
+  static const blue = primaryDeep;
+  static const electric = primarySoft;
+  static const cyan = primary;
+  static const green = success;
+  static const amber = warning;
+  static const red = danger;
   static const violet = Color(0xFF8B7CFF);
 
   static const brand = LinearGradient(
     begin: Alignment.topRight,
     end: Alignment.bottomLeft,
-    colors: [Color(0xFF00D4FF), Color(0xFF2E7CF6)],
+    colors: [primary, primaryDeep],
   );
+}
+
+/// معنى اتجاه التغيّر في شارة/رقم مقارن (v1.3.7):
+/// [higherIsGood] للإيراد والمبيعات، [lowerIsGood] للمصروفات والمرتجعات والتكلفة.
+enum DeltaMeaning { higherIsGood, lowerIsGood }
+
+/// لون شارة التغيّر حسب المعنى لا حسب الاتجاه وحده:
+/// نزول المصروفات/المرتجعات أخضر، ونزول الإيراد أحمر، والصفر محايد.
+Color deltaColor(num change, {DeltaMeaning meaning = DeltaMeaning.higherIsGood}) {
+  if (change == 0) return C.neutralFaint;
+  final good = meaning == DeltaMeaning.higherIsGood ? change > 0 : change < 0;
+  return good ? C.success : C.danger;
+}
+
+/// توكنز الزجاج (v1.3.7 — Liquid Glass نضيف شفاف يلمع):
+/// شفافية أوضح وحواف لامعة ولمعة قطرية خفيفة على كل سطح زجاجي،
+/// والبلور الحقيقي على الأسطح العايمة والحوارات فقط حفاظًا على الأداء.
+/// اللمعة بيضاء محايدة دائمًا — بلا سواد وبلا ألوان مبهرجة —
+/// والنص فوقها يبقى [C.text]/[C.text2] بتباين عالٍ.
+class G {
+  /// تعبئة السطح الزجاجي: أفتح من فوق وتقلّ لتحت (شفافية واضحة لا تعتيم).
+  static const fillTop = 0.08;
+  static const fillBottom = 0.03;
+
+  /// تعبئة الزجاج الملوّن (tint) للحوارات — أعمق قليلًا لقراءة مريحة.
+  static const tintTop = 0.16;
+  static const tintBottom = 0.07;
+
+  /// حدّ السطح كله، وخط اللمعة على الحافة العلوية (specular highlight).
+  static const edge = Color(0x2EFFFFFF); // 18% white
+  static const specular = Color(0x8CFFFFFF); // 55% white، يتلاشى عند الطرفين
+
+  /// لمعة قطرية على وجه السطح: تبدأ خفيفة وتختفي قبل المنتصف.
+  static const sheen = LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: [Color(0x1AFFFFFF), Color(0x05FFFFFF), Color(0x00FFFFFF)],
+    stops: [0.0, 0.38, 0.62],
+  );
+
+  /// بلور خفيف للأسطح العايمة والحوارات والقوائم المنبثقة فقط —
+  /// الخلفية تبقى باينة من وراه، والنص فوقه عالي التباين.
+  static const blur = 14.0;
+
+  /// ظل السطح الزجاجي وتوهّجه الاختياري بلون المعنى.
+  static const shadow = Color(0x59000000);
 }
 
 class R {
@@ -72,13 +141,13 @@ class T {
 ThemeData buildTheme() {
   final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
   final scheme = ColorScheme.fromSeed(
-    seedColor: C.blue,
+    seedColor: C.primaryDeep,
     brightness: Brightness.dark,
   ).copyWith(
-    primary: C.electric,
-    secondary: C.cyan,
+    primary: C.primarySoft,
+    secondary: C.primary,
     surface: C.surface,
-    error: C.red,
+    error: C.danger,
     onSurface: C.text,
   );
   OutlineInputBorder ob(Color c, [double w = 1]) => OutlineInputBorder(
@@ -93,9 +162,12 @@ ThemeData buildTheme() {
     highlightColor: Colors.transparent,
     hoverColor: Colors.white.withOpacity(.04),
     scrollbarTheme: ScrollbarThemeData(
-      thickness: WidgetStateProperty.all(6),
+      thickness: WidgetStateProperty.all(7),
       radius: const Radius.circular(8),
-      thumbColor: WidgetStateProperty.all(Colors.white.withOpacity(.18)),
+      interactive: true,
+      thumbColor: WidgetStateProperty.resolveWith(
+          (s) => Colors.white.withOpacity(s.contains(WidgetState.hovered) ? .42 : .28)),
+      trackColor: WidgetStateProperty.all(Colors.white.withOpacity(.05)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -105,9 +177,9 @@ ThemeData buildTheme() {
       hintStyle: T.small.copyWith(color: C.text3),
       border: ob(C.line),
       enabledBorder: ob(C.line),
-      focusedBorder: ob(C.cyan, 1.6),
-      errorBorder: ob(C.red),
-      focusedErrorBorder: ob(C.red, 1.6),
+      focusedBorder: ob(C.primary, 1.6),
+      errorBorder: ob(C.danger),
+      focusedErrorBorder: ob(C.danger, 1.6),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
@@ -124,7 +196,7 @@ ThemeData buildTheme() {
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.all(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? C.electric : Colors.white.withOpacity(.18)),
+          (s) => s.contains(WidgetState.selected) ? C.primarySoft : Colors.white.withOpacity(.18)),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -164,9 +236,9 @@ class AuroraBackground extends StatelessWidget {
         Positioned.fill(child: Image(image: backgroundImage!, fit: BoxFit.cover)),
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: Colors.black.withOpacity(dim.clamp(0.0, .9))))),
       ],
-      Positioned(top: -220, right: -160, child: _orb(620, C.blue, .30)),
-      Positioned(bottom: -260, left: -180, child: _orb(680, C.cyan, .14)),
-      Positioned(top: 260, left: 140, child: _orb(380, C.violet, .10)),
+      Positioned(top: -220, right: -160, child: _orb(620, C.primaryDeep, .30)),
+      Positioned(bottom: -260, left: -180, child: _orb(680, C.primary, .14)),
+      Positioned(top: 260, left: 140, child: _orb(380, C.primarySoft, .10)),
       Positioned.fill(child: child),
     ]);
   }
@@ -182,7 +254,9 @@ class AuroraBackground extends StatelessWidget {
       );
 }
 
-/// بطاقة زجاجية: blur اختياري + حد متدرّج + إضاءة علوية + ظل ناعم
+/// سطح زجاجي (v1.3.7): شفافية أوضح + لمعة قطرية + حافة علوية لامعة
+/// (specular) + حدّ مضيء خفيف. البلور الحقيقي اختياري ويُستخدم على
+/// الأسطح العايمة والحوارات والقوائم فقط، فلا تتأثر سلاسة الشاشات.
 class Glass extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -202,30 +276,55 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fill = tint ?? Colors.white;
     final box = Container(
-      padding: padding,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            (tint ?? Colors.white).withOpacity(tint == null ? .075 : .16),
-            (tint ?? Colors.white).withOpacity(tint == null ? .03 : .05),
+            fill.withOpacity(tint == null ? G.fillTop : G.tintTop),
+            fill.withOpacity(tint == null ? G.fillBottom : G.tintBottom),
           ],
         ),
-        border: Border.all(color: Colors.white.withOpacity(.10)),
+        border: Border.all(color: G.edge),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 28, offset: const Offset(0, 14)),
+          const BoxShadow(color: G.shadow, blurRadius: 28, offset: Offset(0, 14)),
           if (glow != null) BoxShadow(color: glow!.withOpacity(.22), blurRadius: 34, spreadRadius: -6),
         ],
       ),
-      child: child,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Stack(children: [
+          // اللمعة القطرية على وجه الزجاج — تحت المحتوى فلا تمسّ قراءة النص.
+          const Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: G.sheen)))),
+          Padding(padding: padding, child: child),
+          // خط الحافة العلوية اللامع، يتلاشى عند الطرفين مثل انعكاس الضوء.
+          Positioned(
+            top: 0,
+            left: radius * .7,
+            right: radius * .7,
+            height: 1.2,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [
+                    G.specular.withOpacity(0),
+                    G.specular,
+                    G.specular.withOpacity(0),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
     );
     if (!blur) return box;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: box),
+      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: G.blur, sigmaY: G.blur), child: box),
     );
   }
 }

@@ -67,26 +67,26 @@ class PHButton extends StatelessWidget {
             case BtnKind.primary:
               // لون موحّد (v1.3.1): التدرّج كان يظهر بلونين على الأزرار العريضة.
               deco = BoxDecoration(
-                color: C.blue,
+                color: C.primaryDeep,
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
-                boxShadow: [BoxShadow(color: C.cyan.withOpacity(hover ? .45 : .25), blurRadius: hover ? 26 : 18, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: C.primary.withOpacity(hover ? .45 : .25), blurRadius: hover ? 26 : 18, offset: const Offset(0, 8))],
               );
               fg = const Color(0xFF02101F);
               break;
             case BtnKind.success:
               // لون موحّد (v1.3.1): التدرّج الأخضر كان يظهر بلونين على الأزرار العريضة.
               deco = BoxDecoration(
-                color: C.green,
+                color: C.success,
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
-                boxShadow: [BoxShadow(color: C.green.withOpacity(hover ? .4 : .22), blurRadius: 20, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: C.success.withOpacity(hover ? .4 : .22), blurRadius: 20, offset: const Offset(0, 8))],
               );
               fg = const Color(0xFF02150F);
               break;
             case BtnKind.danger:
               deco = BoxDecoration(
-                color: C.red.withOpacity(hover ? .26 : .16),
+                color: C.danger.withOpacity(hover ? .26 : .16),
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
-                border: Border.all(color: C.red.withOpacity(.5)),
+                border: Border.all(color: C.danger.withOpacity(.5)),
               );
               fg = const Color(0xFFFFB3C0);
               break;
@@ -109,15 +109,37 @@ class PHButton extends StatelessWidget {
             duration: const Duration(milliseconds: 160),
             height: h,
             width: expand ? double.infinity : null,
-            padding: EdgeInsets.symmetric(horizontal: big ? 28 : 20),
             decoration: deco,
-            child: Row(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(big ? 18 : 14),
+              child: Stack(children: [
+                // لمعة زجاجية علوية خفيفة (v1.3.7) — بيضاء محايدة، لا لون ثانٍ.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.white.withOpacity(.16), Colors.white.withOpacity(0)],
+                          stops: const [0.0, 0.55],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: big ? 28 : 20),
+                  child: Row(
               mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (icon != null) ...[Icon(icon, size: big ? 24 : 20, color: fg), const SizedBox(width: 10)],
-                Text(label, style: (big ? T.h3 : T.btn).copyWith(color: fg)),
-              ],
+                    Text(label, style: (big ? T.h3 : T.btn).copyWith(color: fg)),
+                  ],
+                  ),
+                ),
+              ]),
             ),
           );
         },
@@ -142,8 +164,8 @@ class IconBtn extends StatelessWidget {
         height: 42,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(13),
-          color: Colors.white.withOpacity(hover ? .11 : .06),
-          border: Border.all(color: Colors.white.withOpacity(.1)),
+          color: Colors.white.withOpacity(hover ? .13 : .07),
+          border: Border.all(color: G.edge),
         ),
         child: Icon(icon, size: 20, color: color ?? C.text2),
       ),
@@ -194,7 +216,7 @@ class PHField extends StatelessWidget {
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       style: T.body,
-      cursorColor: C.cyan,
+      cursorColor: C.primary,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -232,6 +254,40 @@ class StatusPill extends StatelessWidget {
       );
 }
 
+/// اسم لا يُقصّ بنقط أبدًا (v1.3.7): يلتفّ على سطر ثانٍ عند الحاجة،
+/// والنص الكامل يظهر في تلميح عند المرور — للجداول والقوائم المشتركة.
+class NameText extends StatelessWidget {
+  final String name;
+  final TextStyle? style;
+  const NameText(this.name, {super.key, this.style});
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: name,
+        child: Text(name, style: style ?? T.body, softWrap: true),
+      );
+}
+
+/// شارة تغيّر ملوّنة حسب المعنى (v1.3.7): السهم للاتجاه واللون للحكم —
+/// نزول المصروفات/المرتجعات أخضر، ونزول الإيراد أحمر. انظر [deltaColor].
+class DeltaPill extends StatelessWidget {
+  final num changePercent;
+  final DeltaMeaning meaning;
+  final String? suffix;
+  const DeltaPill(this.changePercent, {super.key, this.meaning = DeltaMeaning.higherIsGood, this.suffix});
+  @override
+  Widget build(BuildContext context) {
+    final color = deltaColor(changePercent, meaning: meaning);
+    final icon = changePercent == 0
+        ? Icons.remove_rounded
+        : (changePercent > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded);
+    return StatusPill(
+      '${changePercent.abs().toStringAsFixed(1)}%${suffix == null ? '' : ' $suffix'}',
+      color,
+      icon: icon,
+    );
+  }
+}
+
 /// عنوان الصفحة بأسلوب كبير وواضح
 class PageHeader extends StatelessWidget {
   final String title;
@@ -263,11 +319,15 @@ class ScreenPad extends StatelessWidget {
       Padding(padding: const EdgeInsets.fromLTRB(36, 30, 36, 24), child: child);
 }
 
+/// حالة فاضية موحدة (v1.3.7): أيقونة + عنوان + إرشاد لما يفعله المستخدم
+/// + زر إجراء اختياري يقوده للخطوة التالية — لا شاشة فاضية بلا مخرج.
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? hint;
-  const EmptyState({super.key, required this.icon, required this.title, this.hint});
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  const EmptyState({super.key, required this.icon, required this.title, this.hint, this.actionLabel, this.onAction});
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
@@ -278,14 +338,19 @@ class EmptyState extends StatelessWidget {
               height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [C.cyan.withOpacity(.2), Colors.transparent]),
-                border: Border.all(color: Colors.white.withOpacity(.1)),
+                gradient: RadialGradient(colors: [C.primary.withOpacity(.2), Colors.transparent]),
+                border: Border.all(color: G.edge),
               ),
-              child: Icon(icon, size: 36, color: C.cyan),
+              child: Icon(icon, size: 36, color: C.primary),
             ),
             const SizedBox(height: 18),
             Text(title, style: T.h3),
             if (hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(hint!, style: T.small, textAlign: TextAlign.center)),
+            if (actionLabel != null && onAction != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: PHButton(actionLabel!, kind: BtnKind.soft, onTap: onAction),
+              ),
           ]),
         ),
       );
@@ -298,7 +363,8 @@ class StatTile extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String? foot;
-  const StatTile({super.key, required this.label, required this.value, required this.icon, this.color = C.electric, this.foot});
+  final Widget? footWidget;
+  const StatTile({super.key, required this.label, required this.value, required this.icon, this.color = C.primarySoft, this.foot, this.footWidget});
   @override
   Widget build(BuildContext context) => Glass(
         glow: color,
@@ -312,11 +378,14 @@ class StatTile extends StatelessWidget {
               child: Icon(icon, size: 21, color: color),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: T.label)),
+            Expanded(child: Text(label, style: T.label, softWrap: true)),
           ]),
           const SizedBox(height: 16),
           value,
-          if (foot != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(foot!, style: T.tiny)),
+          if (footWidget != null)
+            Padding(padding: const EdgeInsets.only(top: 8), child: footWidget!)
+          else if (foot != null)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(foot!, style: T.tiny)),
         ]),
       );
 }
@@ -383,7 +452,7 @@ class PHToggle extends StatelessWidget {
             gradient: value ? C.brand : null,
             color: value ? null : Colors.white.withOpacity(.07),
             border: Border.all(color: value ? Colors.transparent : C.line),
-            boxShadow: value ? [BoxShadow(color: C.electric.withOpacity(.35), blurRadius: 10)] : null,
+            boxShadow: value ? [BoxShadow(color: C.primarySoft.withOpacity(.35), blurRadius: 10)] : null,
           ),
           child: Stack(alignment: Alignment.center, children: [
             Align(
@@ -520,13 +589,13 @@ class _PHDropdownState<V> extends State<PHDropdown<V>> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(11),
               color: selected
-                  ? C.cyan.withOpacity(.14)
+                  ? C.primary.withOpacity(.14)
                   : (_hover == i ? Colors.white.withOpacity(.07) : Colors.transparent),
-              border: selected ? Border.all(color: C.cyan.withOpacity(.35)) : null,
+              border: selected ? Border.all(color: C.primary.withOpacity(.35)) : null,
             ),
             alignment: AlignmentDirectional.centerStart,
             child: DefaultTextStyle.merge(
-              style: T.body.copyWith(color: selected ? C.cyan : C.text),
+              style: T.body.copyWith(color: selected ? C.primary : C.text),
               child: item.child,
             ),
           ),
@@ -682,14 +751,18 @@ class _IslandToastState extends State<_IslandToast> with SingleTickerProviderSta
                   constraints: const BoxConstraints(maxWidth: 480),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xF20B1634),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xF214254F), Color(0xE60B1634)],
+                    ),
                     borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: Colors.white.withOpacity(.14)),
+                    border: Border.all(color: G.edge),
                     boxShadow: [BoxShadow(color: Colors.black.withOpacity(.5), blurRadius: 24, offset: const Offset(0, 10))],
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(widget.error ? Icons.error_rounded : Icons.check_circle_rounded,
-                        color: widget.error ? C.red : C.green, size: 20),
+                        color: widget.error ? C.danger : C.success, size: 20),
                     const SizedBox(width: 10),
                     Flexible(child: Text(widget.msg, style: T.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
                   ]),
@@ -804,7 +877,7 @@ class KV extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(children: [Expanded(child: Text(k, style: T.bodyDim)), v]),
+        child: Row(children: [Expanded(child: Text(k, style: T.bodyDim, softWrap: true)), const SizedBox(width: 12), Flexible(child: v)]),
       );
 }
 
@@ -813,7 +886,24 @@ class PHTable extends StatelessWidget {
   final List<String> headers;
   final List<List<Widget>> rows;
   final List<double>? flex;
-  const PHTable({super.key, required this.headers, required this.rows, this.flex});
+  final String emptyTitle;
+  final String emptyHint;
+  final String? emptyActionLabel;
+  final VoidCallback? onEmptyAction;
+
+  /// ضغط صف كامل (v1.3.7) — مثل فتح ملف العميل من صفه. اختياري.
+  final void Function(int index)? onRowTap;
+  const PHTable({
+    super.key,
+    required this.headers,
+    required this.rows,
+    this.flex,
+    this.emptyTitle = 'لا توجد بيانات بعد',
+    this.emptyHint = 'ستظهر البيانات هنا فور تسجيل أول حركة',
+    this.emptyActionLabel,
+    this.onEmptyAction,
+    this.onRowTap,
+  });
   @override
   Widget build(BuildContext context) {
     final f = flex ?? List.filled(headers.length, 1.0);
@@ -830,11 +920,34 @@ class PHTable extends StatelessWidget {
     return Glass(
       padding: EdgeInsets.zero,
       child: Column(children: [
-        line([for (final h in headers) Text(h, style: T.tiny)], head: true),
+        line([for (final h in headers) Text(h, style: T.tiny, softWrap: true)], head: true),
         if (rows.isEmpty)
-          const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.inbox_rounded, title: 'لا توجد بيانات'))
+          Padding(
+            padding: const EdgeInsets.all(40),
+            child: EmptyState(
+              icon: Icons.inbox_rounded,
+              title: emptyTitle,
+              hint: emptyHint,
+              actionLabel: emptyActionLabel,
+              onAction: onEmptyAction,
+            ),
+          )
         else
-          for (int i = 0; i < rows.length; i++) Staggered(index: i, from: const Offset(0, 10), child: line(rows[i], i: i)),
+          for (int i = 0; i < rows.length; i++)
+            Staggered(
+              index: i,
+              from: const Offset(0, 10),
+              child: onRowTap == null
+                  ? line(rows[i], i: i)
+                  : MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onRowTap!(i),
+                        child: line(rows[i], i: i),
+                      ),
+                    ),
+            ),
       ]),
     );
   }

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 import 'package:crypto/crypto.dart';
 import '../core/avatars.dart';
 import '../core/permissions.dart';
@@ -7,6 +6,7 @@ import '../data/audit.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
 import 'password_service.dart';
+import 'recovery_crypto_service.dart';
 
 const kMinPasswordLength = 4;
 const kMinPinLength = 4;
@@ -33,13 +33,10 @@ class LoginResult {
 }
 
 class AuthService {
-  static String newSalt() {
-    final r = Random.secure();
-    return base64Url.encode(List<int>.generate(16, (_) => r.nextInt(256)));
-  }
-
-  /// Hash أحادي الاتجاه: SHA-256 مع Salt وتكرار 5000 مرة.
-  static String hash(String password, String salt) {
+  /// هاش الدخول القديم (قبل v1.3.7): SHA-256 مع Salt وتكرار 5000 مرة.
+  /// للتحقق من الحسابات القديمة فقط — لا يُستخدم لحفظ باسورد جديد أبدًا؛
+  /// الجديد كله Argon2id عبر [PasswordService] (نفس بنية PIN والأكواد).
+  static String legacyHash(String password, String salt) {
     List<int> bytes = utf8.encode('$salt:$password');
     for (var i = 0; i < 5000; i++) {
       bytes = sha256.convert(bytes).bytes;
@@ -56,6 +53,16 @@ class AuthService {
     return r == 0;
   }
 
+  /// هل الهاش المحفوظ بصيغة Argon2id (PHC)؟ غير ذلك = صيغة قديمة.
+  static bool _isArgon(String stored) => stored.startsWith(r'$argon2id$');
+
+  /// تحقق موحّد من باسورد دخول بصيغتيه: Argon2id للجديد، وSHA-256
+  /// المكرر مع Salt للقديم حتى يُرقَّى عند أول دخول ناجح لصاحبه.
+  static Future<bool> _verifyPassword(String password, String stored, String? salt) async {
+    if (_isArgon(stored)) return PasswordService.verify(password, stored);
+    return _eq(legacyHash(password, salt ?? ''), stored);
+  }
+
   /// قواعد كلمة المرور (القسم 4.2): تطابق الحقلين + حد أدنى للطول.
   static String? validateNew(String a, String b) {
     if (a.length < kMinPasswordLength) return 'كلمة المرور لا تقل عن $kMinPasswordLength أحرف';
@@ -68,11 +75,23 @@ class AuthService {
     final rows = await AppDb.db.query('users', where: 'username = ?', whereArgs: [username.trim()], limit: 1);
     if (rows.isEmpty) return const LoginResult(LoginStatus.badCredentials);
     final u = rows.first;
-    if (!_eq(hash(password, u['salt'] as String), u['password_hash'] as String)) {
+    final stored = u['password_hash'] as String;
+    if (!await _verifyPassword(password, stored, u['salt'] as String?)) {
       await Diag.warn('auth', 'محاولة دخول فاشلة');
       return const LoginResult(LoginStatus.badCredentials);
     }
     if ((u['active'] as int) == 0) return const LoginResult(LoginStatus.inactive);
+    // ترقية تلقائية: أول دخول ناجح لحساب قديم يحوّل هاشه إلى Argon2id
+    // في القاعدة فورًا (Salt القديم يُفرَّغ؛ العمود NOT NULL فيبقى '').
+    if (!_isArgon(stored)) {
+      await AppDb.db.update(
+        'users',
+        {'password_hash': await PasswordService.hash(password), 'salt': ''},
+        where: 'id = ?',
+        whereArgs: [u['id']],
+      );
+      await Diag.info('auth', 'تُرقّي هاش دخول قديم إلى Argon2id');
+    }
     return LoginResult(
       LoginStatus.ok,
       AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1, u['avatar'] as String?),
@@ -186,17 +205,22 @@ class AuthService {
   }
 
   static Future<int> createUser(String username, String password, String role, {bool mustChange = true}) async {
-    final salt = newSalt();
     final id = await AppDb.db.insert('users', {
       'username': username.trim(),
-      'password_hash': hash(password, salt),
-      'salt': salt,
+      'password_hash': await PasswordService.hash(password),
+      'salt': '', // Argon2id يحمل Saltه داخله؛ العمود القديم يبقى فارغًا.
       'role': role,
       'must_change': mustChange ? 1 : 0,
       'active': 1,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
     await Audit.log('إنشاء حساب', entity: 'user:$username', after: {'role': role});
+    // v1.3.7 (بند 10): نسخة مشفرة من كلمة مرور المالك بالمفتاح العام
+    // المضمّن — للاستعادة بالمفتاح الخاص فقط. بلا مفتاح عام لا تُحفظ
+    // نسخة ولا يتعطل الإنشاء (الدالة لا ترمي استثناء أبدًا).
+    if (role == Role.admin) {
+      await RecoveryCryptoService.storeEncryptedOwnerPassword(password);
+    }
     return id;
   }
 
@@ -212,25 +236,34 @@ class AuthService {
   }
 
   static Future<void> changePassword(int userId, String newPassword) async {
-    final salt = newSalt();
     await AppDb.db.update(
       'users',
-      {'password_hash': hash(newPassword, salt), 'salt': salt, 'must_change': 0},
+      {'password_hash': await PasswordService.hash(newPassword), 'salt': '', 'must_change': 0},
       where: 'id = ?',
       whereArgs: [userId],
     );
+    await _storeEncryptedIfAdmin(userId, newPassword);
+  }
+
+  /// v1.3.7 (بند 10): تحديث النسخة المشفرة عند تغيير كلمة مرور
+  /// حساب أدمن (المالك) — الموظفون لا نسخة مشفرة لهم أبدًا.
+  static Future<void> _storeEncryptedIfAdmin(int userId, String password) async {
+    final rows = await AppDb.db.query('users', columns: ['role'], where: 'id = ?', whereArgs: [userId], limit: 1);
+    if (rows.isNotEmpty && rows.first['role'] == Role.admin) {
+      await RecoveryCryptoService.storeEncryptedOwnerPassword(password);
+    }
   }
 
   /// إعادة تعيين الأدمن لباسورد افتراضي → تغيير إجباري عند الدخول التالي.
   static Future<void> resetPassword(int userId, String tempPassword, String username) async {
-    final salt = newSalt();
     await AppDb.db.update(
       'users',
-      {'password_hash': hash(tempPassword, salt), 'salt': salt, 'must_change': 1},
+      {'password_hash': await PasswordService.hash(tempPassword), 'salt': '', 'must_change': 1},
       where: 'id = ?',
       whereArgs: [userId],
     );
     await Audit.log('إعادة تعيين كلمة مرور', entity: 'user:$username');
+    await _storeEncryptedIfAdmin(userId, tempPassword);
   }
 
   static Future<List<Map<String, Object?>>> users() =>
@@ -240,14 +273,25 @@ class AuthService {
   static bool get adminPasswordSet => Settings.has('admin_hash');
 
   static Future<void> setAdminPassword(String password) async {
-    final salt = newSalt();
-    await Settings.set('admin_salt', salt);
-    await Settings.set('admin_hash', hash(password, salt));
+    await Settings.set('admin_salt', '');
+    await Settings.set('admin_hash', await PasswordService.hash(password));
+    // v1.3.7 (بند 10): مفتاح الإعدادات هو كلمة مرور المالك نفسها —
+    // تُحدَّث نسختها المشفرة معه (بلا مفتاح عام: لا نسخة، بلا تعطيل).
+    await RecoveryCryptoService.storeEncryptedOwnerPassword(password);
   }
 
-  static bool verifyAdminPassword(String password) {
+  /// تحقق من مفتاح الإعدادات بصيغتيه؛ القديم الناجح يُرقَّى إلى
+  /// Argon2id فورًا (نفس ترقية دخول الحسابات) فلا يُقفل أحد بره.
+  static Future<bool> verifyAdminPassword(String password) async {
     if (!adminPasswordSet) return false;
-    return _eq(hash(password, Settings.get('admin_salt')), Settings.get('admin_hash'));
+    final stored = Settings.get('admin_hash');
+    final ok = await _verifyPassword(password, stored, Settings.get('admin_salt'));
+    if (ok && !_isArgon(stored)) {
+      await Settings.set('admin_salt', '');
+      await Settings.set('admin_hash', await PasswordService.hash(password));
+      await Diag.info('auth', 'تُرقّي مفتاح إعدادات قديم إلى Argon2id');
+    }
+    return ok;
   }
 
   static Future<bool> countUsersIsZero() async {

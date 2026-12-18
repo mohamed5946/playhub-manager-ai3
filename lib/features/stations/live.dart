@@ -70,7 +70,21 @@ class LiveAmount extends ConsumerWidget {
   }
 }
 
-/// شريط تقدّم للجلسات محددة المدة
+/// نسبة انقضاء جلسة محددة المدة (0..1) — حساب خالص قابل للاختبار.
+/// الإيقاف المؤقت لا يُحسب (elapsedOf يستبعده)، والجلسة المنتهية تقف
+/// عند لحظة إنهائها، والتمديد يرفع المقام فتنخفض النسبة فورًا.
+double sessionProgressFraction(Map<String, Object?> session, int nowMs) {
+  if (session['type'] != SType.fixed) return 0;
+  final total = toI(session['planned_minutes']) * 60;
+  if (total <= 0) return 0;
+  return (SessionRepo.elapsedOf(session, nowMs) / total).clamp(0.0, 1.0);
+}
+
+/// شريط تقدّم للجلسات محددة المدة (v1.3.7).
+/// كان LinearProgressIndicator رفيعًا (6px) بمسار شبه شفاف على خلفية
+/// صورة البطاقة، فلا يُرى امتلاؤه عمليًا ولا توجد نسبة تؤكد حركته.
+/// الآن: مسار واضح، امتلاء من جهة البداية (يمين في RTL) يتحرك بسلاسة
+/// مع نبضة الثانية، ونسبة مئوية ظاهرة بجانبه.
 class SessionProgress extends ConsumerWidget {
   final Map<String, Object?> session;
   const SessionProgress({super.key, required this.session});
@@ -78,17 +92,44 @@ class SessionProgress extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (session['type'] != SType.fixed) return const SizedBox.shrink();
     final now = ref.watch(tickProvider).valueOrNull ?? DateTime.now().millisecondsSinceEpoch;
-    final total = toI(session['planned_minutes']) * 60;
-    final f = total == 0 ? 0.0 : (SessionRepo.elapsedOf(session, now) / total).clamp(0.0, 1.0);
-    final c = f >= 1 ? C.red : (f > .85 ? C.amber : C.cyan);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: LinearProgressIndicator(
-        value: f,
-        minHeight: 6,
-        backgroundColor: Colors.white.withOpacity(.08),
-        valueColor: AlwaysStoppedAnimation(c),
-      ),
+    final f = sessionProgressFraction(session, now);
+    final paused = session['status'] == 'paused';
+    final c = f >= 1 ? C.red : (paused || f > .85 ? C.amber : C.cyan);
+    final pct = (f * 100).round();
+    return Semantics(
+      label: 'انقضى $pct% من مدة الجلسة',
+      child: Row(children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              height: 8,
+              color: Colors.white.withOpacity(.14),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AnimatedFractionallySizedBox(
+                  duration: const Duration(milliseconds: 900),
+                  curve: Curves.linear,
+                  widthFactor: f,
+                  heightFactor: 1,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: c,
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: [BoxShadow(color: c.withOpacity(.55), blurRadius: 8)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 44,
+          child: Text('$pct%', style: T.num(14, color: c), textAlign: TextAlign.end),
+        ),
+      ]),
     );
   }
 }

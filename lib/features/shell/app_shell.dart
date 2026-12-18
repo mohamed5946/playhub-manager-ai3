@@ -61,7 +61,7 @@ final List<(String, List<NavItem>)> kNav = [
     NavItem('reports', 'التقارير', Icons.assessment_rounded, Perm.viewReports, () => const ReportsScreen()),
     NavItem('insights', 'تحليلات الأعمال', Icons.insights_rounded, Perm.viewReports, () => const InsightsScreen()),
   ]),
-  ('العملاء', [
+  ('العضويات والأنشطة', [
     NavItem('customers', 'العملاء', Icons.groups_rounded, _all, () => const CustomersScreen()),
     NavItem('packages', 'الباقات والرصيد', Icons.card_giftcard_rounded, _all, () => const PackagesScreen()),
     NavItem('loyalty', 'الولاء والمكافآت', Icons.workspace_premium_rounded, _all, () => const LoyaltyScreen()),
@@ -243,103 +243,224 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-class _Sidebar extends ConsumerWidget {
+/// ارتفاع عنصر القائمة وعنوان القسم — مضغوطة حتى تظهر القائمة كلها
+/// على ارتفاع نافذة معتاد، والإعدادات مثبّتة أسفلها فتظهر دائمًا بلا سكرول.
+const double kNavTileHeight = 38;
+const double kNavSectionHeight = 28;
+
+/// عنوان قسم في القائمة الجانبية (v1.3.7): أصغر وأبهت من عناصر القائمة،
+/// بلا أيقونة وبلا تفاعل — لا يبدو زرًا ولا يُضغط. يبقى ثابتًا أعلى
+/// منطقته أثناء السكرول فلا يُقصّ أبدًا.
+class NavSectionHeader extends StatelessWidget {
+  final String title;
+  const NavSectionHeader(this.title, {super.key});
+
+  static const TextStyle style = TextStyle(
+    fontFamily: kFontFamily,
+    fontFamilyFallback: kFontFallback,
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    color: C.neutralFaint,
+    letterSpacing: .8,
+    height: 1.2,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: kNavSectionHeight,
+      // خلفية مطابقة لجسم القائمة حتى لا تظهر العناصر من تحت العنوان الثابت.
+      color: const Color(0xF2081026),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 2),
+      child: Row(children: [
+        Text(title, style: style),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            height: 1,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [C.lineHi, Color(0x00FFFFFF)]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final String title;
+  const _SectionHeaderDelegate(this.title);
+  @override
+  double get minExtent => kNavSectionHeight;
+  @override
+  double get maxExtent => kNavSectionHeight;
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
+      NavSectionHeader(title);
+  @override
+  bool shouldRebuild(_SectionHeaderDelegate old) => old.title != title;
+}
+
+class _Sidebar extends ConsumerStatefulWidget {
   final dynamic user;
   final String current;
   final VoidCallback onLogout;
   const _Sidebar({required this.user, required this.current, required this.onLogout});
+  @override
+  ConsumerState<_Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends ConsumerState<_Sidebar> {
+  final _scroll = ScrollController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.user;
     final shop = Settings.get('shop_name');
+    // الإعدادات مثبّتة أسفل القائمة خارج منطقة السكرول — ظاهرة دائمًا.
+    final settings = _flat.firstWhere((n) => n.id == 'settings');
+    var stagger = 0;
     return Container(
-      width: 268,
+      width: kSidebarWidth,
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-          const Color(0xFF0A1330).withOpacity(.92),
-          const Color(0xFF060B1C).withOpacity(.96),
+          const Color(0xFF0A1330).withOpacity(.88),
+          const Color(0xFF060B1C).withOpacity(.94),
         ]),
-        border: const Border(left: BorderSide(color: C.line)),
+        border: const Border(left: BorderSide(color: G.edge)),
       ),
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 26, 20, 18),
-          child: Row(children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: [BoxShadow(color: C.cyan.withOpacity(.4), blurRadius: 20, spreadRadius: -4)],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: Image.asset('assets/icon/playhub_icon.png', width: 46, height: 46, fit: BoxFit.cover),
-              ),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(shop, style: T.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('PlayHub Manager', style: T.tiny.copyWith(color: C.cyan)),
-              ]),
-            ),
-          ]),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-            children: [
-              for (final g in kNav)
-                if (g.$2.any((n) => n.visible(user.role))) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-                    child: Text(g.$1, style: T.tiny.copyWith(letterSpacing: .6)),
-                  ),
-                  for (final n in g.$2)
-                    if (n.visible(user.role)) _NavTile(item: n, selected: n.id == current, onTap: () => navigate(context, ref, n.id)),
-                ],
-            ],
-          ),
-        ),
-        Container(
-          margin: const EdgeInsets.all(14),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(.05),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: C.line),
-          ),
-          child: Row(children: [
-            Pressable(
-              onTap: () => showAdminProfile(context, ref),
-              builder: (_, hover) => Container(
-                width: 40,
-                height: 40,
+      child: Stack(children: [
+        // لمعة زجاجية قطرية على وجه القائمة (v1.3.7) تحت المحتوى.
+        const Positioned.fill(
+            child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: G.sheen)))),
+        Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+            child: Row(children: [
+              Container(
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: C.brand,
-                  border: Border.all(color: hover ? C.cyan : Colors.transparent, width: 2),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [BoxShadow(color: C.primary.withOpacity(.4), blurRadius: 20, spreadRadius: -4)],
                 ),
-                alignment: Alignment.center,
-                child: user.avatar != null && avatarAsset(user.avatar) != null
-                    ? ClipOval(child: Image.asset(avatarAsset(user.avatar)!, width: 40, height: 40, fit: BoxFit.cover))
-                    : Text(
-                        user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
-                        style: T.h3.copyWith(color: const Color(0xFF021226)),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset('assets/icon/playhub_icon.png', width: 42, height: 42, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  NameText(shop, style: T.h3),
+                  const Text(kAppTitle, style: TextStyle(
+                    fontFamily: kFontFamily,
+                    fontFamilyFallback: kFontFallback,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: C.primary,
+                    letterSpacing: .2,
+                    height: 1.45,
+                  )),
+                ]),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: Scrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              interactive: true,
+              child: CustomScrollView(
+                controller: _scroll,
+                slivers: [
+                  for (final g in kNav)
+                    if (g.$2.any((n) => n.id != 'settings' && n.visible(user.role))) ...[
+                      SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _SectionHeaderDelegate(g.$1),
                       ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        sliver: SliverList.list(children: [
+                          for (final n in g.$2)
+                            if (n.id != 'settings' && n.visible(user.role))
+                              Staggered(
+                                index: stagger++,
+                                from: const Offset(16, 0),
+                                child: _NavTile(
+                                  item: n,
+                                  selected: n.id == widget.current,
+                                  onTap: () => navigate(context, ref, n.id),
+                                ),
+                              ),
+                        ]),
+                      ),
+                    ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(user.username, style: T.body.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(Role.label(user.role), style: T.tiny),
-              ]),
+          ),
+          if (settings.visible(user.role))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: _NavTile(
+                item: settings,
+                selected: settings.id == widget.current,
+                onTap: () => navigate(context, ref, settings.id),
+              ),
             ),
-            IconBtn(Icons.logout_rounded, tooltip: 'تسجيل خروج', onTap: onLogout, color: C.red),
-          ]),
-        ),
+          Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x14FFFFFF), Color(0x08FFFFFF)],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: G.edge),
+            ),
+            child: Row(children: [
+              Pressable(
+                onTap: () => showAdminProfile(context, ref),
+                builder: (_, hover) => Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: C.brand,
+                    border: Border.all(color: hover ? C.primary : Colors.transparent, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: user.avatar != null && avatarAsset(user.avatar) != null
+                      ? ClipOval(child: Image.asset(avatarAsset(user.avatar)!, width: 38, height: 38, fit: BoxFit.cover))
+                      : Text(
+                          user.username.isEmpty ? '?' : user.username.substring(0, 1).toUpperCase(),
+                          style: T.h3.copyWith(color: const Color(0xFF021226)),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  NameText(user.username, style: T.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(Role.label(user.role), style: T.tiny),
+                ]),
+              ),
+              IconBtn(Icons.logout_rounded, tooltip: 'تسجيل خروج', onTap: widget.onLogout, color: C.danger),
+            ]),
+          ),
+        ]),
       ]),
     );
   }
@@ -354,37 +475,49 @@ class _NavTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Pressable(
         onTap: onTap,
         pressedScale: .975,
         builder: (_, hover) => AnimatedContainer(
           duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: kNavTileHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(13),
             gradient: selected
-                ? LinearGradient(colors: [C.cyan.withOpacity(.20), C.blue.withOpacity(.14)])
-                : null,
-            color: !selected && hover ? Colors.white.withOpacity(.05) : null,
-            border: Border.all(color: selected ? C.cyan.withOpacity(.35) : Colors.transparent),
-            boxShadow: selected ? [BoxShadow(color: C.cyan.withOpacity(.12), blurRadius: 18)] : null,
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [C.primary.withOpacity(.22), C.primaryDeep.withOpacity(.14)],
+                  )
+                : (hover
+                    ? const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x12FFFFFF), Color(0x07FFFFFF)],
+                      )
+                    : null),
+            border: Border.all(color: selected ? C.primary.withOpacity(.4) : Colors.transparent),
+            boxShadow: selected ? [BoxShadow(color: C.primary.withOpacity(.14), blurRadius: 16)] : null,
           ),
           child: Row(children: [
-            Icon(item.icon, size: 22, color: selected ? C.cyan : C.text3),
-            const SizedBox(width: 14),
+            Icon(item.icon, size: 20, color: selected ? C.primary : C.neutralFaint),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(item.label,
+                  softWrap: true,
                   style: T.body.copyWith(
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? C.text : C.text2)),
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? C.text : C.text2)),
             ),
             AnimatedContainer(
               duration: const Duration(milliseconds: 240),
               width: 5,
-              height: selected ? 20 : 0,
-              decoration: BoxDecoration(color: C.cyan, borderRadius: BorderRadius.circular(5), boxShadow: [BoxShadow(color: C.cyan.withOpacity(.7), blurRadius: 8)]),
+              height: selected ? 18 : 0,
+              decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(5), boxShadow: [BoxShadow(color: C.primary.withOpacity(.7), blurRadius: 8)]),
             ),
           ]),
         ),
@@ -400,7 +533,7 @@ class _TopBar extends ConsumerWidget {
     final alerts = ref.watch(alertsProvider);
     final shift = ref.watch(myShiftProvider).valueOrNull;
     final now = ref.watch(tickProvider).valueOrNull ?? DateTime.now().millisecondsSinceEpoch;
-    final urgent = alerts.any((a) => a.color == C.red);
+    final urgent = alerts.any((a) => a.color == C.danger);
     return Padding(
       padding: const EdgeInsets.fromLTRB(36, 18, 36, 0),
       child: Row(children: [
@@ -410,35 +543,39 @@ class _TopBar extends ConsumerWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: C.cyan.withOpacity(.08),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [C.primary.withOpacity(.14), C.primary.withOpacity(.05)],
+            ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: C.cyan.withOpacity(.25)),
+            border: Border.all(color: C.primary.withOpacity(.3)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.calendar_today_rounded, size: 18, color: C.cyan),
+            const Icon(Icons.calendar_today_rounded, size: 18, color: C.primary),
             const SizedBox(width: 8),
             Text(fmtDate(now), style: T.body.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(width: 14),
-            const Icon(Icons.access_time_rounded, size: 18, color: C.cyan),
+            const Icon(Icons.access_time_rounded, size: 18, color: C.primary),
             const SizedBox(width: 8),
-            Text(fmtTime(now), style: T.num(18, color: C.cyan)),
+            Text(fmtTime(now), style: T.num(18, color: C.primary)),
           ]),
         ),
         const SizedBox(width: 18),
         shift == null
-            ? const StatusPill('لا توجد وردية مفتوحة', C.amber, icon: Icons.warning_amber_rounded)
-            : StatusPill('وردية مفتوحة منذ ${fmtTime(toI(shift['open_ts']))}', C.green, icon: Icons.circle),
+            ? const StatusPill('لا توجد وردية مفتوحة', C.warning, icon: Icons.warning_amber_rounded)
+            : StatusPill('وردية مفتوحة منذ ${fmtTime(toI(shift['open_ts']))}', C.success, icon: Icons.circle),
         const Spacer(),
         Stack(clipBehavior: Clip.none, children: [
           IconBtn(Icons.notifications_rounded,
-              tooltip: 'التنبيهات', color: urgent ? C.red : C.text2, onTap: () => _showAlerts(context, alerts)),
+              tooltip: 'التنبيهات', color: urgent ? C.danger : C.text2, onTap: () => _showAlerts(context, alerts)),
           if (alerts.isNotEmpty)
             Positioned(
               top: -4,
               right: -4,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: urgent ? C.red : C.amber, borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(color: urgent ? C.danger : C.warning, borderRadius: BorderRadius.circular(99)),
                 child: Text('${alerts.length}', style: T.tiny.copyWith(color: Colors.black, fontWeight: FontWeight.w900)),
               ),
             ),

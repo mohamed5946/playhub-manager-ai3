@@ -8,6 +8,7 @@ import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../repos/session_repo.dart';
 import '../../repos/shift_repo.dart';
+import '../../services/recovery_service.dart';
 
 /// نافذة التنبيهات (تُفتح من جرس الأعلى أو بالضغط على الـ toast).
 Future<void> showNotificationsDialog(BuildContext context) async {
@@ -98,6 +99,12 @@ final safeAlertsProvider = FutureProvider<List<Map<String, Object?>>>((ref) {
   return ShiftRepo.pendingSafeAlerts();
 });
 
+/// عدد أكواد استعادة كلمة مرور المالك الصالحة بكل أنواعها (v1.3.7).
+final recoveryCodeCountProvider = FutureProvider<int>((ref) {
+  ref.watch(revisionProvider);
+  return RecoveryService.activeRecoveryCodeCount();
+});
+
 /// التنبيهات التشغيلية والمالية (القسم 11.5)
 final alertsProvider = Provider<List<AlertItem>>((ref) {
   final now = ref.watch(tickProvider).valueOrNull ?? DateTime.now().millisecondsSinceEpoch;
@@ -106,6 +113,8 @@ final alertsProvider = Provider<List<AlertItem>>((ref) {
   final parts = ref.watch(partitionsProvider).valueOrNull ?? const [];
   final diffs = ref.watch(cashDiffCountProvider).valueOrNull ?? 0;
   final safeAlerts = ref.watch(safeAlertsProvider).valueOrNull ?? const [];
+  final recoveryCodes = ref.watch(recoveryCodeCountProvider).valueOrNull;
+  final currentUser = ref.watch(currentUserProvider);
   ref.watch(revisionProvider);
 
   final out = <AlertItem>[];
@@ -117,24 +126,24 @@ final alertsProvider = Provider<List<AlertItem>>((ref) {
       final left = toI(s['planned_minutes']) * 60 - SessionRepo.elapsedOf(s, now);
       final name = pname[toI(s['partition_id'])] ?? '';
       if (left <= 0) {
-        out.add(AlertItem('exp-${s['id']}', 'انتهت مدة الجلسة', '$name — انتهى الوقت المحدد', C.red, Icons.timer_off_rounded,
+        out.add(AlertItem('exp-${s['id']}', 'انتهت مدة الجلسة', '$name — انتهى الوقت المحدد', C.danger, Icons.timer_off_rounded,
             sessionId: toI(s['id']), urgentSound: true));
       } else if (left <= warn) {
-        out.add(AlertItem('near-${s['id']}', 'اقتراب انتهاء الجلسة', '$name — متبقي ${fmtClock(left)}', C.amber, Icons.timer_rounded,
+        out.add(AlertItem('near-${s['id']}', 'اقتراب انتهاء الجلسة', '$name — متبقي ${fmtClock(left)}', C.warning, Icons.timer_rounded,
             sessionId: toI(s['id'])));
       }
     }
   }
   for (final p in low) {
-    out.add(AlertItem('low-${p['id']}', 'انخفاض مخزون', '${p['name']} — المتبقي ${num2(toD(p['stock']))}', C.amber, Icons.inventory_2_rounded));
+    out.add(AlertItem('low-${p['id']}', 'انخفاض مخزون', '${p['name']} — المتبقي ${num2(toD(p['stock']))}', C.warning, Icons.inventory_2_rounded));
   }
   for (final p in parts) {
     if (p['status'] == 'maintenance') {
-      out.add(AlertItem('mnt-${p['id']}', 'جهاز يحتاج صيانة', '${p['name']} في الصيانة', C.violet, Icons.build_rounded));
+      out.add(AlertItem('mnt-${p['id']}', 'جهاز يحتاج صيانة', '${p['name']} في الصيانة', C.warning, Icons.build_rounded));
     }
   }
   if (diffs > 0) {
-    out.add(AlertItem('diff', 'فرق في الخزنة', '$diffs وردية مُغلقة اليوم بها فرق', C.red, Icons.account_balance_wallet_rounded));
+    out.add(AlertItem('diff', 'فرق في الخزنة', '$diffs وردية مُغلقة اليوم بها فرق', C.danger, Icons.account_balance_wallet_rounded));
   }
   // v1.3.6 — عجز افتتاح الوردية: يبقى ظاهرًا حتى يُقرّه المالك بالضغط عليه.
   for (final a in safeAlerts) {
@@ -142,13 +151,24 @@ final alertsProvider = Provider<List<AlertItem>>((ref) {
       'safe-short-${a['id']}',
       'عجز في افتتاح الوردية',
       'المتوقع ${egp(toD(a['expected']))} — المعدود ${egp(toD(a['counted']))} — العجز ${egp(toD(a['shortfall']))}. اضغط للإقرار (المالك فقط).',
-      C.red,
+      C.danger,
       Icons.warning_rounded,
       ackSafeAlertId: toI(a['id']),
     ));
   }
+  // v1.3.7 (بند 4): لا أكواد استعادة صالحة — للمالك فقط، فلا يعرف
+  // الموظفون أن باب الاستعادة مغلق. يختفي فور إنشاء كود من الأمان.
+  if (recoveryCodes == 0 && currentUser != null && Perm.isAdmin(currentUser.role)) {
+    out.add(const AlertItem(
+      'recovery-codes-zero',
+      'لا توجد أكواد استعادة صالحة',
+      'لو نسيت كلمة مرور المالك لن تستطيع استعادتها من البرنامج — أنشئ كودًا من الإعدادات ← الأمان والتدقيق.',
+      C.red,
+      Icons.key_off_rounded,
+    ));
+  }
   if (Settings.get('last_backup_ok') == '0') {
-    out.add(const AlertItem('backup', 'فشل النسخ الاحتياطي', 'آخر نسخة لم تكتمل — افتح شاشة النسخ الاحتياطي', C.red, Icons.backup_rounded));
+    out.add(const AlertItem('backup', 'فشل النسخ الاحتياطي', 'آخر نسخة لم تكتمل — افتح شاشة النسخ الاحتياطي', C.danger, Icons.backup_rounded));
   }
   return out;
 });

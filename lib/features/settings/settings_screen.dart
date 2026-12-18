@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/anim.dart';
 import '../../core/format.dart';
@@ -10,6 +11,7 @@ import '../../data/database.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../services/fingerprint_service.dart';
+import '../../services/recovery_crypto_service.dart';
 import '../../services/recovery_service.dart';
 import '../backup/backup_screen.dart';
 import '../employees/employees_screen.dart';
@@ -30,10 +32,25 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _tab = 'products';
 
+  @override
+  void initState() {
+    super.initState();
+    // v1.3.7: دخول موجّه لتبويب بعينه (زر «سجّل الدراعات» ← الأجهزة
+    // والدراعات). القيمة تُستهلك مرة واحدة ثم تعود للافتراضي، فالدخول
+    // العادي التالي يفتح أول تبويب كما كان.
+    final wanted = ref.read(settingsTabProvider);
+    if (_tabs.any((t) => t.$1 == wanted)) _tab = wanted;
+    if (wanted != 'products') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(settingsTabProvider.notifier).state = 'products';
+      });
+    }
+  }
+
   static const _tabs = <(String, String, IconData)>[
     ('products', 'المنتجات والأسعار', Icons.local_cafe_rounded),
     ('play', 'أسعار اللعب', Icons.payments_rounded),
-    ('partitions', 'الأجهزة / الـ Partitions', Icons.sports_esports_rounded),
+    ('partitions', 'الأجهزة والغرف', Icons.sports_esports_rounded),
     ('staff', 'الموظفون', Icons.badge_rounded),
     ('shop', 'المحل', Icons.storefront_rounded),
     ('security', 'الأمان والتدقيق', Icons.shield_rounded),
@@ -142,7 +159,7 @@ class _ShopTabState extends State<_ShopTab> {
           SettingSpec('loyalty_redeem_egp', '= كم جنيه (للاستبدال)'),
           SettingSpec('tier_silver', 'نقاط المستوى الفضي'),
           SettingSpec('tier_gold', 'نقاط المستوى الذهبي'),
-          SettingSpec('tier_vip', 'نقاط مستوى VIP'),
+          SettingSpec('tier_vip', 'نقاط المستوى المميز'),
         ]),
       ),
       const _BackgroundSection(),
@@ -369,10 +386,11 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
   bool _busy = false;
   int _seq = 0;
 
-  Future<({int count, String path})> _load() async {
-    final count = await RecoveryService.activeRecoveryCodeCount();
+  Future<({({int setupVariable, int main, int list, int total}) codes, String path, ({String ciphertext, String updatedAt})? encrypted})> _load() async {
+    final codes = await RecoveryService.recoveryCodeBreakdown();
     final path = await RecoveryService.secretFilePath();
-    return (count: count, path: path);
+    final encrypted = await RecoveryCryptoService.storedCiphertext();
+    return (codes: codes, path: path, encrypted: encrypted);
   }
 
   Future<void> _issue() async {
@@ -402,17 +420,73 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
   Widget build(BuildContext context) {
     return SettingsSection(
       title: 'كود الاستعادة',
-      subtitle: 'أكواد متغيّرة لاستعادة كلمة مرور الأدمن عند نسيانها — تُحفظ في ملف secret.txt (آخر 15 كودًا)، ويُقبل أي كود منها مرة واحدة من رابط «نسيت كلمة المرور؟».',
+      subtitle: 'لاستعادة كلمة مرور الأدمن عند نسيانها من رابط «نسيت كلمة المرور؟»: كود إنشاء الحساب والكود الرئيسي، وأكواد متغيّرة إضافية تُحفظ في ملف secret.txt (آخر 15 كودًا، كل كود مرة واحدة).',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FutureBuilder<({int count, String path})>(
+        FutureBuilder<({({int setupVariable, int main, int list, int total}) codes, String path, ({String ciphertext, String updatedAt})? encrypted})>(
           key: ValueKey(_seq),
           future: _load(),
           builder: (c, s) {
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
+            final codes = s.data!.codes;
+            final encrypted = s.data!.encrypted;
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('الأكواد الصالحة الآن: ${s.data!.count}', style: T.body),
+              Text('الأكواد الصالحة الآن: ${codes.total}', style: T.body),
+              const SizedBox(height: 4),
+              Text(
+                'كود إنشاء الحساب: ${codes.setupVariable} · الكود الرئيسي: ${codes.main} · أكواد secret.txt: ${codes.list}',
+                style: T.small.copyWith(color: C.text2),
+              ),
+              if (codes.total == 0) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: C.red.withOpacity(.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: C.red.withOpacity(.4)),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.key_off_rounded, color: C.red, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'لا توجد أكواد استعادة صالحة — لو نسيت كلمة مرور المالك لن تستطيع استعادتها من البرنامج. أنشئ كودًا متغيّرًا الآن واحفظه.',
+                        style: T.small.copyWith(color: C.red),
+                      ),
+                    ),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 6),
               SelectableText('الملف: ${s.data!.path}', style: T.small.copyWith(color: C.text2)),
+              const SizedBox(height: 12),
+              // v1.3.7 (بند 10): النسخة المشفرة بالمفتاح العام — تُنسخ
+              // لبرنامج فك التشفير المنفصل عند الحاجة، ولا تُفك هنا.
+              if (!RecoveryCryptoService.hasPublicKey)
+                Text(
+                  'الاستعادة بالمفتاح الخاص: غير مفعّلة بعد (لا مفتاح عام مضمّن في هذه النسخة) — أكواد الاستعادة أعلاه هي الطريق الحالي.',
+                  style: T.small.copyWith(color: C.text2),
+                )
+              else if (encrypted == null)
+                Text(
+                  'الاستعادة بالمفتاح الخاص: مفعّلة، وستُحفظ نسخة مشفرة من كلمة المرور عند أول تغيير لها.',
+                  style: T.small.copyWith(color: C.text2),
+                )
+              else
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      'الاستعادة بالمفتاح الخاص: نسخة مشفرة محفوظة (آخر تحديث ${encrypted.updatedAt}). انسخها لبرنامج فك التشفير عند الحاجة.',
+                      style: T.small.copyWith(color: C.text2),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  PHButton('نسخ النص المشفر', kind: BtnKind.soft, icon: Icons.content_copy_rounded, onTap: () async {
+                    await Clipboard.setData(ClipboardData(text: encrypted.ciphertext));
+                    if (!c.mounted) return;
+                    toast(c, 'تم نسخ النص المشفر');
+                  }),
+                ]),
             ]);
           },
         ),

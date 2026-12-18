@@ -80,9 +80,9 @@ class _Occupancy extends StatelessWidget {
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 18, runSpacing: 18, children: [
-            Staggered(index: 0, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الذروة', icon: Icons.local_fire_department_rounded, color: C.red, value: Text(maxH == 0 ? '-' : fmtHour12(peakH), style: T.num(30)))),),
-            Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الركود', icon: Icons.nightlight_round, color: C.violet, value: Text(minV == double.infinity ? '-' : fmtHour12(quietH), style: T.num(30))))),
-            Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'أكثر الأيام ازدحامًا', icon: Icons.calendar_month_rounded, color: C.amber, value: Text(maxD == 0 ? '-' : dn[busyD], style: T.num(30))))),
+            Staggered(index: 0, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الذروة', icon: Icons.local_fire_department_rounded, color: C.primary, value: Text(maxH == 0 ? '-' : fmtHour12(peakH), style: T.num(30)))),),
+            Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الركود', icon: Icons.nightlight_round, color: C.neutral, value: Text(minV == double.infinity ? '-' : fmtHour12(quietH), style: T.num(30))))),
+            Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'أكثر الأيام ازدحامًا', icon: Icons.calendar_month_rounded, color: C.primary, value: Text(maxD == 0 ? '-' : dn[busyD], style: T.num(30))))),
           ]),
           const SizedBox(height: 22),
           Staggered(
@@ -97,7 +97,7 @@ class _Occupancy extends StatelessWidget {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     for (int h = 0; h < 24; h++)
                       Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                        GrowBar(fraction: maxH == 0 ? 0 : occ.byHour[h] / maxH, height: 150, width: 16, color: h == peakH && maxH > 0 ? C.red : C.electric),
+                        GrowBar(fraction: maxH == 0 ? 0 : occ.byHour[h] / maxH, height: 150, width: 16, color: h == peakH && maxH > 0 ? C.primary : C.primaryDeep),
                         const SizedBox(height: 6),
                         Text(fmtHour12Short(h), style: T.tiny),
                       ]),
@@ -119,7 +119,7 @@ class _Occupancy extends StatelessWidget {
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                     for (int i = 0; i < 7; i++)
                       Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                        GrowBar(fraction: maxD == 0 ? 0 : occ.byWeekday[i] / maxD, height: 130, width: 30, color: i == busyD && maxD > 0 ? C.amber : C.cyan),
+                        GrowBar(fraction: maxD == 0 ? 0 : occ.byWeekday[i] / maxD, height: 130, width: 30, color: i == busyD && maxD > 0 ? C.primary : C.primaryDeep),
                         const SizedBox(height: 6),
                         Text(dn[i], style: T.tiny),
                       ]),
@@ -137,12 +137,12 @@ class _Occupancy extends StatelessWidget {
             rows: [
               for (final p in parts)
                 [
-                  Text('${p['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700)),
+                  NameText('${p['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700)),
                   Text('${p['sessions']}', style: T.num(14, w: FontWeight.w600)),
                   Text(fmtMinutes(toI(p['minutes'])), style: T.num(14, w: FontWeight.w600)),
                   _rate(openMin == 0 ? 0 : (occ.byPartition[toI(p['id'])] ?? 0) / openMin),
                   // الإيراد بمحاذاة اليسار (بعيدًا عن عمود الإشغال) — v1.3.4.
-                  Text(egp(toD(p['revenue'])), style: T.num(14, color: C.cyan), textAlign: TextAlign.left),
+                  Text(egp(toD(p['revenue'])), style: T.num(14, color: C.primary), textAlign: TextAlign.left),
                 ],
             ],
           ),
@@ -162,7 +162,7 @@ class _Occupancy extends StatelessWidget {
         child: Text('${(v * 100).round()}%', style: T.num(12, w: FontWeight.w700), textAlign: TextAlign.right),
       ),
       const SizedBox(width: 10),
-      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: Colors.white.withOpacity(.08), valueColor: AlwaysStoppedAnimation(v > .6 ? C.green : (v > .3 ? C.cyan : C.amber))))),
+      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: Colors.white.withOpacity(.08), valueColor: AlwaysStoppedAnimation(v > .6 ? C.success : (v > .3 ? C.primary : C.warning))))),
       const SizedBox(width: 12),
       Container(width: 1, height: 22, color: C.line),
     ]);
@@ -190,13 +190,13 @@ class _Revenue extends StatelessWidget {
         final daily = s.data![4] as List<Map<String, Object?>>;
         final hoursOpen = ReportRepo.openMinutesPerDay() / 60 * days;
         final change = prev.revenue == 0 ? null : (cur.revenue - prev.revenue) / prev.revenue * 100;
-        const names = {'payg': 'Pay As You Play', 'fixed': 'مدة محددة', 'open': 'مفتوحة', 'package': 'باقات', 'vip': 'VIP'};
+        const names = {'payg': kLabelPayg, 'fixed': 'مدة محددة', 'open': 'مفتوحة', 'package': 'باقات', 'vip': kLabelVip, 'multi': kLabelMulti};
         final maxD = daily.fold<double>(0, (a, r) => toD(r['revenue']) > a ? toD(r['revenue']) : a);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 18, runSpacing: 18, children: [
-            Staggered(index: 0, child: SizedBox(width: 260, child: StatTile(label: 'إيراد الفترة', icon: Icons.payments_rounded, color: C.cyan, value: CountUp(value: cur.revenue, style: T.num(28), format: egp), foot: change == null ? 'لا توجد فترة سابقة للمقارنة' : '${change >= 0 ? '▲' : '▼'} ${change.abs().toStringAsFixed(1)}% عن الفترة السابقة'))),
-            Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'متوسط الفاتورة', icon: Icons.receipt_long_rounded, color: C.violet, value: CountUp(value: cur.avgInvoice, style: T.num(28), format: egp), foot: '${cur.invoices} فاتورة'))),
-            Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'إيراد لكل ساعة تشغيل', icon: Icons.schedule_rounded, color: C.green, value: CountUp(value: hoursOpen == 0 ? 0 : cur.revenue / hoursOpen, style: T.num(28), format: egp), foot: 'حسب ساعات التشغيل المضبوطة'))),
+            Staggered(index: 0, child: SizedBox(width: 260, child: StatTile(label: 'إيراد الفترة', icon: Icons.payments_rounded, color: C.primary, value: CountUp(value: cur.revenue, style: T.num(28), format: egp), foot: change == null ? 'لا توجد فترة سابقة للمقارنة' : null, footWidget: change == null ? null : DeltaPill(change, meaning: DeltaMeaning.higherIsGood, suffix: 'عن الفترة السابقة')))),
+            Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'متوسط الفاتورة', icon: Icons.receipt_long_rounded, color: C.primary, value: CountUp(value: cur.avgInvoice, style: T.num(28), format: egp), foot: '${cur.invoices} فاتورة'))),
+            Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'إيراد لكل ساعة تشغيل', icon: Icons.schedule_rounded, color: C.primary, value: CountUp(value: hoursOpen == 0 ? 0 : cur.revenue / hoursOpen, style: T.num(28), format: egp), foot: 'حسب ساعات التشغيل المضبوطة'))),
           ]),
           const SizedBox(height: 22),
           Staggered(
@@ -219,7 +219,7 @@ class _Revenue extends StatelessWidget {
                                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                                   GrowBar(fraction: maxD == 0 ? 0 : toD(r['revenue']) / maxD, height: 140, width: 22),
                                   const SizedBox(height: 6),
-                                  Text('${r['day']}'.substring(5), style: T.tiny),
+                                  Text(fmtIsoDay('${r['day']}', withYear: false), style: T.tiny),
                                 ]),
                               ),
                           ]),
@@ -233,13 +233,13 @@ class _Revenue extends StatelessWidget {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('الإيراد لكل جهاز', style: T.h3),
               const SizedBox(height: 12),
-              PHTable(headers: const ['الغرفة', 'الإيراد'], rows: [for (final p in parts) [Text('${p['name']}', style: T.body), Text(egp(toD(p['revenue'])), style: T.num(14, color: C.cyan))]]),
+              PHTable(headers: const ['الغرفة', 'الإيراد'], rows: [for (final p in parts) [NameText('${p['name']}', style: T.body), Text(egp(toD(p['revenue'])), style: T.num(14, color: C.primary))]]),
             ])),
             const SizedBox(width: 18),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('الإيراد حسب نوع الخدمة', style: T.h3),
               const SizedBox(height: 12),
-              PHTable(headers: const ['النوع', 'الجلسات', 'الإيراد'], rows: [for (final r in svc) [Text(names['${r['type']}'] ?? '${r['type']}', style: T.body), Text('${r['n']}', style: T.num(14, w: FontWeight.w600)), Text(egp(toD(r['play'])), style: T.num(14, color: C.cyan))]]),
+              PHTable(headers: const ['النوع', 'الجلسات', 'الإيراد'], rows: [for (final r in svc) [Text(names['${r['type']}'] ?? '${r['type']}', style: T.body), Text('${r['n']}', style: T.num(14, w: FontWeight.w600)), Text(egp(toD(r['play'])), style: T.num(14, color: C.primary))]]),
             ])),
           ]),
         ]);
@@ -312,16 +312,16 @@ class _BreakEvenViewState extends ConsumerState<_BreakEvenView> {
       ),
       const SizedBox(height: 22),
       Wrap(spacing: 18, runSpacing: 18, children: [
-        SizedBox(width: 270, child: StatTile(label: 'نقطة التعادل الشهرية', icon: Icons.flag_rounded, color: C.cyan, value: Text(egp(r.monthlyBreakEven), style: T.num(26)))),
-        SizedBox(width: 270, child: StatTile(label: 'ساعات لعب مطلوبة يوميًا', icon: Icons.schedule_rounded, color: C.green, value: Text(num2(double.parse(r.hoursPerDay.toStringAsFixed(1))), style: T.num(26)))),
-        SizedBox(width: 270, child: StatTile(label: 'ساعات تشغيل لكل جهاز يوميًا', icon: Icons.sports_esports_rounded, color: C.violet, value: Text(num2(double.parse(r.hoursPerDevicePerDay.toStringAsFixed(1))), style: T.num(26)), foot: 'على $devices جهاز')),
-        SizedBox(width: 270, child: StatTile(label: 'الإيراد المستهدف', icon: Icons.track_changes_rounded, color: C.amber, value: Text(egp(r.targetRevenue), style: T.num(26)), foot: 'التعادل + ${num2(_v(_profit))}%')),
+        SizedBox(width: 270, child: StatTile(label: 'نقطة التعادل الشهرية', icon: Icons.flag_rounded, color: C.primary, value: Text(egp(r.monthlyBreakEven), style: T.num(26)))),
+        SizedBox(width: 270, child: StatTile(label: 'ساعات لعب مطلوبة يوميًا', icon: Icons.schedule_rounded, color: C.primary, value: Text(num2(double.parse(r.hoursPerDay.toStringAsFixed(1))), style: T.num(26)))),
+        SizedBox(width: 270, child: StatTile(label: 'ساعات تشغيل لكل جهاز يوميًا', icon: Icons.sports_esports_rounded, color: C.primary, value: Text(num2(double.parse(r.hoursPerDevicePerDay.toStringAsFixed(1))), style: T.num(26)), foot: 'على $devices جهاز')),
+        SizedBox(width: 270, child: StatTile(label: 'الإيراد المستهدف', icon: Icons.track_changes_rounded, color: C.success, value: Text(egp(r.targetRevenue), style: T.num(26)), foot: 'التعادل + ${num2(_v(_profit))}%')),
       ]),
       const SizedBox(height: 18),
       Row(children: [
-        const Icon(Icons.info_outline_rounded, color: C.amber, size: 18),
+        const Icon(Icons.info_outline_rounded, color: C.warning, size: 18),
         const SizedBox(width: 8),
-        Expanded(child: Text('نتائج الحاسبة تقديرية وتعتمد على البيانات المدخلة.', style: T.small.copyWith(color: C.amber))),
+        Expanded(child: Text('نتائج الحاسبة تقديرية وتعتمد على البيانات المدخلة.', style: T.small.copyWith(color: C.warning))),
       ]),
     ]);
   }

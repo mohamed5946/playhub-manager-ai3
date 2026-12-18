@@ -131,14 +131,15 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
           Staggered(
             index: 0,
             child: Glass(
-              glow: hasNewer ? C.cyan : null,
+              glow: hasNewer ? C.primary : null,
               padding: const EdgeInsets.all(24),
-              child: Row(children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
                 Container(
                   width: 52,
                   height: 52,
-                  decoration: BoxDecoration(color: C.cyan.withOpacity(.14), borderRadius: BorderRadius.circular(16)),
-                  child: const Icon(Icons.system_update_rounded, color: C.cyan, size: 28),
+                  decoration: BoxDecoration(color: C.primary.withOpacity(.14), borderRadius: BorderRadius.circular(16)),
+                  child: const Icon(Icons.system_update_rounded, color: C.primary, size: 28),
                 ),
                 const SizedBox(width: 18),
                 Expanded(
@@ -146,7 +147,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     Row(children: [
                       Text('الإصدار الحالي', style: T.label),
                       const SizedBox(width: 10),
-                      Text('v$kAppVersion', style: T.num(22, color: C.cyan)),
+                      Text('v$kAppVersion', style: T.num(22, color: C.primary)),
                     ]),
                     const SizedBox(height: 4),
                     Text(
@@ -167,25 +168,6 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                                               : 'أنت على أحدث إصدار (${latest.tag})',
                       style: T.small,
                     ),
-                    if (_downloading) ...[
-                      const SizedBox(height: 12),
-                      LinearProgressIndicator(
-                        value: _progressTotal == null || _progressTotal == 0 ? null : _progressReceived / _progressTotal!,
-                        backgroundColor: Colors.white.withOpacity(.08),
-                        color: C.cyan,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _progressTotal == null
-                            ? 'جارٍ التنزيل... ${_mb(_progressReceived)} MB'
-                            : 'جارٍ التنزيل... ${_mb(_progressReceived)} / ${_mb(_progressTotal!)} MB',
-                        style: T.tiny,
-                      ),
-                    ],
-                    if (_downloadError != null) ...[
-                      const SizedBox(height: 12),
-                      Text(_downloadError!, style: T.small.copyWith(color: C.red)),
-                    ],
                   ]),
                 ),
                 if (_downloadedPath != null)
@@ -196,6 +178,32 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     const SizedBox(height: 8),
                     PHButton('فتح صفحة الإصدار', kind: BtnKind.soft, icon: Icons.open_in_new_rounded, onTap: () => _open(latest.url)),
                   ]),
+                ]),
+                // شريط تقدم التنزيل في صف لوحده بعرض الكارت تحت الأزرار (v1.3.7) —
+                // لا زر فوقه ولا بجانبه.
+                if (_downloading) ...[
+                  const SizedBox(height: 18),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: _progressTotal == null || _progressTotal == 0 ? null : _progressReceived / _progressTotal!,
+                      minHeight: 8,
+                      backgroundColor: Colors.white.withOpacity(.08),
+                      color: C.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _progressTotal == null || _progressTotal == 0
+                        ? 'جارٍ التنزيل... ${_mb(_progressReceived)} MB'
+                        : 'جارٍ التنزيل... ${_mb(_progressReceived)} / ${_mb(_progressTotal!)} MB (${(_progressReceived / _progressTotal! * 100).round()}%)',
+                    style: T.tiny,
+                  ),
+                ],
+                if (_downloadError != null) ...[
+                  const SizedBox(height: 14),
+                  Text(_downloadError!, style: T.small.copyWith(color: C.danger)),
+                ],
               ]),
             ),
           ),
@@ -204,20 +212,27 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Row(children: [
-                const Icon(Icons.error_outline_rounded, color: C.red, size: 18),
+                const Icon(Icons.error_outline_rounded, color: C.danger, size: 18),
                 const SizedBox(width: 8),
-                Expanded(child: Text(_error!, style: T.small.copyWith(color: C.red))),
+                Expanded(child: Text(_error!, style: T.small.copyWith(color: C.danger))),
               ]),
             ),
           if (_loading && _releases == null)
             const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()))
           else if (_releases != null && _releases!.isEmpty)
-            const EmptyState(icon: Icons.inbox_rounded, title: 'لا توجد إصدارات على GitHub بعد')
+            EmptyState(
+                icon: Icons.inbox_rounded,
+                title: 'لا توجد إصدارات على GitHub بعد',
+                hint: 'عند نشر أول إصدار مستقر سيظهر هنا مع زر التنزيل',
+                actionLabel: 'تحقق من التحديثات',
+                onAction: _loading ? null : _check)
           else if (_releases != null && stable.isEmpty)
-            const EmptyState(
+            EmptyState(
                 icon: Icons.science_rounded,
                 title: 'لا توجد إصدارات مستقرة منشورة بعد',
-                hint: 'الإصدارات التجريبية لا تظهر في هذه القائمة')
+                hint: 'الإصدارات التجريبية لا تظهر في هذه القائمة — أول إصدار مستقر سيظهر هنا',
+                actionLabel: 'تحقق من التحديثات',
+                onAction: _loading ? null : _check)
           else if (_releases != null)
             for (int i = 0; i < stable.length; i++)
               Staggered(
@@ -228,8 +243,8 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     padding: const EdgeInsets.all(20),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Expanded(child: Text(stable[i].name.isEmpty ? stable[i].tag : stable[i].name, style: T.h3)),
-                        if (UpdateService.isNewer(stable[i].tag)) const StatusPill('جديد', C.cyan, icon: Icons.fiber_new_rounded),
+                        Expanded(child: NameText(stable[i].name.isEmpty ? stable[i].tag : stable[i].name, style: T.h3)),
+                        if (UpdateService.isNewer(stable[i].tag)) const StatusPill('جديد', C.primary, icon: Icons.fiber_new_rounded),
                         const SizedBox(width: 8),
                         Text(
                           stable[i].publishedAt == null ? '' : fmtDate(stable[i].publishedAt!.millisecondsSinceEpoch),

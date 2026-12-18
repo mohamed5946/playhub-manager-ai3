@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 7;
+  static const schemaVersion = 9;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -105,6 +105,30 @@ class AppDb {
               acknowledged_at INTEGER,
               acknowledged_by INTEGER REFERENCES users(id))''');
           }
+          if (oldV < 8) {
+            // v1.3.7 — أرشفة العميل (حذف ناعم): عميل له سجل جلسات/فواتير/
+            // رصيد يُخفى من القوائم بدل حذفه، فتبقى التقارير سليمة.
+            // قواعد قديمة جدًا قد لا يكون فيها جدول العملاء أصلًا
+            // (يُنشأ لاحقًا بعمود الأرشفة) — لا نكسر الترقية.
+            final hasCustomers = await d.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='customers'");
+            if (hasCustomers.isNotEmpty) {
+              final cols = await d.rawQuery('PRAGMA table_info(customers)');
+              if (!cols.any((c) => c['name'] == 'archived')) {
+                await d.execute('ALTER TABLE customers ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+              }
+            }
+          }
+          if (oldV < 9) {
+            // v1.3.7 (بند 10) — نسخة مشفرة من كلمة مرور المالك
+            // بالمفتاح العام المضمّن، لاستعادتها بالمفتاح الخاص في
+            // برنامج فك التشفير المنفصل. صف واحد فقط، إضافة فقط —
+            // لا حذف ولا تعديل لأي بيانات موجودة.
+            await d.execute('''CREATE TABLE owner_password_recovery(
+              id INTEGER PRIMARY KEY CHECK(id = 1),
+              ciphertext TEXT NOT NULL,
+              updated_at TEXT)''');
+          }
         },
       ),
     );
@@ -162,6 +186,7 @@ class AppDb {
       loyalty_points INTEGER NOT NULL DEFAULT 0,
       total_minutes INTEGER NOT NULL DEFAULT 0,
       total_spent REAL NOT NULL DEFAULT 0,
+      archived INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL)''',
     '''CREATE TABLE packages(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -356,6 +381,10 @@ class AppDb {
       code_hash TEXT NOT NULL UNIQUE,
       created_at TEXT NOT NULL,
       consumed INTEGER NOT NULL DEFAULT 0)''',
+    '''CREATE TABLE owner_password_recovery(
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      ciphertext TEXT NOT NULL,
+      updated_at TEXT)''',
     '''CREATE TABLE safe_movements(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       kind TEXT NOT NULL,

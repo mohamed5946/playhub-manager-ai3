@@ -24,11 +24,16 @@ class LoyaltyScreen extends ConsumerWidget {
           PageHeader('الولاء والمكافآت', subtitle: 'نقاط مقابل ساعات اللعب والمشتريات، تُستبدل برصيد في حساب العميل', actions: [
             if (Perm.isManager(user.role)) PHButton('مكافأة جديدة', icon: Icons.add_rounded, onTap: () => _newReward(context, ref)),
           ]),
+          // حدود المستويات (v1.3.7): فضي من 100، ذهبي من 500، مميز من 1,500 نقطة
+          // (القيم من الإعدادات، والنص تحت كل مستوى يذكر حدّه صراحة).
           Wrap(spacing: 18, runSpacing: 18, children: [
-            _tier(0, 'برونزي', 0, 0),
-            _tier(1, 'فضي', 1, Settings.getI('tier_silver')),
-            _tier(2, 'ذهبي', 2, Settings.getI('tier_gold')),
-            _tier(3, 'VIP', 3, Settings.getI('tier_vip')),
+            _tier(0, 'برونزي', 0, 0, 'كل عميل جديد — حتى ${num0(Settings.getI('tier_silver') - 1)} نقطة'),
+            _tier(1, 'فضي', 1, Settings.getI('tier_silver'),
+                'من ${num0(Settings.getI('tier_silver'))} إلى ${num0(Settings.getI('tier_gold') - 1)} نقطة'),
+            _tier(2, 'ذهبي', 2, Settings.getI('tier_gold'),
+                'من ${num0(Settings.getI('tier_gold'))} إلى ${num0(Settings.getI('tier_vip') - 1)} نقطة'),
+            _tier(3, kLabelVip, 3, Settings.getI('tier_vip'),
+                'من ${num0(Settings.getI('tier_vip'))} نقطة فأكثر'),
           ]),
           const SizedBox(height: 10),
           Text('القاعدة الحالية: ${Settings.get('loyalty_pts_per_hour')} نقطة لكل ساعة + ${Settings.get('loyalty_pts_per_10egp')} نقطة لكل 10 ج.م', style: T.small),
@@ -39,14 +44,19 @@ class LoyaltyScreen extends ConsumerWidget {
             future: CustomerRepo.rewards(),
             builder: (c, s) {
               if (!s.hasData) return const SizedBox();
-              if (s.data!.isEmpty) return Text('لا توجد مكافآت بعد', style: T.small);
               return PHTable(
-                flex: const [2, 1.2, 1.2, 1.6],
+                flex: const [2.6, 1.2, 1.2, 1.6],
                 headers: const ['المكافأة', 'النقاط', 'القيمة', ''],
+                emptyTitle: 'لا توجد مكافآت بعد',
+                emptyHint: Perm.isManager(user.role)
+                    ? 'أضف مكافأة (مثل ساعة مجانية) عشان العملاء يستبدلوا نقاطهم برصيد'
+                    : 'المكافآت يضيفها المدير — ستظهر هنا فور إضافتها',
+                emptyActionLabel: Perm.isManager(user.role) ? 'مكافأة جديدة' : null,
+                onEmptyAction: Perm.isManager(user.role) ? () => _newReward(context, ref) : null,
                 rows: [
                   for (final r in s.data!)
                     [
-                      Text('${r['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700)),
+                      Text('${r['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700), softWrap: true),
                       Text('${r['points_cost']}', style: T.num(15, color: C.amber)),
                       Text(egp(toD(r['credit_value'])), style: T.num(15, color: C.cyan)),
                       Row(mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -73,13 +83,15 @@ class LoyaltyScreen extends ConsumerWidget {
               if (!s.hasData) return const SizedBox();
               final list = [...s.data!]..sort((a, b) => toI(b['loyalty_points']).compareTo(toI(a['loyalty_points'])));
               return PHTable(
-                flex: const [.6, 2, 1.2, 1.2],
+                flex: const [.6, 2.6, 1.2, 1.2],
                 headers: const ['#', 'العميل', 'المستوى', 'النقاط'],
+                emptyTitle: 'لا يوجد عملاء بعد',
+                emptyHint: 'أضف عميلًا من شاشة العملاء، وستظهر هنا نقاطه ومستواه كلما لعب أو اشترى',
                 rows: [
                   for (int i = 0; i < list.length && i < 10; i++)
                     [
                       Text('${i + 1}', style: T.num(15, color: i == 0 ? C.amber : C.text2)),
-                      Text('${list[i]['name']}', style: T.body),
+                      Text('${list[i]['name']}', style: T.body, softWrap: true),
                       Builder(builder: (_) {
                         final t = CustomerRepo.tierOf(toI(list[i]['loyalty_points']));
                         return StatusPill(t.name, tierColor(t.level));
@@ -95,11 +107,17 @@ class LoyaltyScreen extends ConsumerWidget {
     );
   }
 
-  Widget _tier(int i, String name, int level, int pts) => Staggered(
+  Widget _tier(int i, String name, int level, int pts, String foot) => Staggered(
         index: i,
         child: SizedBox(
           width: 230,
-          child: StatTile(label: name, icon: Icons.workspace_premium_rounded, color: tierColor(level), value: Text(level == 0 ? 'البداية' : '${num0(pts)} نقطة', style: T.num(24)), foot: level == 0 ? 'كل عميل جديد' : 'يبدأ عند هذا الرصيد'),
+          child: StatTile(
+            label: name,
+            icon: Icons.workspace_premium_rounded,
+            color: tierColor(level),
+            value: Text(level == 0 ? 'البداية' : 'من ${num0(pts)} نقطة', style: T.num(24), softWrap: true),
+            foot: foot,
+          ),
         ),
       );
 
@@ -164,8 +182,6 @@ class LoyaltyScreen extends ConsumerWidget {
         ],
       ),
     );
-    name.dispose();
-    pts.dispose();
-    val.dispose();
+    Future.delayed(const Duration(milliseconds: 400), () { name.dispose(); pts.dispose(); val.dispose(); });
   }
 }

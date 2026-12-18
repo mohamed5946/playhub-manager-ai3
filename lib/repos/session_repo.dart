@@ -20,12 +20,12 @@ class SType {
   static const multi = 'multi';
 
   static String label(String t) => switch (t) {
-        payg => 'Pay As You Play',
+        payg => kLabelPayg,
         fixed => 'مدة محددة',
         open => 'جلسة مفتوحة',
         package => 'من باقة',
-        vip => 'VIP',
-        multi => 'متعدد (Multi)',
+        vip => kLabelVip,
+        multi => kLabelMulti,
         _ => t,
       };
 }
@@ -101,7 +101,7 @@ class SessionRepo {
     if (players < 1 || players > Pricing.maxPlayers) {
       return 'عدد اللاعبين من 1 إلى ${Pricing.maxPlayers}';
     }
-    if (type == SType.multi && players < 3) return 'جلسة Multi تحتاج 3 أو 4 لاعبين';
+    if (type == SType.multi && players < 3) return 'الجلسة الجماعية تحتاج 3 أو 4 لاعبين';
     if (type == SType.fixed && (plannedMinutes == null || plannedMinutes <= 0)) {
       return 'حدد مدة الجلسة';
     }

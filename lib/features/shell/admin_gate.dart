@@ -41,7 +41,9 @@ Future<bool> askAdminPassword(BuildContext context, WidgetRef ref,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       Future<void> go() async {
         if (admins.isEmpty) {
-          if (AuthService.verifyAdminPassword(c.text)) {
+          final adminOk = await AuthService.verifyAdminPassword(c.text);
+          if (!ctx.mounted) return;
+          if (adminOk) {
             Navigator.pop(ctx, true);
           } else {
             await Audit.log('محاولة فاشلة لفتح الإعدادات', entity: 'settings');
@@ -52,6 +54,7 @@ Future<bool> askAdminPassword(BuildContext context, WidgetRef ref,
         }
         final name = chosen ?? '';
         final r = await AuthService.login(name, c.text);
+        if (!ctx.mounted) return;
         if (r.status == LoginStatus.ok && r.user!.role == Role.admin) {
           Navigator.pop(ctx, true);
         } else {
