@@ -75,16 +75,39 @@ class BackupService {
     }
   }
 
-  /// الأحدث أولًا
+  /// الأحدث أولًا. قراءة غير متزامنة: listSync/lastModifiedSync كانا
+  /// يحجبان خيط الواجهة مع كل إعادة بناء لصفحة النسخ الاحتياطي.
   static Future<List<File>> list() async {
     final d = Directory(await dir());
-    final fs = d
-        .listSync()
-        .whereType<File>()
-        .where((f) => p.basename(f.path).startsWith('playhub_') && f.path.endsWith('.db'))
-        .toList();
-    fs.sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+    final fs = <File>[];
+    await for (final e in d.list()) {
+      if (e is File &&
+          p.basename(e.path).startsWith('playhub_') &&
+          e.path.endsWith('.db')) {
+        fs.add(e);
+      }
+    }
+    final stamps = <String, DateTime>{};
+    for (final f in fs) {
+      stamps[f.path] = (await f.stat()).modified;
+    }
+    fs.sort((a, b) => stamps[b.path]!.compareTo(stamps[a.path]!));
     return fs;
+  }
+
+  /// حذف نسخة احتياطية واحدة بعينها (طلب محمد 19 ديسمبر) — لا يقبل
+  /// إلا ملف نسخة داخل مجلد النسخ نفسه، ويسجّل في التدقيق.
+  static Future<bool> deleteOne(String path) async {
+    final name = p.basename(path);
+    if (!name.startsWith('playhub_') || !name.endsWith('.db')) return false;
+    final target = await dir();
+    if (p.dirname(p.absolute(path)) != p.absolute(target)) return false;
+    final f = File(path);
+    if (!await f.exists()) return false;
+    await f.delete();
+    await Audit.log('حذف نسخة احتياطية', entity: name);
+    await Diag.info('backup', 'حُذفت نسخة احتياطية $name');
+    return true;
   }
 
   /// نسخة تلقائية يومية: تُنفَّذ عند التشغيل وبعدها دوريًا إن لم تُنشأ نسخة اليوم.

@@ -35,6 +35,34 @@ Offset loginPlayerFlyOffset(LoginPlayer p, Size size) {
   return Offset(dx, dy);
 }
 
+/// عرض اللاعب الأساسي زي المعاينة المعتمدة: min(27vw, 30vh, 400).
+double loginPlayerBaseWidth(Size size) =>
+    math.min(size.width * .27, math.min(size.height * .30, 400));
+
+/// موضع اللاعب زي المعاينة: العمودان حوالين الكارت مباشرة (الحافة
+/// الداخلية عند مركز الشاشة ±198 في الشاشات الواسعة)، والصفوف
+/// متداخلة، واللي في النص مزاح لبره سنة. لا تطرف على الأطراف.
+Rect loginPlayerRect(LoginPlayer p, Size size) {
+  final pw = loginPlayerBaseWidth(size);
+  final scale = switch (p.row) { 0 => .95, 1 => 1.02, _ => 1.12 };
+  final w = pw * scale;
+  final h = w * 50 / 39;
+  final step = pw * .862;
+  final totalH = step * 2 + pw * 1.12 * 50 / 39;
+  final top = size.height / 2 - totalH / 2 + step * p.row;
+  final anchor = math.min(198.0, size.width * .30);
+  final outward = p.row == 1 ? pw * .14 : 0.0;
+  final left = p.left
+      ? size.width / 2 - anchor - w - outward
+      : size.width / 2 + anchor + outward;
+  return Rect.fromLTWH(left, top, w, h);
+}
+
+/// بهتان خفيف يخلي اللعيبة جزء من الصفحة وملامحهم باينة.
+double loginPlayerOpacity(LoginPlayer p, double mood) =>
+    ((switch (p.row) { 0 => .84, 1 => .88, _ => .92 }) + mood * .06)
+        .clamp(0.0, 1.0);
+
 class LoginSceneBackground extends StatelessWidget {
   final double phase; // 0..1 تتكرر ببطء
   final Offset mouse; // -1..1
@@ -66,9 +94,9 @@ class _ScenePainter extends CustomPainter {
 
   static final _rnd = math.Random(137);
   static final _stars =
-      List.generate(90, (_) => Offset(_rnd.nextDouble(), _rnd.nextDouble()));
+      List.generate(54, (_) => Offset(_rnd.nextDouble(), _rnd.nextDouble()));
   static final _shapes = List.generate(
-      22,
+      14,
       (i) => (
             x: _rnd.nextDouble(),
             y: _rnd.nextDouble() * .85,
@@ -231,45 +259,62 @@ class LoginPlayers extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final size = Size(box.maxWidth, box.maxHeight);
-      final pw = (size.width * .235).clamp(120.0, 340.0);
-      final ph = pw * 1.28;
       return Stack(children: [
-        for (final p in kLoginPlayers) _player(p, size, pw, ph),
+        for (final p in kLoginPlayers) _player(p, size),
       ]);
     });
   }
 
-  Widget _player(LoginPlayer p, Size size, double pw, double ph) {
+  Widget _player(LoginPlayer p, Size size) {
+    final rect = loginPlayerRect(p, size);
     final bob =
-        math.sin(phase * math.pi * 2 + p.row * 1.7 + (p.left ? 0 : 2.4)) * 6;
-    final baseX = p.left ? -pw * .18 : size.width - pw * .82;
-    final centers = [.24, .52, .80];
-    final baseY = size.height * centers[p.row] - ph / 2;
+        math.sin(phase * math.pi * 2 + p.row * 1.7 + (p.left ? 0 : 2.4)) * 5;
     final flyOffset =
         loginPlayerFlyOffset(p, size) * Curves.easeInCubic.transform(fly);
-    final parallax = Offset(mouse.dx * 10 * p.depth, mouse.dy * 7 * p.depth);
-    final opacity = ((p.row == 2
-                ? .96
-                : p.row == 1
-                    ? .88
-                    : .78) +
-            mood * .12)
-        .clamp(0.0, 1.0);
+    final parallax = Offset(mouse.dx * 8 * p.depth, mouse.dy * 5 * p.depth);
+    final opacity = loginPlayerOpacity(p, mood) * (1 - fly * .25);
+    final tint = p.left ? C.primarySoft : const Color(0xFFFF5A4E);
     return Positioned(
-      left: baseX + parallax.dx + flyOffset.dx,
-      top: baseY + bob + parallax.dy + flyOffset.dy,
-      width: pw,
-      height: ph,
+      left: rect.left + parallax.dx + flyOffset.dx,
+      top: rect.top + bob + parallax.dy + flyOffset.dy,
+      width: rect.width,
+      height: rect.height,
       child: IgnorePointer(
-        child: Opacity(
-          opacity: opacity * (1 - fly * .25),
-          child: Image.asset(
-            p.asset,
-            key: Key('login-player-${p.keyName}'),
-            fit: BoxFit.contain,
-            alignment: Alignment.bottomCenter,
-            filterQuality: FilterQuality.medium,
-          ),
+        child: RepaintBoundary(
+          child: Stack(children: [
+            // نور دافي منتشر ورا اللاعب يذوبه في الخلفية من غير
+            // هالة سودا ولا بلور مكلف.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -.1),
+                    radius: .72,
+                    colors: [
+                      const Color(0xFFFFD682).withOpacity(.13 * opacity),
+                      tint.withOpacity(.07 * opacity),
+                      Colors.transparent,
+                    ],
+                    stops: const [0, .55, 1],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Image.asset(
+                p.asset,
+                key: Key('login-player-${p.keyName}'),
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                cacheWidth: (rect.width * 1.6).round(),
+                filterQuality: FilterQuality.medium,
+                // ألفا الصورة نفسها بدل Opacity حتى لا تُبنى طبقة
+                // حفظ منفصلة لكل لاعب في كل إطار.
+                color: Color.fromRGBO(255, 255, 255, opacity),
+                colorBlendMode: BlendMode.modulate,
+              ),
+            ),
+          ]),
         ),
       ),
     );

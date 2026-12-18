@@ -10,14 +10,9 @@ import '../../data/audit.dart';
 import '../settings/settings_widgets.dart';
 
 /// صفحة Developer المستقلة — بره الإعدادات، ولا تُفتح إلا بكود
-/// دعوة من بوابة وضع المطوّر (developer_gate.dart)، وتتقفل عند
-/// الخروج منها. فيها لصق المفتاح العام لاستعادة كلمة مرور المالك
-/// بالمفتاحين وتفعيله بباسورد الأدمن، وحالة التغطية، ونسخ نص
-/// الاستعادة المشفر للمفكك — وده سبب وجودها بره الإعدادات: لو
-/// الأدمن نسي الباسورد يقدر ينسخ النص ويفكه بالمفتاح الخاص.
-/// الملصوق يُحفظ في إعدادات البرنامج المحلية ويقدّم على المفتاح
-/// المضمّن الافتراضي، ومسحه يرجع للمضمّن. النسخ المشفرة القديمة
-/// تفضل كما هي عند اللصق/الاستبدال/المسح.
+/// دعوة من بوابة وضع المطوّر، وتتقفل عند الخروج منها. تعرض حالة
+/// تغطية كل المستخدمين بالمفتاح العام الثابت المضمّن في البرنامج
+/// ونسخ نص الاستعادة المشفر للمفكك. لا يوجد لصق مفتاح.
 class DeveloperScreen extends StatefulWidget {
   const DeveloperScreen({super.key});
   @override
@@ -25,16 +20,8 @@ class DeveloperScreen extends StatefulWidget {
 }
 
 class _DeveloperScreenState extends State<DeveloperScreen> {
-  final _keyController = TextEditingController();
-  String? _keyError;
   bool _busy = false;
   int _seq = 0;
-
-  @override
-  void dispose() {
-    _keyController.dispose();
-    super.dispose();
-  }
 
   void _refresh() {
     if (mounted) {
@@ -81,57 +68,13 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
     return ok == true;
   }
 
-  Future<void> _activate(List<String> admins) async {
-    if (_busy) return;
-    final parsed =
-        RecoveryCryptoService.parsePublicKeyInput(_keyController.text);
-    if (parsed.key == null) {
-      setState(() => _keyError = parsed.error);
-      return;
-    }
-    setState(() => _keyError = null);
-    final pasted = RecoveryCryptoService.pastedPublicKeyBase64;
-    if (pasted != null && pasted != parsed.key) {
-      final sure = await confirmDialog(
-        context,
-        'استبدال المفتاح العام؟',
-        'فيه مفتاح ملصوق شغال دلوقتي (${RecoveryCryptoService.fingerprint(pasted)}). '
-            'الاستبدال بالمفتاح الجديد (${RecoveryCryptoService.fingerprint(parsed.key!)}) '
-            'مش هيمسح النسخ المشفرة القديمة ولا هيعيد تشفيرها — هتفضل كما هي، '
-            'والمفتاح الجديد يسري على النسخ اللي تتعمل من دلوقتي.',
-        ok: 'استبدال',
-      );
-      if (!sure || !mounted) return;
-    }
-    setState(() => _busy = true);
-    final ok = await _askAdminPassword(
-      title: 'تفعيل المفتاح العام',
-      subtitle: 'أكّد باسورد الأدمن الحالي مرة واحدة: المفتاح هيتفعّل '
-          'وتتعمل نسخة مشفرة من باسورد الحساب ده فورًا، من غير تغيير الباسورد. '
-          'باسورد غلط أو إلغاء = المفتاح مش هيتفعّل ومفيش حاجة هتتغير.',
-      okLabel: 'تفعيل وتغطية حسابي',
-      admins: admins,
-      onSubmit: (username, password) => AuthService.activateRecoveryPublicKey(
-        keyInput: parsed.key!,
-        username: username,
-        password: password,
-      ),
-    );
-    if (!mounted) return;
-    if (ok) {
-      _keyController.clear();
-      toast(context, 'اتفعّل المفتاح العام واتعملت نسخة مشفرة لحسابك');
-    }
-    _refresh();
-  }
-
   Future<void> _coverNow(RecoveryCoverage c, List<String> admins) async {
     if (_busy) return;
     setState(() => _busy = true);
     final ok = await _askAdminPassword(
       title: 'تغطية حساب ${c.username}',
       subtitle: 'أكّد باسورد الحساب الحالي: هتتعمل نسخة مشفرة منه '
-          'بالمفتاح الفعّال فورًا، من غير تغيير الباسورد.',
+          'بالمفتاح الثابت فورًا، من غير تغيير الباسورد.',
       okLabel: 'تغطية دلوقتي',
       admins: admins,
       fixedUsername: c.username,
@@ -145,7 +88,7 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
 
   /// نسخ نص الاستعادة المشفر (PHR1…): الصفحة نفسها مفتوحة بكود
   /// الدعوة، فالنسخ من غير باسورد أدمن — لأن الغرض إن الأدمن لو
-  /// نسي الباسورد ينسخ النص ويفكه بالمفتاح الخاص في المفكك.
+  /// نسي الباسورد ينسخ النص ويفكه المفكك مباشرة.
   /// النص الكامل لا يظهر في القائمة، يُنسخ فقط.
   Future<void> _copyCiphertext({
     required String label,
@@ -165,27 +108,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
         toast(
             context, 'اتنسخ نص الاستعادة المشفر — الصقه في برنامج فك التشفير');
     }
-    _refresh();
-  }
-
-  Future<void> _clearPasted() async {
-    if (_busy) return;
-    final sure = await confirmDialog(
-      context,
-      'مسح المفتاح الملصوق؟',
-      'البرنامج هيرجع للمفتاح العام المضمّن الافتراضي '
-          '(${RecoveryCryptoService.fingerprint(RecoveryCryptoService.effectivePublicKeyBase64)} '
-          'هو الفعّال دلوقتي من اللصق). النسخ المشفرة المحفوظة مش هتتمسح '
-          'ولا هتتعاد — هتفضل كما هي، والتغطية بالمضمّن تتعمل عند أول '
-          'دخول ناجح أو بزر «تغطية دلوقتي».',
-      ok: 'مسح والرجوع للمضمّن',
-      danger: true,
-    );
-    if (!sure || !mounted) return;
-    setState(() => _busy = true);
-    await RecoveryCryptoService.clearPastedPublicKey();
-    if (!mounted) return;
-    toast(context, 'اتمسح المفتاح الملصوق — الفعّال دلوقتي هو المضمّن');
     _refresh();
   }
 
@@ -240,7 +162,6 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
         final coveredCount =
             coverage.where((x) => x.coveredByCurrentKey).length;
         final hasKey = RecoveryCryptoService.hasPublicKey;
-        final usesPasted = RecoveryCryptoService.usesPastedPublicKey;
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Staggered(
             index: 0,
@@ -265,22 +186,15 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                           ),
                           Text(
                             hasKey
-                                ? 'المفتاح الفعّال: ${usesPasted ? 'ملصوق هنا' : 'المضمّن في البرنامج'} '
+                                ? 'المفتاح العام الثابت مضمّن في البرنامج '
                                     '(${RecoveryCryptoService.fingerprint(RecoveryCryptoService.effectivePublicKeyBase64)})'
-                                : 'لا يوجد مفتاح عام صالح — الصق مفتاحًا تحت.',
+                                : 'لا يوجد مفتاح عام ثابت صالح في البرنامج.',
                             style: T.body,
                           ),
                         ]),
-                    if (RecoveryCryptoService.pastedKeyIsInvalid) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'تنبيه: فيه قيمة محفوظة في الإعدادات مش مفتاح صالح، فالبرنامج شغال بالمضمّن. الصق مفتاحًا سليمًا أو امسح المحفوظ.',
-                        style: T.small.copyWith(color: C.amber),
-                      ),
-                    ],
                     const SizedBox(height: 8),
                     Text(
-                      'المستخدمون المتغطون بالمفتاح الفعّال: $coveredCount من ${coverage.length}. '
+                      'المستخدمون المتغطون بالمفتاح الثابت: $coveredCount من ${coverage.length}. '
                       'اللي لسه مش متغطي يتغطى تلقائيًا أول دخول ناجح بالباسورد أو عند تغيير الباسورد، أو دلوقتي بزر «تغطية دلوقتي».',
                       style: T.small.copyWith(color: C.text2),
                     ),
@@ -290,48 +204,10 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
           Staggered(
             index: 1,
             child: SettingsSection(
-              title: 'لصق مفتاح عام',
-              subtitle:
-                  'الصق المفتاح العام من برنامج فك التشفير (سطر PHR-PUBLIC-1 أو محتوى ملفه كله). '
-                  'المفتاح الخاص لا يتلصق هنا أبدًا. التفعيل بيطلب باسورد الأدمن مرة واحدة '
-                  'عشان يعمل النسخة المشفرة فورًا.',
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PHField(
-                      controller: _keyController,
-                      label: 'المفتاح العام (Base64 — 32 بايت X25519)',
-                      hint: 'PHR-PUBLIC-1:…',
-                      icon: Icons.key_rounded,
-                      maxLines: 3,
-                      textDirection: TextDirection.ltr,
-                      errorText: _keyError,
-                      onChanged: (_) {
-                        if (_keyError != null) setState(() => _keyError = null);
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(spacing: 10, runSpacing: 10, children: [
-                      PHButton('تفعيل المفتاح',
-                          icon: Icons.check_rounded,
-                          onTap: _busy ? null : () => _activate(admins)),
-                      if (usesPasted ||
-                          RecoveryCryptoService.pastedKeyIsInvalid)
-                        PHButton('مسح الملصوق والرجوع للمضمّن',
-                            kind: BtnKind.danger,
-                            icon: Icons.delete_outline_rounded,
-                            onTap: _busy ? null : _clearPasted),
-                    ]),
-                  ]),
-            ),
-          ),
-          Staggered(
-            index: 2,
-            child: SettingsSection(
               title: 'تغطية كل المستخدمين',
               subtitle:
-                  'مين متغطي بالمفتاح الفعّال ومين لسه. النص المشفر الكامل مش بيظهر هنا — '
-                  'زرار النسخ بينسخه عشان يتلصق في برنامج فك التشفير مع المفتاح الخاص. '
+                  'مين متغطي بالمفتاح الثابت ومين لسه. النص المشفر الكامل مش بيظهر هنا — '
+                  'زرار النسخ بينسخه عشان يتلصق في برنامج فك التشفير. '
                   'كل المستخدمين ظاهرين هنا بحالتهم، واللي لسه مش متغطي يتغطى أول دخول ناجح بالباسورد أو عند تغيير الباسورد.',
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,9 +228,9 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                                         style: T.body),
                                     Text(
                                       x.coveredByCurrentKey
-                                          ? 'متغطي بالمفتاح الفعّال${x.updatedAt == null ? '' : ' — آخر نسخة ${_dateOnly(x.updatedAt)}'}'
+                                          ? 'متغطي بالمفتاح الثابت${x.updatedAt == null ? '' : ' — آخر نسخة ${_dateOnly(x.updatedAt)}'}'
                                           : x.hasCopy
-                                              ? 'فيه نسخة بمفتاح سابق أو لكلمة سابقة — لسه مش متغطي بالمفتاح الفعّال؛ يتغطى أول دخول ناجح بالباسورد أو عند تغيير الباسورد'
+                                              ? 'فيه نسخة بمفتاح سابق أو لكلمة سابقة — لسه مش متغطي بالمفتاح الثابت؛ يتغطى أول دخول ناجح بالباسورد أو عند تغيير الباسورد'
                                               : 'لسه مش متغطي — مفيش نسخة مشفرة؛ يتغطى أول دخول ناجح بالباسورد أو عند تغيير الباسورد',
                                       style: T.small.copyWith(color: C.text2),
                                     ),

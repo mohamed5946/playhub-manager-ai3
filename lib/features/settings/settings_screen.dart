@@ -257,10 +257,16 @@ class _SecurityTab extends ConsumerStatefulWidget {
 
 class _SecurityTabState extends ConsumerState<_SecurityTab> {
   bool _fpAvailable = false;
+  // مستقبلات مخزّنة مرة واحدة: إنشاؤها داخل build كان يعيد استعلام
+  // 200 صف تدقيق و100 تشخيص مع كل إعادة بناء فيعلّق الصفحة.
+  late final Future<List<Map<String, Object?>>> _auditFuture;
+  late final Future<List<Map<String, Object?>>> _diagFuture;
 
   @override
   void initState() {
     super.initState();
+    _auditFuture = AppDb.db.query('audit_log', orderBy: 'id DESC', limit: 200);
+    _diagFuture = AppDb.db.query('diag_log', orderBy: 'id DESC', limit: 100);
     FingerprintService().isAvailable().then((v) {
       if (mounted) setState(() => _fpAvailable = v);
     });
@@ -316,7 +322,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
         title: 'سجل التدقيق',
         subtitle: 'آخر 200 عملية حساسة',
         child: FutureBuilder<List<Map<String, Object?>>>(
-          future: AppDb.db.query('audit_log', orderBy: 'id DESC', limit: 200),
+          future: _auditFuture,
           builder: (c, s) {
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
             return PHTable(
@@ -339,7 +345,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
         title: 'سجل التشخيص',
         subtitle: 'أخطاء النظام بأسبابها — بدون كلمات مرور',
         child: FutureBuilder<List<Map<String, Object?>>>(
-          future: AppDb.db.query('diag_log', orderBy: 'id DESC', limit: 100),
+          future: _diagFuture,
           builder: (c, s) {
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
             if (s.data!.isEmpty) return Text('لا توجد أخطاء مسجّلة', style: T.small);
@@ -383,6 +389,13 @@ class _RecoveryCodeSection extends StatefulWidget {
 class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
   bool _busy = false;
   int _seq = 0;
+  late Future<({({int setupVariable, int main, int list, int total}) codes, String path})> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
 
   Future<({({int setupVariable, int main, int list, int total}) codes, String path})> _load() async {
     final codes = await RecoveryService.recoveryCodeBreakdown();
@@ -400,6 +413,7 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
       setState(() {
         _busy = false;
         _seq++;
+        _future = _load();
       });
     } catch (e) {
       if (!mounted) return;
@@ -421,7 +435,7 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FutureBuilder<({({int setupVariable, int main, int list, int total}) codes, String path})>(
           key: ValueKey(_seq),
-          future: _load(),
+          future: _future,
           builder: (c, s) {
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
             final codes = s.data!.codes;

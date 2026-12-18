@@ -37,7 +37,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   bool _fpAvailable = false;
   bool _showPass = false;
   bool _passFocused = false;
-  Offset _mouse = Offset.zero;
+  final ValueNotifier<Offset> _mouse = ValueNotifier(Offset.zero);
   int _failed = 0;
   int _lockSeconds = 0;
   Timer? _lockTimer;
@@ -70,6 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   void dispose() {
     _lockTimer?.cancel();
+    _mouse.dispose();
     _scene.dispose();
     _mood.dispose();
     _fly.dispose();
@@ -263,60 +264,72 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             (e.position.dx / size.width * 2 - 1).clamp(-1, 1),
             (e.position.dy / size.height * 2 - 1).clamp(-1, 1),
           );
-          if ((next - _mouse).distance > .04) {
-            setState(() => _mouse = next);
-          }
+          // الماوس يحرّك المشهد والدراع بس، من غير إعادة بناء الكارت.
+          if ((next - _mouse.value).distance > .03) _mouse.value = next;
         },
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_scene, _mood, _fly]),
-          builder: (context, _) {
-            final phase = reduceMotion ? 0.0 : _scene.value;
-            final mood = _moodSign * _mood.value;
-            final fly = Curves.easeInOutCubic.transform(_fly.value);
-            return Stack(children: [
-              // الخلفية المتحركة، وتتبدل لخلفية البرنامج الزرقاء مع الطيران.
-              Positioned.fill(
-                child: LoginSceneBackground(
-                  phase: phase,
-                  mouse: _mouse,
-                  errorGlow: mood < 0 ? -mood : 0,
-                  successGlow: mood > 0 ? mood : 0,
-                ),
-              ),
-              Positioned.fill(
-                child: Opacity(
-                  opacity: fly,
-                  child: AuroraBackground(
-                    backgroundImage: appBackgroundImage(),
-                    child: const SizedBox.expand(),
+        child: Stack(children: [
+          // الخلفية واللعيبة في بنّائين منفصلين: أنيميشن المشهد لا
+          // يعيد بناء الكارت الزجاجي ولا بلوره في كل إطار (سبب اللاج).
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_scene, _mood, _fly, _mouse]),
+              builder: (context, _) {
+                final mood = _moodSign * _mood.value;
+                final fly = Curves.easeInOutCubic.transform(_fly.value);
+                return Stack(children: [
+                  Positioned.fill(
+                    child: LoginSceneBackground(
+                      phase: reduceMotion ? 0.0 : _scene.value,
+                      mouse: _mouse.value,
+                      errorGlow: mood < 0 ? -mood : 0,
+                      successGlow: mood > 0 ? mood : 0,
+                    ),
                   ),
-                ),
+                  if (fly > 0)
+                    Positioned.fill(
+                      child: Opacity(
+                        opacity: fly,
+                        child: AuroraBackground(
+                          backgroundImage: appBackgroundImage(),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                  Positioned.fill(
+                    child: LoginPlayers(
+                      phase: reduceMotion ? 0.0 : _scene.value,
+                      mouse: _mouse.value,
+                      fly: fly,
+                      mood: mood,
+                    ),
+                  ),
+                ]);
+              },
+            ),
+          ),
+          Center(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_mood, _fly]),
+              builder: (context, _) => _card(
+                context,
+                _moodSign * _mood.value,
+                Curves.easeInOutCubic.transform(_fly.value),
               ),
-              Positioned.fill(
-                child: LoginPlayers(
-                  phase: phase,
-                  mouse: _mouse,
-                  fly: fly,
-                  mood: mood,
-                ),
-              ),
-              Center(child: _card(context, mood, fly)),
-              // زرار Developer لوحده في الزاوية، بعيد عن الدخول.
-              const Positioned(
-                left: 14,
-                top: 12,
-                child: DeveloperModeButton(),
-              ),
-            ]);
-          },
-        ),
+            ),
+          ),
+          const Positioned(
+            left: 14,
+            top: 12,
+            child: DeveloperModeButton(),
+          ),
+        ]),
       ),
     );
   }
 
   Widget _card(BuildContext context, double mood, double fly) {
     final size = MediaQuery.sizeOf(context);
-    final cardW = (size.width * .92).clamp(300.0, 440.0);
+    final cardW = (size.width * .92).clamp(300.0, 430.0);
     final strength = passwordStrength(_pass.text);
     return Opacity(
       opacity: 1 - fly,
@@ -327,11 +340,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           child: SizedBox(
             width: cardW,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              LoginController(
-                width: 269, // 75% من حجم المعاينة الأول
-                mouse: _mouse,
-                eyesClosed: _passFocused,
-                mood: mood,
+              ValueListenableBuilder<Offset>(
+                valueListenable: _mouse,
+                builder: (context, mouse, _) => LoginController(
+                  width: size.width < 420 ? size.width * .645 : 269,
+                  mouse: mouse,
+                  eyesClosed: _passFocused,
+                  mood: mood,
+                ),
               ),
               Transform.translate(
                 offset: const Offset(0, -26),
@@ -340,7 +356,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   child: Glass(
                     blur: true,
                     radius: R.xl,
-                    padding: const EdgeInsets.fromLTRB(28, 34, 28, 24),
+                    padding: const EdgeInsets.fromLTRB(26, 34, 26, 24),
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

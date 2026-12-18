@@ -39,7 +39,7 @@ class Perm {
 /// صفحات البرنامج القابلة للمنح لكل موظف (v1.3.7 — نظام الموظفين).
 /// الأدمن يفعّل لكل موظف الصفحات المسموحة بـcheckbox، والموظف
 /// يشوف المسموح بس في القائمة والتنقل. الإعدادات والموظفون
-/// وقاعدة البيانات للأدمن دائمًا ولا تُمنح.
+/// للأدمن دائمًا ولا تُمنح.
 const kPagePerms = <(String, String)>[
   ('dashboard', 'لوحة التحكم'),
   ('stations', 'الأجهزة'),
@@ -61,7 +61,7 @@ const kPagePerms = <(String, String)>[
 ];
 
 /// صفحات لا تُمنح لغير الأدمن أبدًا مهما كانت الصلاحيات المحفوظة.
-const kAdminOnlyPages = {'settings', 'employees', 'database'};
+const kAdminOnlyPages = {'settings', 'employees'};
 
 /// قوالب صلاحيات جاهزة يبدأ منها الأدمن ثم يعدّل يدويًا.
 const kPermTemplates = <String, List<String>>{

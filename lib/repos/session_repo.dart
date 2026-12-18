@@ -385,7 +385,9 @@ class SessionRepo {
   }
 
   // ===== الدفع وإصدار الفاتورة =====
-  /// method: cash | electronic | mixed | balance | points | free
+  /// method: cash | electronic | mixed | balance | points | free | package
+  /// package: ساعات باقة العميل تغطي جزءًا من مدة الجلسة والباقي نقدي
+  /// (19 ديسمبر 2026) — customerPackageId يحدد باقة العميل المستخدمة.
   /// pointsUsed: عدد نقاط الولاء المستخدمة (0 = بدون نقاط). قيمتها تُحسب
   /// من قاعدة الأدمن (كل X نقطة = Y جنيه) وتُخصم من رصيد نقاط العميل.
   static Future<int> checkout({
@@ -402,6 +404,7 @@ class SessionRepo {
     bool chargeOvertime = true,
     double? tendered,
     String? changeAction,
+    int? customerPackageId,
   }) async {
     final shift = await ShiftRepo.openShiftFor(userId);
     if (shift == null) throw Exception('افتح وردية أولًا من شاشة الورديات قبل تسجيل الدفع');
@@ -409,6 +412,8 @@ class SessionRepo {
     var waivedMinutes = 0;
     var waivedOvertime = 0.0;
     var changeToWallet = 0.0;
+    var pkgCoveredMinutes = 0;
+    var pkgCoveredAmount = 0.0;
     await AppDb.db.transaction((t) async {
       final rs = await t.query('sessions', where: 'id = ?', whereArgs: [sessionId], limit: 1);
       if (rs.isEmpty) throw Exception('الجلسة غير موجودة');
@@ -423,7 +428,48 @@ class SessionRepo {
       final ir = await t.rawQuery('SELECT IFNULL(SUM(price * qty),0) t FROM session_items WHERE session_id = ?', [sessionId]);
       final items = toD(ir.first['t']);
       if (discount < 0 || discount > chargedPlay + items) throw Exception('قيمة الخصم غير صحيحة');
-      final total = Pricing.invoiceTotal(chargedPlay, items, discount);
+      var total = Pricing.invoiceTotal(chargedPlay, items, discount);
+      // دفع بساعات الباقة جزئيًا: المتاح يغطي من مدة الجلسة بقدره،
+      // وقيمته بسعر ساعة الجلسة، والباقي يُدفع نقديًا. جلسة الباقة
+      // نفسها خصمت ساعاتها عند الإنهاء فلا تُخصم مرتين.
+      if (method == 'package') {
+        if (s['type'] == SType.package) {
+          throw Exception('جلسة الباقة خصمت ساعاتها عند الإنهاء بالفعل');
+        }
+        if (customerPackageId == null) throw Exception('اختر باقة العميل');
+        final cp = await t.query('customer_packages',
+            where: 'id = ?', whereArgs: [customerPackageId], limit: 1);
+        if (cp.isEmpty ||
+            cp.first['status'] != 'active' ||
+            toI(cp.first['remaining_minutes']) <= 0) {
+          throw Exception('الباقة منتهية أو لا يوجد بها رصيد ساعات');
+        }
+        if (s['customer_id'] == null ||
+            toI(cp.first['customer_id']) != toI(s['customer_id'])) {
+          throw Exception('هذه الباقة ليست لعميل الجلسة');
+        }
+        final exp = cp.first['expires_at'];
+        if (exp != null && toI(exp) < _now()) {
+          throw Exception('انتهت صلاحية الباقة');
+        }
+        final billed = toI(s['billed_minutes']);
+        final remaining = toI(cp.first['remaining_minutes']);
+        pkgCoveredMinutes = billed < remaining ? billed : remaining;
+        pkgCoveredAmount = Pricing.playAmount(pkgCoveredMinutes,
+            toD(s['hourly_snapshot']), PricingPolicy(rounding: 'minute'));
+        if (pkgCoveredAmount > chargedPlay) pkgCoveredAmount = chargedPlay;
+        total = round2(total - pkgCoveredAmount);
+        if (total < 0) total = 0;
+        final left = remaining - pkgCoveredMinutes;
+        await t.update(
+            'customer_packages',
+            {
+              'remaining_minutes': left,
+              'status': left <= 0 ? 'used' : 'active',
+            },
+            where: 'id = ?',
+            whereArgs: [customerPackageId]);
+      }
       if (!chargeOvertime && overtimeAmount > 0) {
         waivedMinutes = overtimeMinutes;
         waivedOvertime = overtimeAmount;
@@ -442,6 +488,7 @@ class SessionRepo {
       var changeDue = 0.0;
       var changeActionUsed = changeAction;
       switch (method) {
+        case 'package':
         case 'cash':
           cash = total;
           if (tendered != null) {
@@ -507,7 +554,7 @@ class SessionRepo {
         'customer_id': custId,
         'user_id': userId,
         'shift_id': shift['id'],
-        'play_amount': chargedPlay,
+        'play_amount': round2(chargedPlay - pkgCoveredAmount),
         'items_amount': items,
         'discount': discount,
         'discount_reason': discountReason,
@@ -543,8 +590,19 @@ class SessionRepo {
         await ShiftRepo.addMovement(shift['id'] as int, 'receipt', cash, userId,
             note: 'فاتورة #$invoiceId', invoiceId: invoiceId, ex: t);
       }
-      await t.update('sessions', {'status': 'paid', 'overtime_charged': chargeOvertime ? 1 : 0},
-          where: 'id = ?', whereArgs: [sessionId]);
+      await t.update(
+          'sessions',
+          {
+            'status': 'paid',
+            'overtime_charged': chargeOvertime ? 1 : 0,
+            if (pkgCoveredMinutes > 0) ...{
+              'customer_package_id': customerPackageId,
+              'package_minutes_used':
+                  toI(s['package_minutes_used']) + pkgCoveredMinutes,
+            },
+          },
+          where: 'id = ?',
+          whereArgs: [sessionId]);
 
       if (custId != null) {
         final minutes = toI(s['billed_minutes']);
@@ -562,6 +620,11 @@ class SessionRepo {
     }
     if (waivedMinutes > 0) {
       await Audit.log('إعفاء من الوقت الإضافي', entity: 'invoice:$invoiceId', after: {'minutes': waivedMinutes, 'amount': waivedOvertime});
+    }
+    if (pkgCoveredMinutes > 0) {
+      await Audit.log('دفع بساعات باقة',
+          entity: 'invoice:$invoiceId',
+          after: {'minutes': pkgCoveredMinutes, 'value': pkgCoveredAmount});
     }
     if (changeToWallet > 0) {
       await Audit.log('إضافة باقي إلى محفظة العميل', entity: 'invoice:$invoiceId', after: {'amount': changeToWallet});

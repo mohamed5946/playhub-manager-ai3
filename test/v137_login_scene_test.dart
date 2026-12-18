@@ -22,6 +22,22 @@ void main() {
     expect(loginPlayerFlyOffset(byKey['messi']!, size).dy, greaterThan(0));
   });
 
+  test('اللعيبة قريبين من الكارت وببهتان خفيف وملامح باينة', () {
+    const size = Size(1440, 900);
+    final byKey = {for (final p in kLoginPlayers) p.keyName: p};
+    final messi = loginPlayerRect(byKey['messi']!, size);
+    final ronaldo = loginPlayerRect(byKey['ronaldo']!, size);
+    // الحافة الداخلية جنب الكارت (430) مش عند طرف الشاشة.
+    expect(messi.right, closeTo(size.width / 2 - 198, 1));
+    expect(ronaldo.left, closeTo(size.width / 2 + 198, 1));
+    expect(messi.left, greaterThan(0));
+    expect(ronaldo.right, lessThan(size.width));
+    expect(loginPlayerBaseWidth(size), 270);
+    expect(loginPlayerOpacity(byKey['aboutrika']!, 0), .84);
+    expect(loginPlayerOpacity(byKey['salah']!, 0), .88);
+    expect(loginPlayerOpacity(byKey['messi']!, 0), .92);
+  });
+
   test('مقياس قوة كلمة المرور', () {
     expect(passwordStrength('').$1, 0);
     expect(passwordStrength('abc').$2, 'ضعيفة');

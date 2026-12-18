@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/anim.dart';
+import '../../core/app_background.dart';
 import '../../core/avatars.dart';
 import '../../core/format.dart';
 import '../../core/permissions.dart';
@@ -24,7 +25,6 @@ import '../customers/customers_screen.dart';
 import '../customers/loyalty_screen.dart';
 import '../customers/packages_screen.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../database/database_screen.dart';
 import '../employees/employees_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../invoices/invoices_screen.dart';
@@ -81,7 +81,6 @@ final List<(String, List<NavItem>)> kNav = [
     NavItem('display', 'شاشة العميل', Icons.connected_tv_rounded, _all, () => const CustomerDisplayScreen()),
     NavItem('updates', 'التحديثات', Icons.system_update_rounded, _all, () => const UpdatesScreen()),
     NavItem('about', 'عن التطبيق', Icons.info_rounded, _all, () => const AboutScreen()),
-    NavItem('database', 'قاعدة البيانات', Icons.storage_rounded, Perm.employees, () => const DatabaseScreen()),
     NavItem('settings', 'الإعدادات', Icons.tune_rounded, Perm.openSettings, () => const SettingsScreen()),
   ]),
 ];
@@ -312,9 +311,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           onPointerMove: (_) => _lastActive = DateTime.now(),
           onPointerSignal: (_) => _lastActive = DateTime.now(),
           child: Scaffold(
-            body: AuroraBackground(
-              backgroundImage: appBackgroundImage(),
-              dim: (Settings.getD('app_bg_dim') / 100).clamp(0.0, .9),
+            body: AnimatedAppBackground(
               child: Row(children: [
                 _Sidebar(user: user, current: page, onLogout: _logout),
                 Expanded(

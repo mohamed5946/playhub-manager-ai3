@@ -53,8 +53,8 @@ void main() {
 
   group('isNewer', () {
     test('أحدث من الإصدار الحالي فقط', () {
-      // v1.3.8: الإصدار الحالي الآن 1.3.8، فالأحدث منه 1.3.9.
-      expect(UpdateService.isNewer('1.3.9'), isTrue);
+      // v1.3.9: الإصدار الحالي الآن 1.3.9، فالأحدث منه 1.3.10.
+      expect(UpdateService.isNewer('1.3.10'), isTrue);
       expect(UpdateService.isNewer('v1.4.0'), isTrue);
       expect(UpdateService.isNewer(kAppVersion), isFalse);
       expect(UpdateService.isNewer('1.2.9'), isFalse);
@@ -63,10 +63,20 @@ void main() {
 
   group('stableReleases / latestStable — v1.3.4', () {
     List<GhRelease> sample() => [
-          GhRelease.fromJson({'tag_name': 'v1.3.4', 'name': 'v1.3.4', 'prerelease': false}),
-          GhRelease.fromJson({'tag_name': 'v1.0.6.1', 'name': 'Mini Max v1.0.6.1', 'prerelease': true}),
-          GhRelease.fromJson({'tag_name': 'v1.0.6', 'name': 'Mini Max v1.0.6', 'prerelease': true}),
-          GhRelease.fromJson({'tag_name': 'v1.3.3', 'name': 'v1.3.3', 'prerelease': false}),
+          GhRelease.fromJson(
+              {'tag_name': 'v1.3.4', 'name': 'v1.3.4', 'prerelease': false}),
+          GhRelease.fromJson({
+            'tag_name': 'v1.0.6.1',
+            'name': 'Mini Max v1.0.6.1',
+            'prerelease': true
+          }),
+          GhRelease.fromJson({
+            'tag_name': 'v1.0.6',
+            'name': 'Mini Max v1.0.6',
+            'prerelease': true
+          }),
+          GhRelease.fromJson(
+              {'tag_name': 'v1.3.3', 'name': 'v1.3.3', 'prerelease': false}),
         ];
 
     test('التجريبية تُستبعد من القائمة الرئيسية', () {
@@ -95,10 +105,14 @@ void main() {
       expect(UpdateService.latestStable(shuffled)?.tag, 'v1.3.4');
     });
 
-    test('سيناريو الخطأ الميداني: المثبّت 1.3.3 وأحدث مستقر 1.0.6.1 لا يُسمى أحدثًا', () {
+    test(
+        'سيناريو الخطأ الميداني: المثبّت 1.3.3 وأحدث مستقر 1.0.6.1 لا يُسمى أحدثًا',
+        () {
       // قبل الإصلاح كانت الصفحة تقول «أنت على أحدث إصدار (v1.0.6.1)»
       // والمثبّت أحدث منها. الآن latestStable يعيد null فلا تُعرض تلك الجملة.
-      final onlyOldPre = [GhRelease.fromJson({'tag_name': 'v1.0.6.1', 'prerelease': true})];
+      final onlyOldPre = [
+        GhRelease.fromJson({'tag_name': 'v1.0.6.1', 'prerelease': true})
+      ];
       expect(UpdateService.latestStable(onlyOldPre), isNull);
       expect(UpdateService.compareVersions('1.3.3', '1.0.6.1'), 1);
     });
@@ -110,7 +124,8 @@ void main() {
         'tag_name': 'v1.3.0',
         'name': 'PlayHub v1.3.0',
         'body': 'ملاحظات الإصدار',
-        'html_url': 'https://github.com/mohamed5946/playhub-manager-ai3/releases/tag/v1.3.0',
+        'html_url':
+            'https://github.com/mohamed5946/playhub-manager-ai3/releases/tag/v1.3.0',
         'published_at': '2026-12-09T15:00:00Z',
         'prerelease': false,
       });
@@ -165,7 +180,8 @@ void main() {
 
     test('كود غير 200 يرمي استثناءً', () async {
       final client = MockClient((_) async => http.Response('not found', 404));
-      expect(() => UpdateService.fetchReleases(client: client), throwsException);
+      expect(
+          () => UpdateService.fetchReleases(client: client), throwsException);
     });
   });
 
@@ -183,7 +199,8 @@ void main() {
     });
 
     test('setupAsset يختار ملف المثبّت', () {
-      expect(UpdateService.setupAsset(sample135Release())?.name, 'PlayHub-Manager-Setup-1.3.5.exe');
+      expect(UpdateService.setupAsset(sample135Release())?.name,
+          'PlayHub-Manager-Setup-1.3.5.exe');
     });
 
     test('hashAsset يختار ملف البصمة للمثبّت', () {
@@ -198,7 +215,10 @@ void main() {
       final r = GhRelease.fromJson({
         'tag_name': 'v1.3.5',
         'assets': [
-          {'name': 'x.zip', 'browser_download_url': 'https://example.com/x.zip'},
+          {
+            'name': 'x.zip',
+            'browser_download_url': 'https://example.com/x.zip'
+          },
         ],
       });
       expect(UpdateService.setupAsset(r), isNull);
@@ -207,7 +227,10 @@ void main() {
 
   group('parseSha256File', () {
     test('صيغة HASH + اسم ملف', () {
-      expect(UpdateService.parseSha256File('${'a' * 64}  PlayHub-Manager-Setup-1.3.5.exe\n'), 'a' * 64);
+      expect(
+          UpdateService.parseSha256File(
+              '${'a' * 64}  PlayHub-Manager-Setup-1.3.5.exe\n'),
+          'a' * 64);
     });
 
     test('البصمة وحدها (أحرف كبيرة تُطبَّع)', () {
@@ -232,7 +255,8 @@ void main() {
       });
       final dir = await Directory.systemTemp.createTemp('ph135-upd');
       try {
-        final r = await UpdateService.downloadAndVerify(sample135Release(), client: client, dirOverride: dir.path);
+        final r = await UpdateService.downloadAndVerify(sample135Release(),
+            client: client, dirOverride: dir.path);
         expect(r.ok, isTrue);
         expect(r.path, isNotNull);
         expect(await File(r.path!).readAsBytes(), bytes);
@@ -245,13 +269,15 @@ void main() {
       final bytes = utf8.encode('fake-setup-binary');
       final client = MockClient((req) async {
         if (req.url.path.endsWith('.sha256')) {
-          return http.Response('${'0' * 64}  PlayHub-Manager-Setup-1.3.5.exe\n', 200);
+          return http.Response(
+              '${'0' * 64}  PlayHub-Manager-Setup-1.3.5.exe\n', 200);
         }
         return http.Response.bytes(bytes, 200);
       });
       final dir = await Directory.systemTemp.createTemp('ph135-upd-bad');
       try {
-        final r = await UpdateService.downloadAndVerify(sample135Release(), client: client, dirOverride: dir.path);
+        final r = await UpdateService.downloadAndVerify(sample135Release(),
+            client: client, dirOverride: dir.path);
         expect(r.ok, isFalse);
         expect(r.path, isNull);
         expect(await dir.list().toList(), isEmpty);
@@ -264,7 +290,10 @@ void main() {
       final r0 = GhRelease.fromJson({
         'tag_name': 'v1.3.5',
         'assets': [
-          {'name': 'PlayHub-Manager-Setup-1.3.5.exe', 'browser_download_url': 'https://example.com/setup.exe'},
+          {
+            'name': 'PlayHub-Manager-Setup-1.3.5.exe',
+            'browser_download_url': 'https://example.com/setup.exe'
+          },
         ],
       });
       var hits = 0;
@@ -274,7 +303,8 @@ void main() {
       });
       final dir = await Directory.systemTemp.createTemp('ph135-upd-nohash');
       try {
-        final r = await UpdateService.downloadAndVerify(r0, client: client, dirOverride: dir.path);
+        final r = await UpdateService.downloadAndVerify(r0,
+            client: client, dirOverride: dir.path);
         expect(r.ok, isFalse);
         expect(hits, 0); // لم يُنزَّل شيء
       } finally {

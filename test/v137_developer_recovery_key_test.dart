@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cryptography/cryptography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,9 +17,8 @@ import 'package:playhub_manager/services/recovery_crypto_config.dart';
 import 'package:playhub_manager/services/recovery_crypto_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// صفحة Developer المستقلة ورا كود دعوة: لصق المفتاح العام
-/// وتفعيله بباسورد الأدمن، التغطية الفورية/التلقائية، ونسخ نص
-/// الاستعادة المشفر من الصفحة. مفاتيح التيست مؤقتة فقط.
+/// صفحة Developer المستقلة ورا كود دعوة: المفتاح العام ثابت
+/// مضمّن في البرنامج، والتغطية لكل المستخدمين ونسخ نص الاستعادة.
 void main() {
   late Directory dir;
   late String dbPath;
@@ -37,226 +35,65 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  Future<String> manualDecrypt(
-      String ciphertext, SimpleKeyPair privateKey) async {
-    final parts = ciphertext.split('.');
-    expect(parts.length, 5);
-    expect(parts[0], 'PHR1');
-    List<int> dec(String s) => base64Url.decode(base64Url.normalize(s));
-    final ephemeralPublic = dec(parts[2]);
-    final nonce = dec(parts[3]);
-    final sealed = dec(parts[4]);
-    final ownPublic = await privateKey.extractPublicKey();
-    final shared = await X25519().sharedSecretKey(
-      keyPair: privateKey,
-      remotePublicKey:
-          SimplePublicKey(ephemeralPublic, type: KeyPairType.x25519),
-    );
-    final aesKey = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
-      secretKey: shared,
-      nonce: <int>[...ephemeralPublic, ...ownPublic.bytes],
-      info: utf8.encode('playhub-recovery-v1'),
-    );
-    final clear = await AesGcm.with256bits().decrypt(
-      SecretBox(sealed.sublist(0, sealed.length - 16),
-          nonce: nonce, mac: Mac(sealed.sublist(sealed.length - 16))),
-      secretKey: aesKey,
-      aad: utf8.encode('PHR1.x25519-hkdf-sha256-aes256gcm'),
-    );
-    return utf8.decode(clear);
-  }
-
-  Future<({SimpleKeyPair pair, String publicBase64})> newKey() async {
-    final pair = await X25519().newKeyPair();
-    final pub = await pair.extractPublicKey();
-    return (pair: pair, publicBase64: base64Encode(pub.bytes));
-  }
-
-  group('لصق المفتاح العام', () {
-    test('صالح (خام/بادئة/ملف كامل) يفعّل ويُستخدم في التشفير', () async {
-      final k = await newKey();
-      expect(RecoveryCryptoService.parsePublicKeyInput(k.publicBase64).key,
-          k.publicBase64);
-      expect(
-        RecoveryCryptoService.parsePublicKeyInput(
-                'PHR-PUBLIC-1:${k.publicBase64}')
-            .key,
-        k.publicBase64,
-      );
-      expect(
-        RecoveryCryptoService.parsePublicKeyInput(
-          '# PlayHub — المفتاح العام\n# انسخ السطر التالي\nPHR-PUBLIC-1:${k.publicBase64}\n',
-        ).key,
-        k.publicBase64,
-      );
-
-      expect(await RecoveryCryptoService.savePastedPublicKey(k.publicBase64),
-          isNull);
-      expect(RecoveryCryptoService.usesPastedPublicKey, isTrue);
-      expect(RecoveryCryptoService.effectivePublicKeyBase64, k.publicBase64);
-      final ciphertext =
-          await RecoveryCryptoService.encryptPassword('owner-pass-1');
-      expect(await manualDecrypt(ciphertext!, k.pair), 'owner-pass-1');
-    });
-
-    test('صيغة غلط تترفض برسالة واضحة ولا يُحفظ شيء', () async {
-      final k = await newKey();
-      for (final bad in [
-        '',
-        'مش مفتاح!!',
-        base64Encode(List.filled(31, 7)),
-        base64Encode(List.filled(33, 7)),
-        'PHR-PRIVATE-1:${k.publicBase64}',
-      ]) {
-        final parsed = RecoveryCryptoService.parsePublicKeyInput(bad);
-        expect(parsed.key, isNull, reason: bad);
-        expect(parsed.error, isNotNull);
-        expect(await RecoveryCryptoService.savePastedPublicKey(bad), isNotNull);
-        expect(RecoveryCryptoService.usesPastedPublicKey, isFalse);
-        expect(RecoveryCryptoService.effectivePublicKeyBase64,
-            kOwnerRecoveryPublicKeyBase64);
-      }
-      expect(
-        RecoveryCryptoService.parsePublicKeyInput(
-                'PHR-PRIVATE-1:${k.publicBase64}')
-            .error,
-        contains('المفتاح الخاص'),
-      );
-      expect(
-        RecoveryCryptoService.parsePublicKeyInput(
-                base64Encode(List.filled(31, 7)))
-            .error,
-        contains('32 بايت'),
-      );
-    });
-
-    test('الحفظ يفضل بعد إعادة فتح القاعدة والإعدادات', () async {
-      final k = await newKey();
-      await RecoveryCryptoService.savePastedPublicKey(
-          'PHR-PUBLIC-1:${k.publicBase64}');
-      await AppDb.close();
-      await AppDb.open(dbPath);
-      await Settings.load();
-      expect(RecoveryCryptoService.pastedPublicKeyBase64, k.publicBase64);
-      expect(RecoveryCryptoService.effectivePublicKeyBase64, k.publicBase64);
-    });
-
-    test('المسح يرجع للمضمّن والنسخة المشفرة القديمة تفضل كما هي', () async {
-      final adminId = await AuthService.createUser(
-          'admin', 'admin-pass-1', 'admin',
-          mustChange: false);
-      final before = await RecoveryCryptoService.ciphertextForUser(adminId);
-      expect(before, isNotNull);
-
-      final k = await newKey();
-      await RecoveryCryptoService.savePastedPublicKey(k.publicBase64);
-      expect(await RecoveryCryptoService.ciphertextForUser(adminId), before);
-      await RecoveryCryptoService.clearPastedPublicKey();
-      expect(RecoveryCryptoService.usesPastedPublicKey, isFalse);
+  group('المفتاح العام الثابت', () {
+    test('التشفير دائمًا بالمضمّن وأي قيمة إعدادات قديمة لا تغيّره', () async {
+      expect(RecoveryCryptoService.hasPublicKey, isTrue);
       expect(RecoveryCryptoService.effectivePublicKeyBase64,
           kOwnerRecoveryPublicKeyBase64);
-      expect(await RecoveryCryptoService.ciphertextForUser(adminId), before);
+      await Settings.set(
+          'owner_recovery_public_key', base64Encode(List.filled(32, 9)));
+      expect(RecoveryCryptoService.effectivePublicKeyBase64,
+          kOwnerRecoveryPublicKeyBase64);
+      final ciphertext =
+          await RecoveryCryptoService.encryptPassword('owner-pass-1');
+      expect(ciphertext, isNotNull);
+      expect(ciphertext!.split('.').length, 5);
+      expect(
+          RecoveryCryptoService.keyFingerprintOf(
+              RecoveryCryptoService.effectivePublicKeyBase64),
+          isNotNull);
     });
-  });
 
-  group('التفعيل والتغطية', () {
-    test('تفعيل + باسورد صح يعمل نسخة فورًا من غير تغيير الباسورد', () async {
+    test('تغطية دلوقتي بباسورد صح، وغلط ما يعملش نسخة', () async {
       final adminId = await AuthService.createUser(
           'admin', 'admin-pass-2', 'admin',
           mustChange: false);
-      // باسورد اتعمل قبل المفتاح: لا نسخة محفوظة.
       await AppDb.db.delete('owner_password_recovery');
-      final hashBefore =
-          (await AppDb.db.query('users', where: 'id = ?', whereArgs: [adminId]))
-              .first['password_hash'];
-
-      final k = await newKey();
-      final err = await AuthService.activateRecoveryPublicKey(
-        keyInput: 'PHR-PUBLIC-1:${k.publicBase64}',
-        username: 'admin',
-        password: 'admin-pass-2',
-      );
-      expect(err, isNull);
-      expect(RecoveryCryptoService.effectivePublicKeyBase64, k.publicBase64);
-      final ciphertext = await RecoveryCryptoService.ciphertextForUser(adminId);
-      expect(ciphertext, isNotNull);
-      expect(await manualDecrypt(ciphertext!, k.pair), 'admin-pass-2');
-      final coverage = await RecoveryCryptoService.coverage();
-      expect(coverage.single.coveredByCurrentKey, isTrue);
-      final hashAfter =
-          (await AppDb.db.query('users', where: 'id = ?', whereArgs: [adminId]))
-              .first['password_hash'];
-      expect(hashAfter, hashBefore);
-    });
-
-    test('تفعيل + باسورد غلط ما يعملش حاجة: لا مفتاح ولا نسخة', () async {
-      final adminId = await AuthService.createUser(
-          'admin', 'admin-pass-3', 'admin',
-          mustChange: false);
-      await AppDb.db.delete('owner_password_recovery');
-      final k = await newKey();
-      final err = await AuthService.activateRecoveryPublicKey(
-        keyInput: k.publicBase64,
-        username: 'admin',
-        password: 'wrong-pass',
-      );
-      expect(err, isNotNull);
-      expect(RecoveryCryptoService.usesPastedPublicKey, isFalse);
-      expect(RecoveryCryptoService.effectivePublicKeyBase64,
-          kOwnerRecoveryPublicKeyBase64);
+      expect(
+          await AuthService.coverUserNow(username: 'admin', password: 'wrong'),
+          isNotNull);
       expect(await RecoveryCryptoService.ciphertextForUser(adminId), isNull);
+      expect(
+          await AuthService.coverUserNow(
+              username: 'admin', password: 'admin-pass-2'),
+          isNull);
+      expect(await RecoveryCryptoService.ciphertextForUser(adminId), isNotNull);
+      expect(
+          (await RecoveryCryptoService.coverage()).single.coveredByCurrentKey,
+          isTrue);
     });
 
-    test('دخول قديم بعد التفعيل يغطي تلقائيًا ومن غير تكرار كل دخول', () async {
+    test('نسخة بمفتاح سابق تتجدد بالمفتاح الثابت أول دخول ناجح', () async {
       final adminId = await AuthService.createUser(
           'admin', 'admin-pass-4', 'admin',
           mustChange: false);
-      await AppDb.db.delete('owner_password_recovery');
-      final k = await newKey();
-      await RecoveryCryptoService.savePastedPublicKey(k.publicBase64);
+      final before = await RecoveryCryptoService.ciphertextForUser(adminId);
+      await AppDb.db.update(
+          'owner_password_recovery', {'key_fingerprint': 'previous-key'},
+          where: 'user_id = ?', whereArgs: [adminId]);
       expect(
           (await RecoveryCryptoService.coverage()).single.coveredByCurrentKey,
           isFalse);
-
       final login = await AuthService.login('admin', 'admin-pass-4');
       expect(login.status, LoginStatus.ok);
-      final first = await RecoveryCryptoService.ciphertextForUser(adminId);
-      expect(first, isNotNull);
-      expect(await manualDecrypt(first!, k.pair), 'admin-pass-4');
+      final after = await RecoveryCryptoService.ciphertextForUser(adminId);
+      expect(after, isNotNull);
+      expect(after, isNot(before));
       expect(
           (await RecoveryCryptoService.coverage()).single.coveredByCurrentKey,
           isTrue);
-
       await AuthService.login('admin', 'admin-pass-4');
-      expect(await RecoveryCryptoService.ciphertextForUser(adminId), first);
-    });
-
-    test('استبدال المفتاح: القديمة تفضل، والحالة مش متغطي لحد الدخول',
-        () async {
-      final adminId = await AuthService.createUser(
-          'admin', 'admin-pass-5', 'admin',
-          mustChange: false);
-      final a = await newKey();
-      await AuthService.activateRecoveryPublicKey(
-          keyInput: a.publicBase64,
-          username: 'admin',
-          password: 'admin-pass-5');
-      final copyA = await RecoveryCryptoService.ciphertextForUser(adminId);
-
-      final b = await newKey();
-      await RecoveryCryptoService.savePastedPublicKey(b.publicBase64);
-      expect(await RecoveryCryptoService.ciphertextForUser(adminId), copyA);
-      final coverage = (await RecoveryCryptoService.coverage()).single;
-      expect(coverage.hasCopy, isTrue);
-      expect(coverage.coveredByCurrentKey, isFalse);
-
-      await AuthService.login('admin', 'admin-pass-5');
-      final copyB = await RecoveryCryptoService.ciphertextForUser(adminId);
-      expect(copyB, isNot(copyA));
-      expect(await manualDecrypt(copyB!, b.pair), 'admin-pass-5');
-      expect(
-          (await RecoveryCryptoService.coverage()).single.coveredByCurrentKey,
-          isTrue);
+      expect(await RecoveryCryptoService.ciphertextForUser(adminId), after);
     });
 
     test('كل المستخدمين ظاهرين ومتغطين: أدمن ومدير وكاشير', () async {

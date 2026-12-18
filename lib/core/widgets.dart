@@ -941,6 +941,16 @@ class PHTable extends StatelessWidget {
             for (int c = 0; c < cells.length; c++) Expanded(flex: (f[c] * 10).round(), child: cells[c]),
           ]),
         );
+    Widget rowWidget(int i) => onRowTap == null
+        ? line(rows[i], i: i)
+        : MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onRowTap!(i),
+              child: line(rows[i], i: i),
+            ),
+          );
     return Glass(
       padding: EdgeInsets.zero,
       child: Column(children: [
@@ -958,20 +968,16 @@ class PHTable extends StatelessWidget {
           )
         else
           for (int i = 0; i < rows.length; i++)
-            Staggered(
-              index: i,
-              from: const Offset(0, 10),
-              child: onRowTap == null
-                  ? line(rows[i], i: i)
-                  : MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onRowTap!(i),
-                        child: line(rows[i], i: i),
-                      ),
-                    ),
-            ),
+            // الأنيميشن لأول صفوف الشاشة فقط: جدول 200 صف كان يبني
+            // 200 TweenAnimationBuilder فيعلّق الصفحة (الأمان والتدقيق).
+            if (i < 12)
+              Staggered(
+                index: i,
+                from: const Offset(0, 10),
+                child: rowWidget(i),
+              )
+            else
+              rowWidget(i),
       ]),
     );
   }

@@ -213,7 +213,7 @@ class DashboardScreen extends ConsumerWidget {
         LayoutBuilder(builder: (context, c) {
           final wide = c.maxWidth > 1000;
           final left = _Live(parts: parts, byPart: byPart);
-          final right = Column(children: [
+          final right = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _WeekChart(week: week),
             const SizedBox(height: SP.gap),
             _AlertsCard(alerts: alerts, needsControllers: needsCtrls),
@@ -326,7 +326,7 @@ class _WeekChart extends ConsumerWidget {
               height: 150,
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                 for (int i = 0; i < 7; i++)
-                  Tooltip(
+                  Expanded(child: Tooltip(
                     message: '${names[days[i].weekday - 1]}: ${egp(vals[i])}',
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                       Text(vals[i] == 0 ? '' : compactNumberAr(vals[i]), style: T.tiny),
@@ -335,7 +335,7 @@ class _WeekChart extends ConsumerWidget {
                       const SizedBox(height: SP.sm),
                       Text(names[days[i].weekday - 1], style: T.tiny),
                     ]),
-                  ),
+                  )),
               ]),
             ),
         ]),

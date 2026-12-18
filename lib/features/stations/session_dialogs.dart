@@ -595,6 +595,8 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   List<Map<String, Object?>> _items = [];
   double _balance = 0;
   int _points = 0;
+  List<Map<String, Object?>> _custPackages = [];
+  int? _pkgId;
   int _pointsUsed = 0;
   String _method = 'cash';
   final _discount = TextEditingController();
@@ -631,10 +633,16 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
     final it = await SessionRepo.items(widget.sessionId);
     var bal = 0.0;
     var pts = 0;
+    var pkgs = <Map<String, Object?>>[];
     if (s?['customer_id'] != null) {
       final c = await CustomerRepo.byId(toI(s!['customer_id']));
       bal = toD(c?['balance']);
       pts = toI(c?['loyalty_points']);
+      // باقات الساعات النشطة تظهر في طرق الدفع (19 ديسمبر 2026)،
+      // إلا جلسة الباقة نفسها فقد خصمت ساعاتها عند الإنهاء.
+      if (s['type'] != SType.package) {
+        pkgs = await CustomerRepo.activePackagesOf(toI(s['customer_id']));
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -642,6 +650,8 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
       _items = it;
       _balance = bal;
       _points = pts;
+      _custPackages = pkgs;
+      _pkgId = pkgs.isEmpty ? null : toI(pkgs.first['id']);
     });
   }
 
@@ -655,11 +665,38 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   double get _playCharged => _basePlay + (_chargeOvertime ? _overtimeAmount : 0);
   double get _itemsTotal => _items.fold(0.0, (a, i) => a + toD(i['price']) * toD(i['qty']));
   double get _disc => double.tryParse(_discount.text) ?? 0;
-  double get _total => Pricing.invoiceTotal(_playCharged, _itemsTotal, _disc);
+  double get _grossTotal => Pricing.invoiceTotal(_playCharged, _itemsTotal, _disc);
+  // تغطية الباقة: دقائقها المتاحة من مدة الجلسة، وقيمتها بسعر الساعة.
+  Map<String, Object?>? get _selPkg {
+    for (final p in _custPackages) {
+      if (toI(p['id']) == _pkgId) return p;
+    }
+    return null;
+  }
+
+  int get _pkgCoveredMinutes {
+    final p = _selPkg;
+    if (p == null || _method != 'package') return 0;
+    final billed = toI(_s?['billed_minutes']);
+    final remaining = toI(p['remaining_minutes']);
+    return billed < remaining ? billed : remaining;
+  }
+
+  double get _pkgCoveredAmount {
+    if (_pkgCoveredMinutes <= 0) return 0;
+    final v = Pricing.playAmount(_pkgCoveredMinutes,
+        toD(_s?['hourly_snapshot']), PricingPolicy(rounding: 'minute'));
+    return v > _playCharged ? _playCharged : v;
+  }
+
+  double get _total {
+    final t = _grossTotal - _pkgCoveredAmount;
+    return t < 0 ? 0 : round2(t);
+  }
   // المبلغ المقدَّم نقدًا — null لو الحقل فارغ (يعني دفع الإجمالي بالضبط).
   double? get _tendered => _cash.text.trim().isEmpty ? null : double.tryParse(_cash.text);
   double get _changeDue =>
-      _method == 'cash' && _tendered != null && _tendered! > _total ? round2(_tendered! - _total) : 0;
+      (_method == 'cash' || _method == 'package') && _tendered != null && _tendered! > _total ? round2(_tendered! - _total) : 0;
   int get _pointsToUse => (int.tryParse(_pointsC.text) ?? 0).clamp(0, _points);
   double get _pointsValue => Loyalty.pointsValue(_pointsToUse);
   double get _cashPart => double.tryParse(_cash.text) ?? 0;
@@ -719,7 +756,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
       var pts = 0;
       String? changeAction;
       double? tendered;
-      if (_total == 0) {
+      if (_total == 0 && method != 'package') {
         method = 'free';
       } else if (method == 'points') {
         pts = _pointsToUse;
@@ -728,7 +765,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         }
       } else if (method == 'mixed') {
         pts = _pointsToUse;
-      } else if (method == 'cash') {
+      } else if (method == 'cash' || method == 'package') {
         // المبلغ المقدَّم نقدًا (v1.3.3): الحقل الفارغ = دفع الإجمالي بالضبط.
         if (_cash.text.trim().isNotEmpty) {
           tendered = _tendered;
@@ -766,6 +803,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         chargeOvertime: _chargeOvertime,
         tendered: tendered,
         changeAction: changeAction,
+        customerPackageId: method == 'package' ? _pkgId : null,
       );
       bump(ref);
       if (mounted) setState(() {
@@ -909,13 +947,15 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
           CountUp(value: _total, style: T.num(36, color: C.cyan), format: (v) => egp(v), duration: const Duration(milliseconds: 500)),
         ]),
         const SizedBox(height: 16),
-        if (_total > 0) ...[
+        if (_grossTotal > 0) ...[
           Text('طريقة الدفع', style: T.label),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             ChoiceChipX('نقدي', icon: Icons.payments_rounded, selected: _method == 'cash', onTap: () => setState(() => _method = 'cash')),
             ChoiceChipX('إلكتروني', icon: Icons.credit_card_rounded, selected: _method == 'electronic', onTap: () => setState(() => _method = 'electronic')),
             ChoiceChipX('مختلط', icon: Icons.call_split_rounded, selected: _method == 'mixed', onTap: () => setState(() => _method = 'mixed')),
+            if (_custPackages.isNotEmpty)
+              ChoiceChipX('من الباقة + نقدي', icon: Icons.card_giftcard_rounded, selected: _method == 'package', onTap: () => setState(() => _method = 'package')),
             if (hasCustomer)
               ChoiceChipX('من الرصيد (${egp(_balance)})', icon: Icons.account_balance_wallet_rounded, selected: _method == 'balance', onTap: () => setState(() => _method = 'balance')),
             if (hasCustomer && Loyalty.enabled && _points > 0)
@@ -924,7 +964,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
                     _pointsC.text = '${Loyalty.pointsNeeded(_total).clamp(0, _points)}';
                   })),
           ]),
-          if (_method == 'cash') ...[
+          if (_method == 'cash' || _method == 'package') ...[
             const SizedBox(height: 12),
             PHField(controller: _cash, label: 'المبلغ المدفوع نقدًا (ج.م)', number: true, onChanged: (_) => setState(() {})),
             if (_tendered != null) ...[
@@ -936,6 +976,32 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
                 Text('المبلغ أقل من المطلوب بمقدار ${egp(_total - _tendered!)} — سيظهر تحذير عند التأكيد.',
                     style: T.small.copyWith(color: C.amber)),
             ],
+          ],
+          if (_method == 'package' && _selPkg != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: C.cyan.withOpacity(.07),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: C.cyan.withOpacity(.3)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (_custPackages.length > 1)
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final p in _custPackages)
+                      ChoiceChipX('${p['package_name']} (${fmtMinutes(toI(p['remaining_minutes']))})',
+                          selected: _pkgId == toI(p['id']),
+                          onTap: () => setState(() => _pkgId = toI(p['id']))),
+                  ]),
+                Text(
+                  'من باقة «${_selPkg!['package_name']}»: ${fmtMinutes(_pkgCoveredMinutes)} من ${fmtMinutes(toI(_s!['billed_minutes']))} '
+                  '(= ${egp(_pkgCoveredAmount)}) — المتبقي نقدًا: ${egp(_total)}'
+                  '${toI(_selPkg!['remaining_minutes']) - _pkgCoveredMinutes <= 0 ? ' — الباقة هتخلص بعد الدفع' : ' — هيتبقى في الباقة ${fmtMinutes(toI(_selPkg!['remaining_minutes']) - _pkgCoveredMinutes)}'}',
+                  style: T.small.copyWith(color: C.text),
+                ),
+              ]),
+            ),
           ],
           if (_method == 'mixed') ...[
             const SizedBox(height: 12),
