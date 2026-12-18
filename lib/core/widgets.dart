@@ -55,7 +55,7 @@ class PHButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final h = big ? 58.0 : 46.0;
+    final h = big ? SP.btnBigH : SP.btnH;
     return Opacity(
       opacity: enabled ? 1 : .4,
       child: Pressable(
@@ -68,7 +68,7 @@ class PHButton extends StatelessWidget {
               // لون موحّد (v1.3.1): التدرّج كان يظهر بلونين على الأزرار العريضة.
               deco = BoxDecoration(
                 color: C.primaryDeep,
-                borderRadius: BorderRadius.circular(big ? 18 : 14),
+                borderRadius: BorderRadius.circular(big ? R.m : R.s),
                 boxShadow: [BoxShadow(color: C.primary.withOpacity(hover ? .45 : .25), blurRadius: hover ? 26 : 18, offset: const Offset(0, 8))],
               );
               fg = Colors.white;
@@ -77,7 +77,7 @@ class PHButton extends StatelessWidget {
               // لون موحّد (v1.3.1): التدرّج الأخضر كان يظهر بلونين على الأزرار العريضة.
               deco = BoxDecoration(
                 color: C.success,
-                borderRadius: BorderRadius.circular(big ? 18 : 14),
+                borderRadius: BorderRadius.circular(big ? R.m : R.s),
                 boxShadow: [BoxShadow(color: C.success.withOpacity(hover ? .4 : .22), blurRadius: 20, offset: const Offset(0, 8))],
               );
               fg = Colors.white;
@@ -85,14 +85,14 @@ class PHButton extends StatelessWidget {
             case BtnKind.danger:
               deco = BoxDecoration(
                 color: C.danger.withOpacity(hover ? .26 : .16),
-                borderRadius: BorderRadius.circular(big ? 18 : 14),
+                borderRadius: BorderRadius.circular(big ? R.m : R.s),
                 border: Border.all(color: C.danger.withOpacity(.5)),
               );
               fg = C.danger;
               break;
             case BtnKind.ghost:
               deco = BoxDecoration(
-                borderRadius: BorderRadius.circular(big ? 18 : 14),
+                borderRadius: BorderRadius.circular(big ? R.m : R.s),
                 color: Colors.white.withOpacity(hover ? .07 : 0),
               );
               fg = C.text2;
@@ -100,7 +100,7 @@ class PHButton extends StatelessWidget {
             case BtnKind.soft:
               deco = BoxDecoration(
                 color: Colors.white.withOpacity(hover ? .12 : .07),
-                borderRadius: BorderRadius.circular(big ? 18 : 14),
+                borderRadius: BorderRadius.circular(big ? R.m : R.s),
                 border: Border.all(color: Colors.white.withOpacity(.12)),
               );
               break;
@@ -111,7 +111,7 @@ class PHButton extends StatelessWidget {
             width: expand ? double.infinity : null,
             decoration: deco,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(big ? 18 : 14),
+              borderRadius: BorderRadius.circular(big ? R.m : R.s),
               child: Stack(alignment: Alignment.center, children: [
                 // لمعة زجاجية علوية خفيفة (v1.3.7) — بيضاء محايدة، لا لون ثانٍ.
                 Positioned.fill(
@@ -131,13 +131,13 @@ class PHButton extends StatelessWidget {
                 // المحتوى في نص الزرار عموديًا وأفقيًا (إصلاح 18 ديسمبر:
                 // كان ملزوقًا فوق لأن الـ Stack بلا توسيط).
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: big ? 28 : 20),
+                  padding: EdgeInsets.symmetric(horizontal: big ? SP.xxl : SP.xl),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      if (icon != null) ...[Icon(icon, size: big ? 24 : 20, color: fg), const SizedBox(width: 10)],
+                      if (icon != null) ...[Icon(icon, size: big ? 24 : 20, color: fg), const SizedBox(width: SP.sm)],
                       Flexible(
                         child: Text(label,
                             textAlign: TextAlign.center,
@@ -167,10 +167,10 @@ class IconBtn extends StatelessWidget {
       onTap: onTap,
       builder: (_, hover) => AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        width: 42,
-        height: 42,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(R.s),
           color: Colors.white.withOpacity(hover ? .13 : .07),
           border: Border.all(color: G.edge),
         ),
@@ -249,14 +249,14 @@ class StatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: SP.md, vertical: SP.xs),
             decoration: BoxDecoration(
               color: color.withOpacity(.14),
               borderRadius: BorderRadius.circular(99),
               border: Border.all(color: color.withOpacity(.4)),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 6)],
+              if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: SP.xs)],
               Text(text, style: T.tiny.copyWith(color: color, fontWeight: FontWeight.w800)),
             ]),
           ),
@@ -306,17 +306,26 @@ class PageHeader extends StatelessWidget {
   const PageHeader(this.title, {super.key, this.subtitle, this.actions = const []});
   @override
   Widget build(BuildContext context) {
+    final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: T.h1),
+      if (subtitle != null) Padding(padding: const EdgeInsets.only(top: SP.xs), child: Text(subtitle!, style: T.bodyDim)),
+    ]);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: T.h1),
-            if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle!, style: T.bodyDim)),
-          ]),
-        ),
-        for (final a in actions) Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: a),
-      ]),
+      padding: const EdgeInsets.only(bottom: SP.xl),
+      child: LayoutBuilder(builder: (context, c) {
+        // في العرض الضيق تنزل الإجراءات تحت العنوان بدل ما تفيض يمينًا.
+        if (c.maxWidth < 900 && actions.isNotEmpty) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            head,
+            const SizedBox(height: SP.lg),
+            Wrap(spacing: SP.sm, runSpacing: SP.sm, children: actions),
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: head),
+          for (final a in actions) Padding(padding: const EdgeInsetsDirectional.only(start: SP.sm), child: a),
+        ]);
+      }),
     );
   }
 }
@@ -326,7 +335,7 @@ class ScreenPad extends StatelessWidget {
   const ScreenPad({super.key, required this.child});
   @override
   Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.fromLTRB(36, 30, 36, 24), child: child);
+      Padding(padding: const EdgeInsets.fromLTRB(SP.page, SP.xl, SP.page, SP.xl), child: child);
 }
 
 /// حالة فاضية موحدة (v1.3.7): أيقونة + عنوان + إرشاد لما يفعله المستخدم
@@ -341,11 +350,11 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
-          padding: const EdgeInsets.all(40),
+          padding: const EdgeInsets.all(SP.xxl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              width: 84,
-              height: 84,
+              width: 80,
+              height: 80,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(colors: [C.primary.withOpacity(.2), Colors.transparent]),
@@ -353,12 +362,12 @@ class EmptyState extends StatelessWidget {
               ),
               child: Icon(icon, size: 36, color: C.primary),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: SP.lg),
             Text(title, style: T.h3),
-            if (hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(hint!, style: T.small, textAlign: TextAlign.center)),
+            if (hint != null) Padding(padding: const EdgeInsets.only(top: SP.sm), child: Text(hint!, style: T.small, textAlign: TextAlign.center)),
             if (actionLabel != null && onAction != null)
               Padding(
-                padding: const EdgeInsets.only(top: 18),
+                padding: const EdgeInsets.only(top: SP.lg),
                 child: PHButton(actionLabel!, kind: BtnKind.soft, onTap: onAction),
               ),
           ]),
@@ -377,8 +386,10 @@ class StatTile extends StatelessWidget {
   const StatTile({super.key, required this.label, required this.value, required this.icon, this.color = C.primarySoft, this.foot, this.footWidget});
   @override
   Widget build(BuildContext context) => Glass(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        padding: const EdgeInsets.all(SP.card),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 116),
+          child: Column(mainAxisSize: MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Container(
               width: 40,
@@ -386,16 +397,17 @@ class StatTile extends StatelessWidget {
               decoration: BoxDecoration(color: color.withOpacity(.16), borderRadius: BorderRadius.circular(12)),
               child: Icon(icon, size: 21, color: color),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: SP.md),
             Expanded(child: Text(label, style: T.label, softWrap: true)),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: SP.lg),
           value,
           if (footWidget != null)
-            Padding(padding: const EdgeInsets.only(top: 8), child: footWidget!)
+            Padding(padding: const EdgeInsets.only(top: SP.sm), child: footWidget!)
           else if (foot != null)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text(foot!, style: T.tiny)),
-        ]),
+            Padding(padding: const EdgeInsets.only(top: SP.sm), child: Text(foot!, style: T.tiny)),
+          ]),
+        ),
       );
 }
 
@@ -410,7 +422,7 @@ class Seg<V> extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
             color: Colors.white.withOpacity(.05),
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(R.m),
             border: Border.all(color: C.line)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           for (final it in items)
@@ -420,9 +432,9 @@ class Seg<V> extends StatelessWidget {
               builder: (_, __) => AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: SP.lg, vertical: SP.sm),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(R.s),
                   gradient: it.$1 == value ? C.brand : null,
                 ),
                 child: Text(it.$2,
@@ -597,7 +609,7 @@ class _PHDropdownState<V> extends State<PHDropdown<V>> {
             height: 46,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(R.s),
               color: selected
                   ? C.primary.withOpacity(.14)
                   : (_hover == i ? Colors.white.withOpacity(.07) : Colors.transparent),
@@ -648,7 +660,7 @@ class _PHDropdownState<V> extends State<PHDropdown<V>> {
                 Expanded(
                   child: sel ?? const SizedBox(),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: C.text3),
               ]),
             ),
@@ -773,7 +785,7 @@ class _IslandToastState extends State<_IslandToast> with SingleTickerProviderSta
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(widget.error ? Icons.error_rounded : Icons.check_circle_rounded,
                         color: widget.error ? C.danger : C.success, size: 20),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Flexible(child: Text(widget.msg, style: T.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
                   ]),
                 ),
@@ -842,18 +854,20 @@ class DialogShell extends StatelessWidget {
             child: Glass(
               blur: true,
               radius: R.xl,
-              padding: const EdgeInsets.all(28),
+              padding: const EdgeInsets.all(SP.xxl),
               tint: const Color(0xFF1C1C1E),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: T.h2),
                 if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle!, style: T.small)),
-                const SizedBox(height: 20),
+                const SizedBox(height: SP.xl),
                 Flexible(child: SingleChildScrollView(child: child)),
                 if (actions.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    for (int i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(width: 10), actions[i]],
-                  ]),
+                  const SizedBox(height: SP.xl),
+                  // Wrap بدل Row: أزرار كتيرة تلفّ لسطر تانٍ بدل ما تفيض.
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Wrap(spacing: SP.sm, runSpacing: SP.sm, alignment: WrapAlignment.end, children: actions),
+                  ),
                 ],
               ]),
             ),
@@ -886,8 +900,8 @@ class KV extends StatelessWidget {
   const KV(this.k, this.v, {super.key});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(children: [Expanded(child: Text(k, style: T.bodyDim, softWrap: true)), const SizedBox(width: 12), Flexible(child: v)]),
+        padding: const EdgeInsets.symmetric(vertical: SP.sm),
+        child: Row(children: [Expanded(child: Text(k, style: T.bodyDim, softWrap: true)), const SizedBox(width: SP.md), Flexible(child: v)]),
       );
 }
 
@@ -918,7 +932,7 @@ class PHTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = flex ?? List.filled(headers.length, 1.0);
     Widget line(List<Widget> cells, {bool head = false, int i = 0}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: SP.lg, vertical: SP.md),
           decoration: BoxDecoration(
             color: head ? Colors.white.withOpacity(.04) : null,
             border: Border(bottom: BorderSide(color: C.line.withOpacity(head ? .16 : .07))),
@@ -933,7 +947,7 @@ class PHTable extends StatelessWidget {
         line([for (final h in headers) Text(h, style: T.tiny, softWrap: true)], head: true),
         if (rows.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(40),
+            padding: const EdgeInsets.all(SP.xxl),
             child: EmptyState(
               icon: Icons.inbox_rounded,
               title: emptyTitle,

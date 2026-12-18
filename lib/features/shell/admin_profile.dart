@@ -58,7 +58,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
         width: 460,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PHField(controller: nameC, label: 'الاسم', icon: Icons.person_rounded, autofocus: true),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text('الأفاتار', style: T.label),
           const SizedBox(height: 12),
           Row(children: [
@@ -80,7 +80,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
                       style: T.h3.copyWith(color: const Color(0xFF021226)),
                     ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 selectedAvatar == null ? 'الحرف الأول من اسمك — اختر شخصية من الأسفل' : 'شخصيتك: ${kAvatarLabels[selectedAvatar]!}',
@@ -88,7 +88,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
               ),
             ),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final k in avatarKeysForRole(user.role))
               GestureDetector(
@@ -104,7 +104,7 @@ Future<void> showAdminProfile(BuildContext context, WidgetRef ref) async {
                 ),
               ),
           ]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text('تغيير كلمة المرور (اختياري)', style: T.label),
           const SizedBox(height: 12),
           PHField(controller: curC, label: 'كلمة المرور الحالية', icon: Icons.lock_rounded, obscure: true),

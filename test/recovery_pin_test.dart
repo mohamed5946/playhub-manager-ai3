@@ -86,7 +86,7 @@ void main() {
       expect(fresh!.split('-').length, 4);
       final login = await AuthService.login('admin', 'newpass99');
       expect(login.status, LoginStatus.ok);
-      expect((await AuthService.login('admin', 'oldpass')).status, LoginStatus.badCredentials);
+      expect((await AuthService.login('admin', 'oldpass')).status, LoginStatus.badPassword);
       expect(await AuthService.verifyAdminPassword('newpass99'), isTrue);
       // الكود الجديد المعروض مرة واحدة يعمل، والقديم مات.
       expect(await RecoveryService.verifyRecoveryCode(fresh), RecoveryCodeKind.variable);
@@ -105,7 +105,7 @@ void main() {
       expect(ok.status, LoginStatus.ok);
       expect(ok.user!.username, 'cashier1');
       expect((await AuthService.loginWithPin('cashier1', '9999')).status,
-          LoginStatus.badCredentials);
+          LoginStatus.badPassword);
       await AuthService.clearPin(id);
       expect(await AuthService.hasPin(id), isFalse);
       expect((await AuthService.loginWithPin('cashier1', '1234')).status, LoginStatus.noPin);

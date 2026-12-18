@@ -141,12 +141,12 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                   decoration: BoxDecoration(color: C.primary.withOpacity(.14), borderRadius: BorderRadius.circular(16)),
                   child: const Icon(Icons.system_update_rounded, color: C.primary, size: 28),
                 ),
-                const SizedBox(width: 18),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Text('الإصدار الحالي', style: T.label),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Text('v$kAppVersion', style: T.num(22, color: C.primary)),
                     ]),
                     const SizedBox(height: 4),
@@ -182,7 +182,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                 // شريط تقدم التنزيل في صف لوحده بعرض الكارت تحت الأزرار (v1.3.7) —
                 // لا زر فوقه ولا بجانبه.
                 if (_downloading) ...[
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(
@@ -201,7 +201,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                   ),
                 ],
                 if (_downloadError != null) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(_downloadError!, style: T.small.copyWith(color: C.danger)),
                 ],
               ]),
@@ -240,7 +240,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Glass(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(24),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Expanded(child: NameText(stable[i].name.isEmpty ? stable[i].tag : stable[i].name, style: T.h3)),
@@ -252,7 +252,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                         ),
                       ]),
                       if (stable[i].body.trim().isNotEmpty) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Text(
                           stable[i].body.trim(),
                           style: T.small,

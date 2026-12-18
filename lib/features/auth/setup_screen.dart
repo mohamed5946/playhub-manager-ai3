@@ -125,7 +125,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         trigger: _shake,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _dots(),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 320),
             switchInCurve: Curves.easeOutCubic,
@@ -144,7 +144,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 Expanded(child: Text(_error!, style: T.small.copyWith(color: C.red))),
               ]),
             ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 24),
           Row(children: [
             if (_step > 0) ...[
               PHButton('السابق', kind: BtnKind.soft, onTap: () => setState(() {
@@ -189,7 +189,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       case 0:
         return Column(children: [
           PHField(controller: _a, label: 'كلمة مرور الأدمن', icon: Icons.admin_panel_settings_rounded, obscure: true, autofocus: true),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           PHField(controller: _b, label: 'أعد كتابتها للتأكيد', icon: Icons.lock_reset_rounded, obscure: true, onSubmitted: (_) => _next()),
           const SizedBox(height: 12),
           Text('سيُنشأ أيضًا حساب دخول يومي للمالك باسم admin بنفس الكلمة، وتقدر تغيّرها لاحقًا.', style: T.tiny),
@@ -197,7 +197,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       case 1:
         return Column(children: [
           Text('بكم غرفة يبدأ المحل؟', style: T.bodyDim),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconBtn(Icons.remove_rounded, onTap: _count > 1 ? () => setState(() => _count--) : null),
             SizedBox(
@@ -210,13 +210,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             ),
             IconBtn(Icons.add_rounded, onTap: _count < 60 ? () => setState(() => _count++) : null),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text('= $_count ${_count == 1 ? 'غرفة' : 'غرف'} و $_count ${_count == 1 ? 'جهاز' : 'أجهزة'} PS4 (الافتراضي 4)', style: T.small),
         ]);
       case 2:
         return Column(children: [
           PHField(controller: _shop, label: 'اسم المحل', icon: Icons.storefront_rounded),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           PHField(controller: _price, label: 'سعر الساعة الفردي (ج.م)', icon: Icons.payments_rounded, number: true),
         ]);
       default:

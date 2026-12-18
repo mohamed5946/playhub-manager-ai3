@@ -42,6 +42,14 @@ flutter:
     - assets/images/partition_1.png
     # أيقونة البرنامج — تُعرض في صفحة «عن التطبيق».
     - assets/icon/playhub_icon.png
+    # صفحة الدخول المعتمدة: دراع DualSense + ستة لعيبة (WebP مضغوطة).
+    - assets/images/login/dualsense.webp
+    - assets/images/login/aboutrika.webp
+    - assets/images/login/salah.webp
+    - assets/images/login/messi.webp
+    - assets/images/login/marcelo.webp
+    - assets/images/login/ozil.webp
+    - assets/images/login/ronaldo.webp
     # شخصيات الأفاتار (v1.3.4): 1–6 للجميع، 7 (المدير) للأدمن فقط.
     - assets/images/avatars/char-1-hoodie.png
     - assets/images/avatars/char-2-glasses.png

@@ -128,7 +128,7 @@ Future<void> showCustomer(BuildContext context, WidgetRef ref, int id) async {
           _mini('ساعات اللعب', fmtMinutes(toI(c['total_minutes'])), C.green),
           _mini('إجمالي الإنفاق', egp(toD(c['total_spent'])), C.violet),
         ]),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Text('الباقات النشطة', style: T.h3),
         const SizedBox(height: 8),
         if (pk.isEmpty) Text('لا توجد باقات نشطة', style: T.small) else for (final p in pk) KV('${p['package_name']}', Text('متبقي ${fmtMinutes(toI(p['remaining_minutes']))}', style: T.num(14, color: C.cyan))),

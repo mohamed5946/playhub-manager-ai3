@@ -73,7 +73,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ]),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         Expanded(
           child: SingleChildScrollView(
             child: AnimatedSwitcher(
@@ -143,7 +143,7 @@ class _ShopTabState extends State<_ShopTab> {
         subtitle: 'الكاشير لا يضيف منتجًا ولا يعدّل سعرًا ولا يضيف أجهزة في كل الأحوال',
         child: Column(children: [
           Row(children: [Expanded(child: Text('السماح للكاشير بتطبيق خصم (بسبب مسجّل)', style: T.body)), PHToggle(value: Settings.getB('cashier_can_discount'), onChanged: (v) => _toggle('cashier_can_discount', v))]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(children: [Expanded(child: Text('السماح للكاشير بتسجيل مصروف', style: T.body)), PHToggle(value: Settings.getB('cashier_can_expense'), onChanged: (v) => _toggle('cashier_can_expense', v))]),
         ]),
       ),
@@ -233,12 +233,12 @@ class _BackgroundSectionState extends ConsumerState<_BackgroundSection> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           PHButton('اختيار صورة', icon: Icons.image_rounded, onTap: _pick),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           PHButton('استعادة الافتراضية', kind: BtnKind.soft, icon: Icons.restore_rounded, onTap: _restore),
         ]),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Text('التعتيم (ليبقى النص مقروءًا على الصورة)', style: T.label),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           ChoiceChipX('فاتح', selected: dim == 35, onTap: () => _dim(35)),
           ChoiceChipX('متوسط', selected: dim == 55, onTap: () => _dim(55)),
@@ -349,9 +349,9 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     StatusPill('${r['level']}', r['level'] == 'error' ? C.red : (r['level'] == 'warn' ? C.amber : C.cyan)),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Text(fmtDateTime(toI(r['ts'])), style: T.tiny),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(child: Text('[${r['area']}] ${r['message']}', style: T.small.copyWith(color: C.text), maxLines: 3, overflow: TextOverflow.ellipsis)),
                   ]),
                 ),
@@ -433,7 +433,7 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
                 style: T.small.copyWith(color: C.text2),
               ),
               if (codes.total == 0) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -443,7 +443,7 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
                   ),
                   child: Row(children: [
                     const Icon(Icons.key_off_rounded, color: C.red, size: 20),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'لا توجد أكواد استعادة صالحة — لو نسيت كلمة مرور المالك لن تستطيع استعادتها من البرنامج. أنشئ كودًا متغيّرًا الآن واحفظه.',
@@ -453,7 +453,7 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
                   ]),
                 ),
               ],
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               SelectableText('الملف: ${s.data!.path}', style: T.small.copyWith(color: C.text2)),
               const SizedBox(height: 12),
             ]);
@@ -467,7 +467,7 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
         const SizedBox(height: 16),
         Row(children: [
           PHButton('إنشاء كود متغيّر', icon: Icons.key_rounded, onTap: _busy ? null : _issue),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           PHButton('فتح الملف في المفكرة', kind: BtnKind.soft, icon: Icons.description_rounded, onTap: _openFile),
         ]),
       ]),

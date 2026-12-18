@@ -43,16 +43,16 @@ class TournamentsScreen extends ConsumerWidget {
                           onTap: () => _open(context, ref, s.data![i]),
                           builder: (_, __) => Glass(
                             glow: statusColor('${s.data![i]['status']}'),
-                            padding: const EdgeInsets.all(22),
+                            padding: const EdgeInsets.all(24),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Row(children: [
                                 const Icon(Icons.emoji_events_rounded, color: C.amber),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 8),
                                 Expanded(child: Text('${s.data![i]['name']}', style: T.h3, maxLines: 1, overflow: TextOverflow.ellipsis)),
                               ]),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               Text('${s.data![i]['game'] ?? ''} · ${modeLabel('${s.data![i]['mode']}')}', style: T.small),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
                               Row(children: [
                                 StatusPill(statusLabel('${s.data![i]['status']}'), statusColor('${s.data![i]['status']}')),
                                 const Spacer(),
@@ -92,9 +92,9 @@ class TournamentsScreen extends ConsumerWidget {
           PHField(controller: name, label: 'اسم البطولة', autofocus: true),
           const SizedBox(height: 12),
           PHField(controller: game, label: 'اللعبة (FIFA / PES ...)'),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(spacing: 8, children: [for (final m in ['knockout', 'league', 'friendly']) ChoiceChipX(modeLabel(m), selected: mode == m, onTap: () => set(() => mode = m))]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: PHField(controller: fee, label: 'رسوم الاشتراك (ج.م)', number: true)),
             const SizedBox(width: 12),
@@ -183,11 +183,11 @@ class _TournamentDialogState extends ConsumerState<_TournamentDialog> {
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(color: C.amber.withOpacity(.12), borderRadius: BorderRadius.circular(18), border: Border.all(color: C.amber.withOpacity(.4))),
                 child: Row(children: [
                   const Icon(Icons.emoji_events_rounded, color: C.amber, size: 34),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Text('الفائز: ${t['winner']}', style: T.h2.copyWith(color: C.amber)),
                   if (t['prize'] != null) ...[const Spacer(), Text('${t['prize']}', style: T.body)],
                 ]),
@@ -205,7 +205,7 @@ class _TournamentDialogState extends ConsumerState<_TournamentDialog> {
                 }
               }),
             ]),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final p in _players)
                 Container(
@@ -223,7 +223,7 @@ class _TournamentDialogState extends ConsumerState<_TournamentDialog> {
                         builder: (_, __) => StatusPill(toI(p['paid']) == 1 ? 'دفع' : 'لم يدفع', toI(p['paid']) == 1 ? C.green : C.amber),
                       ),
                     if (reg && canManage) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       InkWell(onTap: () async {
                         await TournamentRepo.removePlayer(p['id'] as int);
                         _load();
@@ -233,7 +233,7 @@ class _TournamentDialogState extends ConsumerState<_TournamentDialog> {
                 ),
             ]),
             if (_matches.isNotEmpty) ...[
-              const SizedBox(height: 22),
+              const SizedBox(height: 24),
               for (final e in rounds.entries) ...[
                 Text(t['mode'] == 'knockout' ? 'الدور ${e.key}' : 'المباريات', style: T.h3.copyWith(color: C.cyan)),
                 const SizedBox(height: 8),

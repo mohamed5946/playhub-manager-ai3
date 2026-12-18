@@ -41,7 +41,7 @@ class ProductsTab extends ConsumerWidget {
                   StatusPill(toI(p['active']) == 1 ? 'متاح' : 'موقوف', toI(p['active']) == 1 ? C.green : C.text3),
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     IconBtn(Icons.edit_rounded, tooltip: 'تعديل', onTap: () => editProduct(context, ref, p)),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     IconBtn(Icons.delete_outline_rounded, tooltip: 'حذف / إيقاف', color: C.red, onTap: () async {
                       final ok = await confirmDialog(context, 'حذف المنتج', 'لو له مبيعات سابقة سيُوقَف بدل الحذف للحفاظ على التقارير.', danger: true, ok: 'متابعة');
                       if (!ok) return;
@@ -77,33 +77,33 @@ Future<void> editProduct(BuildContext context, WidgetRef ref, Map<String, Object
       width: 560,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         PHField(controller: name, label: 'اسم المنتج', autofocus: true),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Text('الفئة', style: T.label),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [for (final k in Cat.all) ChoiceChipX(Cat.label(k), selected: cat == k, onTap: () => set(() => cat = k))]),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Row(children: [
           Expanded(child: PHField(controller: price, label: 'سعر البيع (ج.م)', number: true)),
           const SizedBox(width: 12),
           Expanded(child: PHField(controller: cost, label: 'سعر الشراء (اختياري)', number: true)),
         ]),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Row(children: [
           Expanded(child: Text('تفعيل تتبّع المخزون', style: T.body)),
           Checkbox(value: track, activeColor: C.electric, onChanged: (v) => set(() => track = v ?? false)),
         ]),
         if (track) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(children: [
             Expanded(child: PHField(controller: stock, label: 'الكمية الحالية', number: true)),
             const SizedBox(width: 12),
             Expanded(child: PHField(controller: reorder, label: 'حد إعادة الطلب', number: true)),
           ]),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         PHField(controller: sku, label: 'SKU / Barcode (اختياري)'),
         if (p != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(children: [Expanded(child: Text('متاح للبيع', style: T.body)), Checkbox(value: active, activeColor: C.electric, onChanged: (v) => set(() => active = v ?? false))]),
         ],
         if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),

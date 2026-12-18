@@ -25,7 +25,7 @@ class SettingsSection extends StatelessWidget {
               ),
               if (trailing != null) trailing!,
             ]),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             child,
           ]),
         ),
@@ -85,7 +85,7 @@ class _SettingsFormState extends State<SettingsForm> {
         for (final f in widget.fields)
           SizedBox(width: 260, child: PHField(controller: _c[f.key], label: f.label, number: f.number)),
       ]),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       PHButton('حفظ', icon: Icons.check_rounded, onTap: _save),
     ]);
   }

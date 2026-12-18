@@ -124,7 +124,7 @@ class SessionProgress extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         SizedBox(
           width: 44,
           child: Text('$pct%', style: T.num(14, color: c), textAlign: TextAlign.end),

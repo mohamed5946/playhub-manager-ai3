@@ -59,7 +59,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     if (widget.embedded) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Expanded(child: Text('حسابات الموظفين', style: T.h3)), PHButton('موظف جديد', icon: Icons.person_add_rounded, onTap: _create)]),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         body,
       ]);
     }

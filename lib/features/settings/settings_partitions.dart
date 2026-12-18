@@ -50,7 +50,7 @@ class PartitionsTab extends ConsumerWidget {
                       ? const SizedBox()
                       : Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                           IconBtn(Icons.edit_rounded, tooltip: 'تعديل', onTap: () => _edit(context, ref, p)),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           IconBtn(p['status'] == 'disabled' ? Icons.toggle_off_rounded : Icons.toggle_on_rounded,
                               tooltip: p['status'] == 'disabled' ? 'إعادة تفعيل' : 'تعطيل', color: p['status'] == 'disabled' ? C.text3 : C.green, onTap: () async {
                             try {
@@ -60,7 +60,7 @@ class PartitionsTab extends ConsumerWidget {
                               if (context.mounted) toast(context, e.toString().replaceFirst('Exception: ', ''), error: true);
                             }
                           }),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           IconBtn(Icons.delete_outline_rounded, tooltip: 'حذف', color: C.red, onTap: () async {
                             final ok = await confirmDialog(context, 'حذف ${p['name']}', 'لو له سجل مالي أو جلسات سابقة سيتحول إلى «مؤرشف» بدل الحذف. الحذف النهائي لوحدة لم تُستخدم فقط.', danger: true, ok: 'متابعة');
                             if (!ok) return;
@@ -76,9 +76,9 @@ class PartitionsTab extends ConsumerWidget {
                 ],
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text('التعديل يسري على الجلسات الجديدة فقط. الجلسات والفواتير السابقة تحتفظ ببياناتها وسعرها.', style: T.small),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           const _ControllersAssignment(),
         ]);
       },
@@ -104,17 +104,17 @@ class PartitionsTab extends ConsumerWidget {
         width: 560,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PHField(controller: name, label: 'رقم / اسم الغرفة', autofocus: true),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text('نوع الجهاز', style: T.label),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [for (final t in ['PS4', 'PS5', 'PS3', 'أخرى']) ChoiceChipX(t, selected: type == t, onTap: () => set(() => type = t))]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: PHField(controller: model, label: 'موديل الجهاز (اختياري)')),
             const SizedBox(width: 12),
             Expanded(child: PHField(controller: price, label: 'سعر الساعة (فارغ = الأساسي)', number: true)),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text('صفة الغرفة', style: T.label),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
@@ -122,7 +122,7 @@ class PartitionsTab extends ConsumerWidget {
             ChoiceChipX(kLabelVipF, selected: cls == 'vip', onTap: () => set(() => cls = 'vip')),
           ]),
           if (p == null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text('الحالة الابتدائية', style: T.label),
             const SizedBox(height: 8),
             Wrap(spacing: 8, children: [
@@ -131,7 +131,7 @@ class PartitionsTab extends ConsumerWidget {
               ChoiceChipX('معطّل', selected: status == 'disabled', onTap: () => set(() => status = 'disabled')),
             ]),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           PHField(controller: notes, label: 'ملاحظات', maxLines: 2),
           if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: T.small.copyWith(color: C.red))),
         ]),
@@ -261,10 +261,10 @@ class _ControllersAssignmentState extends ConsumerState<_ControllersAssignment> 
                   ? PHField(controller: _countCtrl, label: 'العدد', number: true)
                   : const SizedBox(height: 48),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             PHButton('تطبيق', onTap: _busy ? null : _applyCount),
           ]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           const Divider(color: C.line),
           const SizedBox(height: 16),
           Row(children: [
@@ -326,7 +326,7 @@ class _ControllersAssignmentState extends ConsumerState<_ControllersAssignment> 
                   Text('الأيدي المعيّنة للوحدات', style: T.label),
                   const SizedBox(height: 8),
                   tableFor(assigned),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                 ],
                 Text('احتياطي', style: T.h3),
                 const SizedBox(height: 4),

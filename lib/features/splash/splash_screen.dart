@@ -57,7 +57,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   Opacity(
                     opacity: ((t - 0.25) / 0.75).clamp(0.0, 1.0),
                     child: const Text('PlayHub Manager',
@@ -67,7 +67,7 @@ class _SplashScreenState extends State<SplashScreen>
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.4)),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   SizedBox(
                     width: 180,
                     child: ClipRRect(

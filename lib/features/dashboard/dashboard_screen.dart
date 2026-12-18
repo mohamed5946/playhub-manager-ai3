@@ -109,40 +109,39 @@ class DashboardScreen extends ConsumerWidget {
     final quietDay = today != null && today.invoices == 0 && running == 0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(36, 30, 36, 30),
+      padding: const EdgeInsets.fromLTRB(SP.page, SP.xl, SP.page, SP.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Staggered(index: 0, child: Text('$greet، ${user.username}', style: T.display)),
-        const SizedBox(height: 4),
+        const SizedBox(height: SP.xs),
         Staggered(index: 1, child: Text('هذه نظرة سريعة على المحل الآن', style: T.bodyDim)),
-        const SizedBox(height: 26),
+        const SizedBox(height: SP.xl),
         if (quietDay) ...[
           Staggered(
             index: 2,
             child: Glass(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+              padding: const EdgeInsets.all(SP.card),
               child: Row(children: [
                 const Icon(Icons.sports_esports_rounded, color: C.cyan, size: 28),
-                const SizedBox(width: 16),
+                const SizedBox(width: SP.lg),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('لسه مفيش حركة النهاردة', style: T.h3),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: SP.xs),
                     Text('ابدأ أول جلسة من شاشة الأجهزة، والإيراد والجلسات هيظهروا هنا على طول.', style: T.small),
                   ]),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: SP.lg),
                 PHButton('ابدأ جلسة', icon: Icons.play_arrow_rounded, kind: BtnKind.success, onTap: () => navigate(context, ref, 'stations')),
               ]),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: SP.gap),
         ],
         LayoutBuilder(builder: (context, c) {
-          final w = (c.maxWidth - 3 * 18) / 4;
-          Widget tile(int i, Widget t) => Staggered(index: i + 3, child: SizedBox(width: w < 230 ? c.maxWidth / 2 - 9 : w, child: t));
-          return Wrap(spacing: 18, runSpacing: 18, children: [
-            tile(
-              0,
+          // كروت متساوية العرض والارتفاع بفجوة موحدة (SP.gap) في كل مقاس:
+          // 4 في صف، أو 2×2، أو عمود — لا مستطيلات متفاوتة.
+          final tiles = <Widget>[
+            Staggered(index: 3, child: 
               Tooltip(
                 message: 'إيراد اليوم بالكامل: ${egp(today?.revenue ?? 0)}',
                 child: StatTile(
@@ -152,9 +151,9 @@ class DashboardScreen extends ConsumerWidget {
                   value: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     CountUp(value: today?.revenue ?? 0, style: T.num(32, color: C.text), format: compactEgpAr),
                     if (badge != null) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: SP.sm),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: SP.md, vertical: SP.xs),
                         decoration: BoxDecoration(
                           color: badge.color.withOpacity(.14),
                           borderRadius: BorderRadius.circular(999),
@@ -162,7 +161,7 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(badge.icon, size: 14, color: badge.color),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: SP.xs),
                           Text(badge.label, style: T.tiny.copyWith(color: badge.color, fontWeight: FontWeight.w700)),
                         ]),
                       ),
@@ -172,46 +171,61 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            tile(
-              1,
+            Staggered(index: 4, child: 
               Tooltip(
                 message: 'جلسات جارية الآن: $running',
                 child: StatTile(label: 'جلسات جارية', icon: Icons.play_circle_rounded, color: C.green, value: CountUp(value: running.toDouble(), style: T.num(32), format: compactNumberAr), foot: 'من ${parts.length} غرفة'),
               ),
             ),
-            tile(
-              2,
+            Staggered(index: 5, child: 
               Tooltip(
                 message: 'غرف متاحة الآن: ${free < 0 ? 0 : free}',
                 child: StatTile(label: 'غرف متاحة', icon: Icons.meeting_room_rounded, color: C.electric, value: CountUp(value: (free < 0 ? 0 : free).toDouble(), style: T.num(32), format: compactNumberAr), foot: 'جاهزة لجلسة جديدة'),
               ),
             ),
-            tile(
-              3,
+            Staggered(index: 6, child: 
               Tooltip(
                 message: 'صافي اليوم بالكامل: ${egp(today?.net ?? 0)} — المصروفات: ${egp(today?.expenses ?? 0)}',
                 child: StatTile(label: 'صافي اليوم', icon: Icons.trending_up_rounded, color: C.violet, value: CountUp(value: today?.net ?? 0, style: T.num(32), format: compactEgpAr), foot: 'بعد المصروفات ${compactEgpAr(today?.expenses ?? 0)}'),
               ),
             ),
+          ];
+          Widget rowOf(List<Widget> ts) => IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (int i = 0; i < ts.length; i++) ...[
+                    if (i > 0) const SizedBox(width: SP.gap),
+                    Expanded(child: ts[i]),
+                  ],
+                ]),
+              );
+          if (c.maxWidth >= 920) return rowOf(tiles);
+          if (c.maxWidth >= 560) {
+            return Column(children: [rowOf(tiles.sublist(0, 2)), const SizedBox(height: SP.gap), rowOf(tiles.sublist(2))]);
+          }
+          return Column(children: [
+            for (int i = 0; i < tiles.length; i++) ...[
+              if (i > 0) const SizedBox(height: SP.gap),
+              tiles[i],
+            ],
           ]);
         }),
-        const SizedBox(height: 24),
+        const SizedBox(height: SP.xl),
         LayoutBuilder(builder: (context, c) {
           final wide = c.maxWidth > 1000;
           final left = _Live(parts: parts, byPart: byPart);
           final right = Column(children: [
             _WeekChart(week: week),
-            const SizedBox(height: 18),
+            const SizedBox(height: SP.gap),
             _AlertsCard(alerts: alerts, needsControllers: needsCtrls),
           ]);
           return wide
-              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 6, child: left), const SizedBox(width: 18), Expanded(flex: 5, child: right)])
-              : Column(children: [left, const SizedBox(height: 18), right]);
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 6, child: left), const SizedBox(width: SP.lg), Expanded(flex: 5, child: right)])
+              : Column(children: [left, const SizedBox(height: SP.gap), right]);
         }),
-        const SizedBox(height: 24),
+        const SizedBox(height: SP.xl),
         Staggered(
           index: 9,
-          child: Wrap(spacing: 12, runSpacing: 12, children: [
+          child: Wrap(spacing: SP.md, runSpacing: SP.md, children: [
             PHButton('الأجهزة', icon: Icons.sports_esports_rounded, onTap: () => navigate(context, ref, 'stations')),
             PHButton('الورديات', icon: Icons.schedule_rounded, kind: BtnKind.soft, onTap: () => navigate(context, ref, 'shifts')),
             PHButton('العملاء', icon: Icons.groups_rounded, kind: BtnKind.soft, onTap: () => navigate(context, ref, 'customers')),
@@ -231,10 +245,10 @@ class _Live extends ConsumerWidget {
     return Staggered(
       index: 7,
       child: Glass(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(SP.card),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('حالة الغرف الآن', style: T.h3),
-          const SizedBox(height: 14),
+          const SizedBox(height: SP.md),
           if (parts.isEmpty) ...[
             const EmptyState(
               icon: Icons.sports_esports_rounded,
@@ -250,21 +264,21 @@ class _Live extends ConsumerWidget {
                 final s = byPart[p['id'] as int];
                 final st = PartitionState.of(p, s);
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  margin: const EdgeInsets.only(bottom: SP.md),
+                  padding: const EdgeInsets.symmetric(horizontal: SP.lg, vertical: SP.md),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(.04),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(R.m),
                     border: Border.all(color: C.line),
                   ),
                   child: Column(children: [
                     Row(children: [
                       Container(width: 10, height: 10, decoration: BoxDecoration(color: st.color, shape: BoxShape.circle, boxShadow: [BoxShadow(color: st.color.withOpacity(.8), blurRadius: 8)])),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: SP.md),
                       Expanded(child: Text('${p['name']}', style: T.body.copyWith(fontWeight: FontWeight.w700))),
                       if (s != null) ...[
                         LiveTimer(session: s, size: 18),
-                        const SizedBox(width: 18),
+                        const SizedBox(width: SP.lg),
                         LiveAmount(session: s, size: 16),
                       ] else
                         Text(st.label, style: T.small.copyWith(color: st.color)),
@@ -272,7 +286,7 @@ class _Live extends ConsumerWidget {
                     // v1.3.7: شريط تقدم الجلسة محددة المدة ظاهر هنا كمان،
                     // مش في بطاقة الجهاز بس.
                     if (s != null && s['type'] == SType.fixed) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: SP.md),
                       SessionProgress(session: s),
                     ],
                   ]),
@@ -298,14 +312,14 @@ class _WeekChart extends ConsumerWidget {
     return Staggered(
       index: 8,
       child: Glass(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(SP.card),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('إيراد آخر 7 أيام', style: T.h3),
-          const SizedBox(height: 18),
+          const SizedBox(height: SP.gap),
           if (maxV <= 0) ...[
             // حالة فاضية بإرشاد وزر بدل أعمدة صفرية بلا معنى.
             Text('لسه مفيش إيراد في آخر 7 أيام — أول جلسة مدفوعة هتظهر هنا.', style: T.small),
-            const SizedBox(height: 14),
+            const SizedBox(height: SP.md),
             PHButton('ابدأ جلسة', icon: Icons.play_arrow_rounded, kind: BtnKind.soft, onTap: () => navigate(context, ref, 'stations')),
           ] else
             SizedBox(
@@ -316,9 +330,9 @@ class _WeekChart extends ConsumerWidget {
                     message: '${names[days[i].weekday - 1]}: ${egp(vals[i])}',
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                       Text(vals[i] == 0 ? '' : compactNumberAr(vals[i]), style: T.tiny),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: SP.xs),
                       GrowBar(fraction: maxV == 0 ? 0 : vals[i] / maxV, height: 96, width: 22, color: i == 6 ? C.cyan : C.electric),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: SP.sm),
                       Text(names[days[i].weekday - 1], style: T.tiny),
                     ]),
                   ),
@@ -339,16 +353,16 @@ class _AlertsCard extends ConsumerWidget {
     return Staggered(
       index: 8,
       child: Glass(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(SP.card),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('تنبيهات', style: T.h3),
-          const SizedBox(height: 12),
+          const SizedBox(height: SP.md),
           // v1.3.7: صفر دراعات معيّنة = مفيش جلسات أصلًا، فده تنبيه
           // صريح بزر يوصل للإعداد، مش «كل شيء على ما يرام».
           if (needsControllers) ...[
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.warning_amber_rounded, color: C.amber, size: 20),
-              const SizedBox(width: 12),
+              const SizedBox(width: SP.md),
               Expanded(
                 child: Text(
                   'سجّل الدراعات عشان تقدر تبدأ جلسات — مفيش دراع سليم معيّن لأي غرفة لسه.',
@@ -356,19 +370,19 @@ class _AlertsCard extends ConsumerWidget {
                 ),
               ),
             ]),
-            const SizedBox(height: 12),
+            const SizedBox(height: SP.md),
             PHButton('سجّل الدراعات', icon: Icons.sports_esports_rounded, kind: BtnKind.soft, onTap: () => _openControllerSettings(context, ref)),
-            if (alerts.isNotEmpty) const SizedBox(height: 8),
+            if (alerts.isNotEmpty) const SizedBox(height: SP.sm),
           ],
           if (alerts.isEmpty && !needsControllers)
-            Row(children: [const Icon(Icons.check_circle_rounded, color: C.green), const SizedBox(width: 10), Text('كل شيء على ما يرام', style: T.bodyDim)])
+            Row(children: [const Icon(Icons.check_circle_rounded, color: C.green), const SizedBox(width: SP.sm), Text('كل شيء على ما يرام', style: T.bodyDim)])
           else
             for (final a in alerts.take(5))
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: SP.sm),
                 child: Row(children: [
                   Icon(a.icon, color: a.color, size: 20),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: SP.md),
                   Expanded(child: Text('${a.title} — ${a.detail}', style: T.small.copyWith(color: C.text), maxLines: 2, overflow: TextOverflow.ellipsis)),
                 ]),
               ),

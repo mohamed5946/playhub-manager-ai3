@@ -28,15 +28,15 @@ class AboutScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(28),
                   child: Image.asset('assets/icon/playhub_icon.png', width: 110, height: 110, fit: BoxFit.cover),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Text('PlayHub Manager', style: T.h1),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text('نظام إدارة محلات الألعاب والـ Gaming Café', style: T.bodyDim, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 StatusPill('الإصدار v$kAppVersion', C.cyan, icon: Icons.verified_rounded),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
                 const Divider(color: C.line),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Row(children: [
                   Container(
                     width: 48,
@@ -49,7 +49,7 @@ class AboutScreen extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('المطوّر', style: T.label),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text('Mohamed El Sayed', style: T.h3),
                     ]),
                   ),

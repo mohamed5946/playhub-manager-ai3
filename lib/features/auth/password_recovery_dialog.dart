@@ -134,7 +134,7 @@ class _PasswordRecoveryDialogState extends ConsumerState<PasswordRecoveryDialog>
           ),
           const SizedBox(height: 16),
           PHField(controller: _password, label: 'كلمة المرور الجديدة', icon: Icons.lock_rounded, obscure: true, autofocus: true),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           PHField(controller: _confirmation, label: 'تأكيد كلمة المرور الجديدة', icon: Icons.lock_reset_rounded, obscure: true, onSubmitted: (_) => _saveNewPassword()),
         ],
         if (_phase == 2) ...[
@@ -142,7 +142,7 @@ class _PasswordRecoveryDialogState extends ConsumerState<PasswordRecoveryDialog>
             'تم تغيير كلمة مرور المالك. هذا كود الاستعادة المتغيّر الجديد — احفظه الآن، لن يُعرض مرة أخرى:',
             style: T.small.copyWith(color: C.amber),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -164,7 +164,7 @@ class _PasswordRecoveryDialogState extends ConsumerState<PasswordRecoveryDialog>
           ),
         ],
         if (_error != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(_error!, style: T.small.copyWith(color: C.red)),
         ],
       ]),

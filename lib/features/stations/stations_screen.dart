@@ -67,7 +67,7 @@ class _Count extends StatelessWidget {
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text('$n', style: T.num(22, color: color)),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Text(label, style: T.small.copyWith(color: color)),
         ]),
       );
@@ -101,7 +101,7 @@ class StationCard extends ConsumerWidget {
     final card = Glass(
       glow: st.key == 'available' ? null : st.color,
       tint: st.key == 'running' ? C.cyan : null,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
@@ -110,7 +110,7 @@ class StationCard extends ConsumerWidget {
                 Flexible(child: Text('${partition['name']}', style: T.h2, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (isVip) ...[const SizedBox(width: 8), const Icon(Icons.workspace_premium_rounded, color: C.amber, size: 20)],
               ]),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
                 '${partition['device_type']}${partition['device_model'] != null && '${partition['device_model']}'.isNotEmpty ? ' · ${partition['device_model']}' : ''}',
                 style: T.small,
@@ -119,9 +119,9 @@ class StationCard extends ConsumerWidget {
           ),
           StatusPill(st.label, st.color, icon: st.icon),
         ]),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Expanded(child: s == null ? _idle(st) : _live(s, sessionCtrls)),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         _actions(context, ref, st),
       ]),
     );
@@ -179,18 +179,18 @@ class StationCard extends ConsumerWidget {
         const SizedBox(height: 8),
         SessionProgress(session: s),
       ],
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       _controllersRow(ctrls, s),
       const Spacer(),
       Row(children: [
         Expanded(child: Text(SType.label(type), style: T.small)),
-        if (toI(s['players']) >= 3) ...[const StatusPill(kLabelMulti, C.primarySoft), const SizedBox(width: 10)],
+        if (toI(s['players']) >= 3) ...[const StatusPill(kLabelMulti, C.primarySoft), const SizedBox(width: 8)],
         LiveAmount(session: s, size: 22),
       ]),
-      const SizedBox(height: 6),
+      const SizedBox(height: 8),
       Row(children: [
         Icon(Icons.person_rounded, size: 15, color: C.text3),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             '${s['customer_name'] ?? 'بدون عميل'} · ${s['players']} ${toI(s['players']) == 1 ? 'لاعب' : 'لاعبين'} · ${s['staff'] ?? ''}',
@@ -254,7 +254,7 @@ class StationCard extends ConsumerWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text('يد التحكم', style: T.tiny.copyWith(color: C.text2)),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Row(children: [
                   Text('${c['code']}', style: T.num(22, color: C.text)),
                   const Spacer(),
@@ -286,7 +286,7 @@ class StationCard extends ConsumerWidget {
             const SizedBox(width: 8),
             IconBtn(Icons.more_time_rounded, tooltip: 'تمديد', onTap: () => showExtend(context, ref, s['id'] as int)),
           ],
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(child: PHButton('إنهاء', icon: Icons.stop_rounded, kind: BtnKind.danger, expand: true, onTap: () => endSessionFlow(context, ref, s))),
         ]);
       case 'paused':
@@ -297,17 +297,17 @@ class StationCard extends ConsumerWidget {
               bump(ref);
             }),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           IconBtn(Icons.stop_rounded, color: C.red, tooltip: 'إنهاء', onTap: () => endSessionFlow(context, ref, s!)),
         ]);
       case 'awaiting':
         return Row(children: [
           IconBtn(Icons.local_cafe_rounded, tooltip: 'إضافة منتج', onTap: () => showAddItems(context, ref, s!['id'] as int)),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(child: PHButton('الدفع وإصدار الفاتورة', icon: Icons.receipt_long_rounded, kind: BtnKind.primary, expand: true, onTap: () => showCheckout(context, ref, s!['id'] as int))),
         ]);
       default:
-        return const SizedBox(height: 46);
+        return const SizedBox(height: 48);
     }
   }
 }

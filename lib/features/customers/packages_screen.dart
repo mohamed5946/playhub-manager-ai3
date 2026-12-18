@@ -63,7 +63,7 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
               ]);
             },
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           Text('باقات العملاء', style: T.h3),
           const SizedBox(height: 12),
           FutureBuilder<List<Map<String, Object?>>>(
@@ -130,9 +130,9 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         width: 440,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('العميل: ${customer?['name'] ?? ''}', style: T.h3),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text('الهاتف: ${customer?['phone'] ?? '—'}', style: T.body),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text('الباقة: ${pkg['name']} — ${egp(toD(pkg['price']))}', style: T.body),
         ]),
         actions: [
@@ -201,11 +201,11 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         width: 560,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PHField(controller: name, label: 'اسم الباقة', autofocus: true),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final k in ['hours', 'cash', 'vip', 'limited', 'gift', 'prepaid', 'promo']) ChoiceChipX(pkgKindLabel(k), selected: kind == k, onTap: () => set(() => kind = k)),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: PHField(controller: price, label: 'السعر (ج.م)', number: true)),
             const SizedBox(width: 12),
@@ -257,10 +257,10 @@ class _PackageCard extends ConsumerWidget {
         opacity: active ? 1 : .5,
         child: Glass(
           glow: C.violet,
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text('${pkg['name']}', style: T.h3, softWrap: true)), const SizedBox(width: 8), StatusPill(pkgKindLabel('${pkg['kind']}'), C.violet)]),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(egp(toD(pkg['price'])), style: T.num(30, color: C.cyan)),
             const SizedBox(height: 8),
             if (toD(pkg['hours']) > 0) Text('${num2(toD(pkg['hours']))} ساعة لعب', style: T.bodyDim),

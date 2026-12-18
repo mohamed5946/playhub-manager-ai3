@@ -53,7 +53,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         trigger: _shake,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PHField(controller: _a, label: 'كلمة المرور الجديدة', icon: Icons.lock_rounded, obscure: true, autofocus: true),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           PHField(controller: _b, label: 'أعد كتابتها', icon: Icons.lock_reset_rounded, obscure: true, onSubmitted: (_) => _save()),
           if (_error != null)
             Padding(

@@ -238,7 +238,7 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
       width: 560,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('نوع الجلسة', style: T.label),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final t in [SType.payg, SType.fixed, SType.open, SType.package, SType.vip, SType.multi])
             ChoiceChipX(SType.label(t), selected: _type == t, onTap: () {
@@ -248,23 +248,23 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
               });
             }),
         ]),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Row(children: [
           Expanded(child: Text('عدد اللاعبين', style: T.label)),
           IconBtn(Icons.remove_rounded, onTap: _players > (_type == SType.multi ? 3 : 1) ? () => setState(() => _players--) : null),
           SizedBox(width: 56, child: Text('$_players', style: T.num(24), textAlign: TextAlign.center)),
           IconBtn(Icons.add_rounded, onTap: _players < Pricing.maxPlayers ? () => setState(() => _players++) : null),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(children: [
           StatusPill(isMulti ? kLabelMulti : kLabelSingle, isMulti ? C.primarySoft : C.primary),
           const SizedBox(width: 8),
           Text(isMulti ? '3–4 لاعبين بسعر اللعب الجماعي' : '1–2 لاعب بالسعر الفردي', style: T.small),
         ]),
         if (_type == SType.fixed) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text('المدة', style: T.label),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final m in [30, 60, 90, 120, 180])
               ChoiceChipX(fmtMinutes(m), selected: _custom.text.isEmpty && _minutes == m, onTap: () => setState(() {
@@ -272,10 +272,10 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
                     _custom.clear();
                   })),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           PHField(controller: _custom, label: 'أو مدة مخصصة بالدقائق', number: true, onChanged: (_) => setState(() {})),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         PHDropdown<int?>(
           label: _type == SType.package ? 'العميل (مطلوب للباقة)' : 'العميل (اختياري)',
           value: _customerId,
@@ -288,13 +288,13 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
             _loadPackages();
           },
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: PHButton('عميل جديد', icon: Icons.person_add_rounded, kind: BtnKind.soft, onTap: _addCustomer),
         ),
         if (_type == SType.package) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           if (_customerId != null && _cps.isEmpty)
             Text('لا توجد باقة ساعات سارية لهذا العميل', style: T.small.copyWith(color: C.amber))
           else if (_cps.isNotEmpty)
@@ -308,11 +308,11 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
               onChanged: (v) => setState(() => _cpId = v),
             ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Text('أيدي التحكم', style: T.label),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text('الافتراضية محددة مسبقًا — اتركها كما هي للمتابعة، أو بدّلها عند الحاجة.', style: T.small),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (!_ctrlsLoaded)
           const Center(child: CircularProgressIndicator())
         else if (_slotCtrls.isEmpty || !_allCtrls.any((k) => k['status'] == 'ok')) ...[
@@ -320,7 +320,7 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
           // وادّ زرًا يوصل لإعداد الدراعات بدل رسالة بلا مخرج.
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Icon(Icons.warning_amber_rounded, color: C.amber, size: 20),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 _allCtrls.isEmpty
@@ -350,7 +350,7 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
         ]
         else
           for (var i = 0; i < _slotCtrls.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
+            if (i > 0) const SizedBox(height: 8),
             PHDropdown<int?>(
               label: i == 0 ? 'يد التحكم الأولى' : 'يد التحكم الثانية',
               value: _slotCtrls[i],
@@ -368,7 +368,7 @@ class _StartDialogState extends ConsumerState<_StartDialog> {
               onChanged: (v) => setState(() => _slotCtrls[i] = v),
             ),
           ],
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -490,7 +490,7 @@ class _ItemsDialogState extends ConsumerState<_ItemsDialog> {
                   onChanged: (v) => setState(() => _cat = v),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Expanded(
                 child: products.isEmpty
                     ? const EmptyState(icon: Icons.local_cafe_rounded, title: 'لا توجد منتجات في هذه الفئة', hint: 'يضيفها الأدمن من الإعدادات')
@@ -528,7 +528,7 @@ class _ItemsDialogState extends ConsumerState<_ItemsDialog> {
               ),
             ]),
           ),
-          const SizedBox(width: 20),
+          const SizedBox(width: 16),
           Expanded(
             flex: 4,
             child: Glass(
@@ -536,7 +536,7 @@ class _ItemsDialogState extends ConsumerState<_ItemsDialog> {
               radius: 20,
               child: Column(children: [
                 Row(children: [Expanded(child: Text('بنود الجلسة', style: T.h3)), Text(egp(total), style: T.num(18, color: C.cyan))]),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Expanded(
                   child: _items.isEmpty
                       ? Center(child: Text('لم تُضف منتجات بعد', style: T.small))
@@ -697,10 +697,10 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
             Text('لا يوجد عميل مسجل على الجلسة، لذلك لا يمكن إضافة الباقي إلى محفظة.',
                 style: T.small.copyWith(color: C.amber)),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           PHButton('إضافة الباقي إلى محفظة العميل',
               kind: BtnKind.success, expand: true, onTap: hasCustomer ? () => Navigator.pop(c, 'wallet') : null),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           PHButton('تسليم الباقي نقدًا للعميل', kind: BtnKind.soft, expand: true, onTap: () => Navigator.pop(c, 'cash')),
         ]),
       ),
@@ -832,11 +832,11 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Text('فاتورة #$_invoiceId', style: T.h3),
           const SizedBox(height: 4),
           Text(egp(_total), style: T.num(34, color: C.green)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text('الجهاز أصبح متاحًا لجلسة جديدة', style: T.small),
           if (_pointsUsed > 0) ...[
             const SizedBox(height: 8),
@@ -879,7 +879,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
           KV(
               'وقت إضافي (${fmtMinutes(_overtimeMinutes)} = ${Pricing.overtimeBlocks(_overtimeMinutes)} × ${egp(Pricing.overtimeBlockPiasters(toD(_s!['hourly_snapshot'])) / 100)})',
               Text(egp(_overtimeAmount), style: T.num(16, w: FontWeight.w600))),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(children: [
             Checkbox(
               value: _chargeOvertime,
@@ -899,7 +899,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
           const Divider(color: C.line, height: 28),
           Row(children: [
             Expanded(child: PHField(controller: _discount, label: 'خصم (ج.م)', number: true, onChanged: (_) => setState(() {}))),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(flex: 2, child: PHField(controller: _reason, label: 'سبب الخصم')),
           ]),
         ],
@@ -908,10 +908,10 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
           Expanded(child: Text('الإجمالي', style: T.h3)),
           CountUp(value: _total, style: T.num(36, color: C.cyan), format: (v) => egp(v), duration: const Duration(milliseconds: 500)),
         ]),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         if (_total > 0) ...[
           Text('طريقة الدفع', style: T.label),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             ChoiceChipX('نقدي', icon: Icons.payments_rounded, selected: _method == 'cash', onTap: () => setState(() => _method = 'cash')),
             ChoiceChipX('إلكتروني', icon: Icons.credit_card_rounded, selected: _method == 'electronic', onTap: () => setState(() => _method = 'electronic')),

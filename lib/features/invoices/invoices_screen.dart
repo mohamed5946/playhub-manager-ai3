@@ -60,7 +60,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                         Text('${r['customer_name'] ?? '-'}', style: T.small.copyWith(color: C.text)),
                         Row(children: [
                           Text(egp(toD(r['total'])), style: T.num(14, color: C.cyan)),
-                          if (toD(r['refunded']) > 0) ...[const SizedBox(width: 6), const Icon(Icons.undo_rounded, size: 14, color: C.amber)],
+                          if (toD(r['refunded']) > 0) ...[const SizedBox(width: 8), const Icon(Icons.undo_rounded, size: 14, color: C.amber)],
                         ]),
                         Text(methodLabel('${r['method']}'), style: T.small),
                         Text('${r['staff'] ?? ''}', style: T.small),

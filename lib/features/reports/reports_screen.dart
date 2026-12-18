@@ -145,7 +145,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             for (final r in _reports) ...[ChoiceChipX(r.$2, selected: _report == r.$1, onTap: () => setState(() => _report = r.$1)), const SizedBox(width: 8)],
           ]),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Expanded(
           child: FutureBuilder<_Data>(
             key: ValueKey('$_report$_period${_custom?.start}'),

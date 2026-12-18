@@ -135,7 +135,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
         width: 420,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           PHField(controller: cost, label: 'تكلفة الإصلاح (ج.م)', number: true, autofocus: true),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           // v1.3.6 — التكلفة تُخصم من الخزنة دائمًا، حتى بلا وردية مفتوحة.
           Text('التكلفة تُخصم من الخزنة (الوردية المفتوحة، أو الخزنة الثابتة إن لم توجد وردية).',
               style: T.small.copyWith(color: C.text2)),

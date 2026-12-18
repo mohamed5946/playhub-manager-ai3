@@ -110,15 +110,15 @@ class _ControllerDialogState extends ConsumerState<_ControllerDialog> {
           const Spacer(),
           StatusPill(faulty ? 'تحتاج صيانة' : 'سليمة', faulty ? C.red : C.green),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _row('الجلسة الحالية',
             '${s['customer_name'] ?? 'بدون عميل'} — ${SType.label('${s['type']}')} · ${s['players']} ${toI(s['players']) == 1 ? 'لاعب' : 'لاعبين'}'),
         if (c['notes'] != null && '${c['notes']}'.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _row('ملاحظات', '${c['notes']}'),
         ],
         if (faulty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -130,14 +130,14 @@ class _ControllerDialogState extends ConsumerState<_ControllerDialog> {
                 style: T.small.copyWith(color: C.red)),
           ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         const Divider(color: C.line),
         const SizedBox(height: 16),
         Text('استبدال يد التحكم', style: T.h3),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text('يُستخدم عند طلب العميل يدًا أخرى بسبب مشكلة في اليد الحالية. يُسجَّل الاستبدال والسبب في التقارير.',
             style: T.small),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         if (_loading)
           const Center(child: CircularProgressIndicator())
         else if (_replacements.isEmpty)

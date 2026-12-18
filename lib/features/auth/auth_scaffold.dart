@@ -9,7 +9,12 @@ class AuthScaffold extends StatelessWidget {
   final String subtitle;
   final Widget child;
   final double width;
-  const AuthScaffold({super.key, required this.title, required this.subtitle, required this.child, this.width = 460});
+  const AuthScaffold(
+      {super.key,
+      required this.title,
+      required this.subtitle,
+      required this.child,
+      this.width = 460});
 
   @override
   Widget build(BuildContext context) {
@@ -25,23 +30,25 @@ class AuthScaffold extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: width),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const _Logo(),
-                  const SizedBox(height: 22),
-                  Text('PlayHub', style: T.display.copyWith(letterSpacing: -.5)),
-                  const SizedBox(height: 4),
-                  Text('Manager', style: T.h3.copyWith(color: C.cyan, letterSpacing: 6, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 24),
+                  Text('PlayHub Manager',
+                      style: T.display.copyWith(letterSpacing: -.5)),
+                  const SizedBox(height: 32),
                   Glass(
                     blur: true,
                     radius: R.xl,
                     padding: const EdgeInsets.fromLTRB(32, 30, 32, 32),
                     glow: C.blue,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(title, style: T.h2, textAlign: TextAlign.center),
-                      const SizedBox(height: 6),
-                      Text(subtitle, style: T.small, textAlign: TextAlign.center),
-                      const SizedBox(height: 26),
-                      child,
-                    ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(title, style: T.h2, textAlign: TextAlign.center),
+                          const SizedBox(height: 8),
+                          Text(subtitle,
+                              style: T.small, textAlign: TextAlign.center),
+                          const SizedBox(height: 24),
+                          child,
+                        ]),
                   ),
                 ]),
               ),
@@ -64,13 +71,21 @@ class _Logo extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
-            BoxShadow(color: C.cyan.withOpacity(.45), blurRadius: 44, spreadRadius: -4),
-            BoxShadow(color: C.blue.withOpacity(.5), blurRadius: 70, spreadRadius: -10, offset: const Offset(0, 20)),
+            BoxShadow(
+                color: C.cyan.withOpacity(.45),
+                blurRadius: 44,
+                spreadRadius: -4),
+            BoxShadow(
+                color: C.blue.withOpacity(.5),
+                blurRadius: 70,
+                spreadRadius: -10,
+                offset: const Offset(0, 20)),
           ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),
-          child: Image.asset('assets/icon/playhub_icon.png', width: 92, height: 92, fit: BoxFit.cover),
+          child: Image.asset('assets/icon/playhub_icon.png',
+              width: 92, height: 92, fit: BoxFit.cover),
         ),
       ),
     );
@@ -87,7 +102,8 @@ class Shake extends StatefulWidget {
 }
 
 class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 420));
   @override
   void didUpdateWidget(covariant Shake old) {
     super.didUpdateWidget(old);
@@ -105,7 +121,8 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
         animation: _c,
         child: widget.child,
         builder: (_, child) => Transform.translate(
-          offset: Offset(math.sin(_c.value * math.pi * 6) * 10 * (1 - _c.value), 0),
+          offset:
+              Offset(math.sin(_c.value * math.pi * 6) * 10 * (1 - _c.value), 0),
           child: child,
         ),
       );

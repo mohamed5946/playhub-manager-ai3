@@ -56,7 +56,7 @@ class _NotificationsDialog extends ConsumerWidget {
                     ),
                     child: Row(children: [
                       Icon(a.icon, color: a.color),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(a.title, style: T.body.copyWith(fontWeight: FontWeight.w800)),

@@ -73,7 +73,8 @@ class _InviteDialogState extends State<_InviteDialog> {
         subtitle: 'اكتب كود الدعوة',
         width: 400,
         actions: [
-          PHButton('إلغاء', kind: BtnKind.ghost, onTap: () => Navigator.pop(context, false)),
+          PHButton('إلغاء',
+              kind: BtnKind.ghost, onTap: () => Navigator.pop(context, false)),
           PHButton('تفعيل', icon: Icons.developer_mode_rounded, onTap: _go),
         ],
         child: PHField(
@@ -88,15 +89,28 @@ class _InviteDialogState extends State<_InviteDialog> {
       );
 }
 
-/// الزرار الهادي اللي بيظهر في صفحة الدخول.
+/// الزرار الهادي اللي بيظهر لوحده في زاوية صفحة الدخول — صغير
+/// وبعيد عن أزرار تسجيل الدخول ونسيت كلمة المرور.
 class DeveloperModeButton extends StatelessWidget {
   const DeveloperModeButton({super.key});
 
   @override
-  Widget build(BuildContext context) => PHButton(
-        'تفعيل وضع المطوّر',
-        kind: BtnKind.ghost,
-        icon: Icons.developer_mode_rounded,
-        onTap: () => openDeveloperMode(context),
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'تفعيل وضع المطوّر',
+        child: TextButton.icon(
+          key: const Key('developer-mode-corner-button'),
+          onPressed: () => openDeveloperMode(context),
+          icon: const Icon(Icons.developer_mode_rounded, size: 15),
+          label:
+              const Text('تفعيل وضع المطوّر', style: TextStyle(fontSize: 12)),
+          style: TextButton.styleFrom(
+            foregroundColor: const Color(0x99EBEBF5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
       );
 }

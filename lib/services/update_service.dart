@@ -97,6 +97,12 @@ class UpdateService {
 
   static bool isNewer(String tag) => compareVersions(tag, kAppVersion) > 0;
 
+  /// وسم أحدث إصدار مستقر أحدث من الحالي، أو null — لفحص صامت عند الفتح.
+  static String? newerStableTag(List<GhRelease> all) {
+    final latest = latestStable(all);
+    return (latest != null && isNewer(latest.tag)) ? latest.tag : null;
+  }
+
   /// الإصدارات المستقرة فقط — التجريبية (prerelease) لا تظهر في القائمة
   /// الرئيسية ولا تُحسب كأحدث إصدار (v1.3.4).
   static List<GhRelease> stableReleases(List<GhRelease> all) =>

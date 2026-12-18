@@ -110,10 +110,28 @@ class G {
 }
 
 class R {
-  static const s = 10.0;
+  static const s = 12.0;
   static const m = 16.0;
-  static const l = 22.0;
-  static const xl = 30.0;
+  static const l = 24.0;
+  static const xl = 32.0;
+}
+
+/// نظام المسافات الموحد (v1.3.7): كل فراغ في البرنامج من هذه الدرجات
+/// فقط — 4/8/12/16/24/32 — فتتناسق الكروت والأزرار والخطوط في كل صفحة.
+class SP {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const xxl = 32.0;
+  /// حشوة الصفحة الموحدة وحشوة الكارت الموحدة وفجوة الشبكة الموحدة.
+  static const page = 32.0;
+  static const card = 24.0;
+  static const gap = 16.0;
+  /// ارتفاعا الأزرار الموحدان في البرنامج كله.
+  static const btnH = 48.0;
+  static const btnBigH = 56.0;
 }
 
 class T {
@@ -272,7 +290,7 @@ class Glass extends StatelessWidget {
   const Glass({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(SP.card),
     this.radius = R.l,
     this.blur = false,
     this.tint,

@@ -29,7 +29,7 @@ class ShiftsScreen extends ConsumerWidget {
               child: mine == null
                   ? Row(children: [
                       const Icon(Icons.lock_clock_rounded, size: 40, color: C.amber),
-                      const SizedBox(width: 18),
+                      const SizedBox(width: 16),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('لا توجد وردية مفتوحة', style: T.h2),
                         Text('افتح وردية بالرصيد الافتتاحي لتبدأ تسجيل الدفع', style: T.small),
@@ -42,7 +42,7 @@ class ShiftsScreen extends ConsumerWidget {
                         final sm = s.data;
                         return Row(children: [
                           const Icon(Icons.timelapse_rounded, size: 40, color: C.green),
-                          const SizedBox(width: 18),
+                          const SizedBox(width: 16),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text('وردية مفتوحة منذ ${fmtDateTime(toI(mine['open_ts']))}', style: T.h2),
                             Text('الرصيد الافتتاحي ${egp(toD(mine['opening_balance']))}${sm == null ? '' : ' — المتوقع الآن ${egp(sm.expected)}'}', style: T.small),
@@ -53,7 +53,7 @@ class ShiftsScreen extends ConsumerWidget {
                     ),
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           Text('سجل الورديات', style: T.h3),
           const SizedBox(height: 12),
           FutureBuilder<List<Map<String, Object?>>>(
@@ -155,7 +155,7 @@ class ShiftsScreen extends ConsumerWidget {
             KV('مصروفات + استردادات + سحب', Text(egp(sm.expenses + sm.refunds + sm.withdrawals), style: T.num(15, color: C.red))),
             const Divider(color: C.line),
             KV('الرصيد المتوقع', Text(egp(sm.expected), style: T.num(20, color: C.cyan))),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             PHField(controller: actual, label: 'الرصيد الفعلي (عدّ الدرج)', number: true, autofocus: true, onChanged: (_) => set(() {})),
             const SizedBox(height: 12),
             if (diff != null)

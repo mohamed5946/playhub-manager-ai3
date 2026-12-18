@@ -68,7 +68,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         trailing: PHButton(_busy ? 'جارٍ النسخ...' : 'نسخة يدوية الآن', icon: Icons.backup_rounded, onTap: _busy ? null : _backup),
         child: Row(children: [
           Icon(failed ? Icons.error_rounded : Icons.verified_rounded, color: failed ? C.red : C.green, size: 34),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(failed ? 'فشلت آخر محاولة نسخ' : (lastTs == 0 ? 'لم تُنشأ نسخة بعد' : 'آخر نسخة ناجحة: ${fmtDateTime(lastTs)}'), style: T.h3),
@@ -87,7 +87,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           subtitle: 'اكتب مسار قرص خارجي أو USB (مثال: E:\\PlayHubBackups). فارغ = مجلد المستندات.',
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             PHField(controller: _dir, label: 'مسار النسخ الاحتياطي', icon: Icons.folder_rounded),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(children: [
               PHButton('حفظ المسار', icon: Icons.check_rounded, onTap: () async {
                 final path = _dir.text.trim();
@@ -121,10 +121,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   decoration: BoxDecoration(color: Colors.white.withOpacity(.04), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
                   child: Row(children: [
                     const Icon(Icons.storage_rounded, color: C.cyan),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(child: Text(p.basename(f.path), style: T.body)),
                     Text('${(f.lengthSync() / 1024).round()} KB', style: T.small),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     PHButton('تحقق', kind: BtnKind.soft, onTap: () async {
                       final ok = await BackupService.verify(f.path);
                       if (context.mounted) toast(context, ok ? 'النسخة سليمة' : 'النسخة تالفة', error: !ok);

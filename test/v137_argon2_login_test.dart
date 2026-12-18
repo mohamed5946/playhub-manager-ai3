@@ -63,7 +63,7 @@ void main() {
     await seedLegacyUser('oldcashier', 'pass1234');
     final before = await rowOf('oldcashier');
     expect((await AuthService.login('oldcashier', 'wrongpass')).status,
-        LoginStatus.badCredentials);
+        LoginStatus.badPassword);
     final after = await rowOf('oldcashier');
     expect(after['password_hash'], before['password_hash']);
     expect(after['salt'], before['salt']);
@@ -73,7 +73,7 @@ void main() {
     await seedLegacyUser('oldcashier', 'pass1234');
     expect((await AuthService.login('oldcashier', 'pass1234')).status, LoginStatus.ok);
     expect((await AuthService.login('oldcashier', 'wrongpass')).status,
-        LoginStatus.badCredentials);
+        LoginStatus.badPassword);
   });
 
   test('إنشاء حساب جديد بهاش Argon2id فورًا ويدخل به', () async {
@@ -83,7 +83,7 @@ void main() {
     expect(row['salt'], '');
     expect((await AuthService.login('newcashier', 'pass1234')).status, LoginStatus.ok);
     expect((await AuthService.login('newcashier', 'wrongpass')).status,
-        LoginStatus.badCredentials);
+        LoginStatus.badPassword);
   });
 
   test('تغيير وإعادة تعيين الباسورد لحساب قديم يكتبان Argon2id', () async {
@@ -93,7 +93,7 @@ void main() {
     expect((row['password_hash'] as String).startsWith(r'$argon2id$'), isTrue);
     expect((await AuthService.login('oldcashier', 'newpass99')).status, LoginStatus.ok);
     expect((await AuthService.login('oldcashier', 'pass1234')).status,
-        LoginStatus.badCredentials);
+        LoginStatus.badPassword);
 
     await AuthService.resetPassword(id, 'temppass1', 'oldcashier');
     row = await rowOf('oldcashier');

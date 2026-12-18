@@ -58,7 +58,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             toI(p['track_stock']) == 1 && Perm.manageInventory(role)
                 ? Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     PHButton('إضافة', icon: Icons.add_rounded, kind: BtnKind.soft, onTap: () => _move(p, 'add')),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     PHButton('تالف', icon: Icons.delete_sweep_rounded, kind: BtnKind.danger, onTap: () => _move(p, 'loss')),
                   ])
                 : const SizedBox(),
@@ -97,7 +97,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('آخر 30 يومًا', style: T.small),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           PHTable(
             flex: const [2, 1, 1.2, 1.2, 1.2],
             headers: const ['المنتج', 'الكمية', 'الإيراد', 'التكلفة', 'الهامش'],

@@ -84,21 +84,21 @@ class _Occupancy extends StatelessWidget {
             Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'ساعة الركود', icon: Icons.nightlight_round, color: C.neutral, value: Text(minV == double.infinity ? '-' : fmtHour12(quietH), style: T.num(30))))),
             Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'أكثر الأيام ازدحامًا', icon: Icons.calendar_month_rounded, color: C.primary, value: Text(maxD == 0 ? '-' : dn[busyD], style: T.num(30))))),
           ]),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           Staggered(
             index: 3,
             child: Glass(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('الإشغال على مدار اليوم (دقائق لعب)', style: T.h3),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 SizedBox(
                   height: 190,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     for (int h = 0; h < 24; h++)
                       Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                         GrowBar(fraction: maxH == 0 ? 0 : occ.byHour[h] / maxH, height: 150, width: 16, color: h == peakH && maxH > 0 ? C.primary : C.primaryDeep),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(fmtHour12Short(h), style: T.tiny),
                       ]),
                   ]),
@@ -106,21 +106,21 @@ class _Occupancy extends StatelessWidget {
               ]),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Staggered(
             index: 4,
             child: Glass(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('أيام الأسبوع', style: T.h3),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 SizedBox(
                   height: 170,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                     for (int i = 0; i < 7; i++)
                       Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                         GrowBar(fraction: maxD == 0 ? 0 : occ.byWeekday[i] / maxD, height: 130, width: 30, color: i == busyD && maxD > 0 ? C.primary : C.primaryDeep),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(dn[i], style: T.tiny),
                       ]),
                   ]),
@@ -128,7 +128,7 @@ class _Occupancy extends StatelessWidget {
               ]),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Text('مقارنة أداء الأجهزة', style: T.h3),
           const SizedBox(height: 12),
           PHTable(
@@ -161,7 +161,7 @@ class _Occupancy extends StatelessWidget {
         width: 38,
         child: Text('${(v * 100).round()}%', style: T.num(12, w: FontWeight.w700), textAlign: TextAlign.right),
       ),
-      const SizedBox(width: 10),
+      const SizedBox(width: 8),
       Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: Colors.white.withOpacity(.08), valueColor: AlwaysStoppedAnimation(v > .6 ? C.success : (v > .3 ? C.primary : C.warning))))),
       const SizedBox(width: 12),
       Container(width: 1, height: 22, color: C.line),
@@ -198,14 +198,14 @@ class _Revenue extends StatelessWidget {
             Staggered(index: 1, child: SizedBox(width: 260, child: StatTile(label: 'متوسط الفاتورة', icon: Icons.receipt_long_rounded, color: C.primary, value: CountUp(value: cur.avgInvoice, style: T.num(28), format: egp), foot: '${cur.invoices} فاتورة'))),
             Staggered(index: 2, child: SizedBox(width: 260, child: StatTile(label: 'إيراد لكل ساعة تشغيل', icon: Icons.schedule_rounded, color: C.primary, value: CountUp(value: hoursOpen == 0 ? 0 : cur.revenue / hoursOpen, style: T.num(28), format: egp), foot: 'حسب ساعات التشغيل المضبوطة'))),
           ]),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           Staggered(
             index: 3,
             child: Glass(
               padding: const EdgeInsets.all(24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('الإيراد اليومي', style: T.h3),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 SizedBox(
                   height: 190,
                   child: daily.isEmpty
@@ -218,7 +218,7 @@ class _Revenue extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 6),
                                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                                   GrowBar(fraction: maxD == 0 ? 0 : toD(r['revenue']) / maxD, height: 140, width: 22),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 8),
                                   Text(fmtIsoDay('${r['day']}', withYear: false), style: T.tiny),
                                 ]),
                               ),
@@ -228,14 +228,14 @@ class _Revenue extends StatelessWidget {
               ]),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('الإيراد لكل جهاز', style: T.h3),
               const SizedBox(height: 12),
               PHTable(headers: const ['الغرفة', 'الإيراد'], rows: [for (final p in parts) [NameText('${p['name']}', style: T.body), Text(egp(toD(p['revenue'])), style: T.num(14, color: C.primary))]]),
             ])),
-            const SizedBox(width: 18),
+            const SizedBox(width: 16),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('الإيراد حسب نوع الخدمة', style: T.h3),
               const SizedBox(height: 12),
@@ -310,14 +310,14 @@ class _BreakEvenViewState extends ConsumerState<_BreakEvenView> {
           ]),
         ]),
       ),
-      const SizedBox(height: 22),
+      const SizedBox(height: 24),
       Wrap(spacing: 18, runSpacing: 18, children: [
         SizedBox(width: 270, child: StatTile(label: 'نقطة التعادل الشهرية', icon: Icons.flag_rounded, color: C.primary, value: Text(egp(r.monthlyBreakEven), style: T.num(26)))),
         SizedBox(width: 270, child: StatTile(label: 'ساعات لعب مطلوبة يوميًا', icon: Icons.schedule_rounded, color: C.primary, value: Text(num2(double.parse(r.hoursPerDay.toStringAsFixed(1))), style: T.num(26)))),
         SizedBox(width: 270, child: StatTile(label: 'ساعات تشغيل لكل جهاز يوميًا', icon: Icons.sports_esports_rounded, color: C.primary, value: Text(num2(double.parse(r.hoursPerDevicePerDay.toStringAsFixed(1))), style: T.num(26)), foot: 'على $devices جهاز')),
         SizedBox(width: 270, child: StatTile(label: 'الإيراد المستهدف', icon: Icons.track_changes_rounded, color: C.success, value: Text(egp(r.targetRevenue), style: T.num(26)), foot: 'التعادل + ${num2(_v(_profit))}%')),
       ]),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       Row(children: [
         const Icon(Icons.info_outline_rounded, color: C.warning, size: 18),
         const SizedBox(width: 8),

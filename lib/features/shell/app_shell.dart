@@ -13,6 +13,7 @@ import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../repos/shift_repo.dart';
 import '../../services/backup_service.dart';
+import '../../services/update_service.dart';
 import '../about/about_screen.dart';
 import '../backup/backup_screen.dart';
 import '../cashbox/cashbox_screen.dart';
@@ -117,6 +118,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     onIslandToastTap = (ctx) => showNotificationsDialog(ctx);
     HardwareKeyboard.instance.addHandler(_onKey);
     _watch = Timer.periodic(const Duration(seconds: 20), (_) => _idleCheck());
+    // فحص تحديث صامت مرة عند الفتح: تنبيه فقط إن وُجد إصدار مستقر أحدث،
+    // والتنزيل/التثبيت من صفحة التحديثات بعد تحقق البصمة. فشل الشبكة صامت.
+    Future.delayed(const Duration(seconds: 6), () async {
+      try {
+        final tag = UpdateService.newerStableTag(await UpdateService.fetchReleases());
+        if (tag != null && mounted) {
+          toast(context, 'يوجد تحديث جديد $tag — افتح صفحة التحديثات لتنزيله');
+        }
+      } catch (e) {
+        Diag.warn('updates', 'silent check: $e');
+      }
+    });
     // نسخة احتياطية يومية تلقائية بعد تشغيل الواجهة
     Future.delayed(const Duration(seconds: 4), () async {
       await BackupService.autoIfDue();
@@ -274,7 +287,7 @@ class NavSectionHeader extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 2),
       child: Row(children: [
         Text(title, style: style),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: Container(
             height: 1,
@@ -450,7 +463,7 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                         ),
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   NameText(user.username, style: T.body.copyWith(fontWeight: FontWeight.w700)),
@@ -535,7 +548,7 @@ class _TopBar extends ConsumerWidget {
     final now = ref.watch(tickProvider).valueOrNull ?? DateTime.now().millisecondsSinceEpoch;
     final urgent = alerts.any((a) => a.color == C.danger);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(36, 18, 36, 0),
+      padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
       child: Row(children: [
         // بطاقة التاريخ والساعة — نفس شكل وخامة كارت الأسعار في نافذة بدء
         // الجلسة بالضبط (v1.3.2): نفس اللون والتدرج والحدود والزوايا،
@@ -555,13 +568,13 @@ class _TopBar extends ConsumerWidget {
             const Icon(Icons.calendar_today_rounded, size: 18, color: C.primary),
             const SizedBox(width: 8),
             Text(fmtDate(now), style: T.body.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             const Icon(Icons.access_time_rounded, size: 18, color: C.primary),
             const SizedBox(width: 8),
             Text(fmtTime(now), style: T.num(18, color: C.primary)),
           ]),
         ),
-        const SizedBox(width: 18),
+        const SizedBox(width: 16),
         shift == null
             ? const StatusPill('لا توجد وردية مفتوحة', C.warning, icon: Icons.warning_amber_rounded)
             : StatusPill('وردية مفتوحة منذ ${fmtTime(toI(shift['open_ts']))}', C.success, icon: Icons.circle),

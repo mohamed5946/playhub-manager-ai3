@@ -79,7 +79,7 @@ class _Board extends ConsumerWidget {
               else ...[
                 Center(child: LiveTimer(session: s, size: 52, countdown: fixed)),
                 Center(child: Text(fixed ? 'الوقت المتبقي' : 'مدة اللعب', style: T.small)),
-                if (fixed) ...[const SizedBox(height: 10), SessionProgress(session: s)],
+                if (fixed) ...[const SizedBox(height: 8), SessionProgress(session: s)],
                 const SizedBox(height: 12),
                 Row(children: [Text('المبلغ الحالي', style: T.bodyDim), const Spacer(), LiveAmount(session: s, size: 26)]),
                 if (fixed) _EndNotice(session: s),

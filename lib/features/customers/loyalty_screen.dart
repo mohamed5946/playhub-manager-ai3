@@ -35,9 +35,9 @@ class LoyaltyScreen extends ConsumerWidget {
             _tier(3, kLabelVip, 3, Settings.getI('tier_vip'),
                 'من ${num0(Settings.getI('tier_vip'))} نقطة فأكثر'),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text('القاعدة الحالية: ${Settings.get('loyalty_pts_per_hour')} نقطة لكل ساعة + ${Settings.get('loyalty_pts_per_10egp')} نقطة لكل 10 ج.م', style: T.small),
-          const SizedBox(height: 26),
+          const SizedBox(height: 24),
           Text('المكافآت', style: T.h3),
           const SizedBox(height: 12),
           FutureBuilder<List<Map<String, Object?>>>(
@@ -62,7 +62,7 @@ class LoyaltyScreen extends ConsumerWidget {
                       Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                         PHButton('استبدال', icon: Icons.redeem_rounded, kind: BtnKind.soft, onTap: toI(r['active']) == 1 ? () => _redeem(context, ref, r) : null),
                         if (Perm.isManager(user.role)) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           IconBtn(toI(r['active']) == 1 ? Icons.visibility_off_rounded : Icons.visibility_rounded, onTap: () async {
                             await CustomerRepo.toggleReward(r['id'] as int, toI(r['active']) != 1);
                             bump(ref);
@@ -74,7 +74,7 @@ class LoyaltyScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 24),
           Text('لوحة المتصدرين', style: T.h3),
           const SizedBox(height: 12),
           FutureBuilder<List<Map<String, Object?>>>(
