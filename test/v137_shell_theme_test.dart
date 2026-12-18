@@ -103,6 +103,23 @@ void main() {
       final meanings = {C.primary, C.success, C.danger, C.warning, C.neutral};
       expect(meanings.length, 5, reason: 'معنيان بنفس اللون');
     });
+    test('خريطة ألوان Apple للوضع الغامق بقيمها النظامية', () {
+      expect(C.primary, const Color(0xFF0A84FF));
+      expect(C.primaryDeep, const Color(0xFF0A84FF));
+      expect(C.primarySoft, const Color(0xFF64D2FF));
+      expect(C.success, const Color(0xFF30D158));
+      expect(C.danger, const Color(0xFFFF453A));
+      expect(C.warning, const Color(0xFFFF9F0A));
+      expect(C.bg, const Color(0xFF000000));
+      expect(C.bg2, const Color(0xFF1C1C1E));
+      expect(C.card, const Color(0xFF1C1C1E));
+      expect(C.cardTop, const Color(0xFF2C2C2E));
+      expect(C.cardBottom, const Color(0xFF1C1C1E));
+      expect(C.line, const Color(0xA6545458));
+      expect(C.text, const Color(0xFFFFFFFF));
+      expect(C.text2, const Color(0x99EBEBF5));
+      expect(C.text3, const Color(0x4DEBEBF5));
+    });
     test('توكنز الزجاج: شفافية واضحة ولمعة وبلور للعايم فقط', () {
       expect(G.fillTop, greaterThan(G.fillBottom));
       expect(G.fillTop, lessThan(0.2), reason: 'شفافية لا تعتيم');

@@ -1,6 +1,5 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/anim.dart';
 import '../../core/format.dart';
@@ -11,7 +10,6 @@ import '../../data/database.dart';
 import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../services/fingerprint_service.dart';
-import '../../services/recovery_crypto_service.dart';
 import '../../services/recovery_service.dart';
 import '../backup/backup_screen.dart';
 import '../employees/employees_screen.dart';
@@ -386,11 +384,10 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
   bool _busy = false;
   int _seq = 0;
 
-  Future<({({int setupVariable, int main, int list, int total}) codes, String path, ({String ciphertext, String updatedAt})? encrypted})> _load() async {
+  Future<({({int setupVariable, int main, int list, int total}) codes, String path})> _load() async {
     final codes = await RecoveryService.recoveryCodeBreakdown();
     final path = await RecoveryService.secretFilePath();
-    final encrypted = await RecoveryCryptoService.storedCiphertext();
-    return (codes: codes, path: path, encrypted: encrypted);
+    return (codes: codes, path: path);
   }
 
   Future<void> _issue() async {
@@ -422,13 +419,12 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
       title: 'كود الاستعادة',
       subtitle: 'لاستعادة كلمة مرور الأدمن عند نسيانها من رابط «نسيت كلمة المرور؟»: كود إنشاء الحساب والكود الرئيسي، وأكواد متغيّرة إضافية تُحفظ في ملف secret.txt (آخر 15 كودًا، كل كود مرة واحدة).',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FutureBuilder<({({int setupVariable, int main, int list, int total}) codes, String path, ({String ciphertext, String updatedAt})? encrypted})>(
+        FutureBuilder<({({int setupVariable, int main, int list, int total}) codes, String path})>(
           key: ValueKey(_seq),
           future: _load(),
           builder: (c, s) {
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
             final codes = s.data!.codes;
-            final encrypted = s.data!.encrypted;
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('الأكواد الصالحة الآن: ${codes.total}', style: T.body),
               const SizedBox(height: 4),
@@ -460,33 +456,6 @@ class _RecoveryCodeSectionState extends State<_RecoveryCodeSection> {
               const SizedBox(height: 6),
               SelectableText('الملف: ${s.data!.path}', style: T.small.copyWith(color: C.text2)),
               const SizedBox(height: 12),
-              // v1.3.7 (بند 10): النسخة المشفرة بالمفتاح العام — تُنسخ
-              // لبرنامج فك التشفير المنفصل عند الحاجة، ولا تُفك هنا.
-              if (!RecoveryCryptoService.hasPublicKey)
-                Text(
-                  'الاستعادة بالمفتاح الخاص: غير مفعّلة بعد (لا مفتاح عام مضمّن في هذه النسخة) — أكواد الاستعادة أعلاه هي الطريق الحالي.',
-                  style: T.small.copyWith(color: C.text2),
-                )
-              else if (encrypted == null)
-                Text(
-                  'الاستعادة بالمفتاح الخاص: مفعّلة، وستُحفظ نسخة مشفرة من كلمة المرور عند أول تغيير لها.',
-                  style: T.small.copyWith(color: C.text2),
-                )
-              else
-                Row(children: [
-                  Expanded(
-                    child: Text(
-                      'الاستعادة بالمفتاح الخاص: نسخة مشفرة محفوظة (آخر تحديث ${encrypted.updatedAt}). انسخها لبرنامج فك التشفير عند الحاجة.',
-                      style: T.small.copyWith(color: C.text2),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  PHButton('نسخ النص المشفر', kind: BtnKind.soft, icon: Icons.content_copy_rounded, onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: encrypted.ciphertext));
-                    if (!c.mounted) return;
-                    toast(c, 'تم نسخ النص المشفر');
-                  }),
-                ]),
             ]);
           },
         ),

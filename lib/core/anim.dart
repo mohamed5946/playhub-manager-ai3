@@ -76,7 +76,7 @@ class GrowBar extends StatelessWidget {
   final double height;
   final Color color;
   final double width;
-  const GrowBar({super.key, required this.fraction, required this.height, this.color = const Color(0xFF3D8BFF), this.width = 14});
+  const GrowBar({super.key, required this.fraction, required this.height, this.color = const Color(0xFF0A84FF), this.width = 14});
 
   @override
   Widget build(BuildContext context) {

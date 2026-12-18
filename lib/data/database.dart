@@ -7,7 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class AppDb {
   static late Database db;
   static late String path;
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
 
   static Future<String> defaultPath() async {
     final dir = await getApplicationSupportDirectory();
@@ -128,6 +128,37 @@ class AppDb {
               id INTEGER PRIMARY KEY CHECK(id = 1),
               ciphertext TEXT NOT NULL,
               updated_at TEXT)''');
+          }
+          if (oldV < 10) {
+            // v1.3.7 (صفحة Developer المستقلة) — نسخة مشفرة لكل حساب أدمن
+            // على حدة، مع بصمة المفتاح العام المستخدم وعلامة نسخة
+            // كلمة المرور، عشان نعرف مين متغطي بالمفتاح الحالي
+            // ومين لسه. إعادة بناء الجدول تنقل النسخة القديمة كما
+            // هي (user_id فارغ = نسخة مفتاح الإعدادات/قبل التتبع)
+            // — لا مسح ولا إعادة تشفير لأي نسخة موجودة.
+            final hasTable = await d.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='owner_password_recovery'");
+            if (hasTable.isEmpty) {
+              await d.execute('''CREATE TABLE owner_password_recovery(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER UNIQUE,
+                ciphertext TEXT NOT NULL,
+                updated_at TEXT,
+                key_fingerprint TEXT,
+                password_marker TEXT)''');
+            } else {
+              await d.execute('''CREATE TABLE owner_password_recovery_new(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER UNIQUE,
+                ciphertext TEXT NOT NULL,
+                updated_at TEXT,
+                key_fingerprint TEXT,
+                password_marker TEXT)''');
+              await d.execute('''INSERT INTO owner_password_recovery_new(id, ciphertext, updated_at)
+                SELECT id, ciphertext, updated_at FROM owner_password_recovery''');
+              await d.execute('DROP TABLE owner_password_recovery');
+              await d.execute('ALTER TABLE owner_password_recovery_new RENAME TO owner_password_recovery');
+            }
           }
         },
       ),
@@ -382,9 +413,12 @@ class AppDb {
       created_at TEXT NOT NULL,
       consumed INTEGER NOT NULL DEFAULT 0)''',
     '''CREATE TABLE owner_password_recovery(
-      id INTEGER PRIMARY KEY CHECK(id = 1),
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER UNIQUE,
       ciphertext TEXT NOT NULL,
-      updated_at TEXT)''',
+      updated_at TEXT,
+      key_fingerprint TEXT,
+      password_marker TEXT)''',
     '''CREATE TABLE safe_movements(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       kind TEXT NOT NULL,

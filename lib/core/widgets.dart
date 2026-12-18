@@ -71,7 +71,7 @@ class PHButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
                 boxShadow: [BoxShadow(color: C.primary.withOpacity(hover ? .45 : .25), blurRadius: hover ? 26 : 18, offset: const Offset(0, 8))],
               );
-              fg = const Color(0xFF02101F);
+              fg = Colors.white;
               break;
             case BtnKind.success:
               // لون موحّد (v1.3.1): التدرّج الأخضر كان يظهر بلونين على الأزرار العريضة.
@@ -80,7 +80,7 @@ class PHButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
                 boxShadow: [BoxShadow(color: C.success.withOpacity(hover ? .4 : .22), blurRadius: 20, offset: const Offset(0, 8))],
               );
-              fg = const Color(0xFF02150F);
+              fg = Colors.white;
               break;
             case BtnKind.danger:
               deco = BoxDecoration(
@@ -88,7 +88,7 @@ class PHButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(big ? 18 : 14),
                 border: Border.all(color: C.danger.withOpacity(.5)),
               );
-              fg = const Color(0xFFFFB3C0);
+              fg = C.danger;
               break;
             case BtnKind.ghost:
               deco = BoxDecoration(
@@ -112,7 +112,7 @@ class PHButton extends StatelessWidget {
             decoration: deco,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(big ? 18 : 14),
-              child: Stack(children: [
+              child: Stack(alignment: Alignment.center, children: [
                 // لمعة زجاجية علوية خفيفة (v1.3.7) — بيضاء محايدة، لا لون ثانٍ.
                 Positioned.fill(
                   child: IgnorePointer(
@@ -128,15 +128,22 @@ class PHButton extends StatelessWidget {
                     ),
                   ),
                 ),
+                // المحتوى في نص الزرار عموديًا وأفقيًا (إصلاح 18 ديسمبر:
+                // كان ملزوقًا فوق لأن الـ Stack بلا توسيط).
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: big ? 28 : 20),
                   child: Row(
-              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[Icon(icon, size: big ? 24 : 20, color: fg), const SizedBox(width: 10)],
-                    Text(label, style: (big ? T.h3 : T.btn).copyWith(color: fg)),
-                  ],
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (icon != null) ...[Icon(icon, size: big ? 24 : 20, color: fg), const SizedBox(width: 10)],
+                      Flexible(
+                        child: Text(label,
+                            textAlign: TextAlign.center,
+                            style: (big ? T.h3 : T.btn).copyWith(color: fg, height: 1.0)),
+                      ),
+                    ],
                   ),
                 ),
               ]),
@@ -188,6 +195,7 @@ class PHField extends StatelessWidget {
   final IconData? icon;
   final String? errorText;
   final List<TextInputFormatter>? formatters;
+  final TextDirection? textDirection;
   const PHField({
     super.key,
     this.controller,
@@ -203,6 +211,7 @@ class PHField extends StatelessWidget {
     this.icon,
     this.errorText,
     this.formatters,
+    this.textDirection,
   });
   @override
   Widget build(BuildContext context) {
@@ -215,6 +224,7 @@ class PHField extends StatelessWidget {
       inputFormatters: formatters ?? (number ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))] : null),
       onChanged: onChanged,
       onSubmitted: onSubmitted,
+      textDirection: textDirection,
       style: T.body,
       cursorColor: C.primary,
       decoration: InputDecoration(
@@ -367,7 +377,6 @@ class StatTile extends StatelessWidget {
   const StatTile({super.key, required this.label, required this.value, required this.icon, this.color = C.primarySoft, this.foot, this.footWidget});
   @override
   Widget build(BuildContext context) => Glass(
-        glow: color,
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -417,7 +426,8 @@ class Seg<V> extends StatelessWidget {
                   gradient: it.$1 == value ? C.brand : null,
                 ),
                 child: Text(it.$2,
-                    style: T.btn.copyWith(color: it.$1 == value ? const Color(0xFF02101F) : C.text2)),
+                    textAlign: TextAlign.center,
+                    style: T.btn.copyWith(color: it.$1 == value ? Colors.white : C.text2, height: 1.0)),
               ),
             ),
         ]),
@@ -754,7 +764,7 @@ class _IslandToastState extends State<_IslandToast> with SingleTickerProviderSta
                     gradient: const LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xF214254F), Color(0xE60B1634)],
+                      colors: [Color(0xF22C2C2E), Color(0xE61C1C1E)],
                     ),
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(color: G.edge),
@@ -833,7 +843,7 @@ class DialogShell extends StatelessWidget {
               blur: true,
               radius: R.xl,
               padding: const EdgeInsets.all(28),
-              tint: const Color(0xFF0B1634),
+              tint: const Color(0xFF1C1C1E),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: T.h2),
                 if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle!, style: T.small)),

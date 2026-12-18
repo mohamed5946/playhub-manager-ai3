@@ -121,16 +121,13 @@ void main() {
       await expectLater(manualDecrypt(tampered, keyPair), throwsA(anything));
     });
 
-    test('بلا مفتاح عام: لا نسخة محفوظة ولا كسر لإنشاء الحساب', () async {
-      expect(RecoveryCryptoService.hasPublicKey, isFalse);
-      expect(await RecoveryCryptoService.encryptPassword('whatever1'), isNull);
-      expect(await RecoveryCryptoService.storeEncryptedOwnerPassword('whatever1'), isFalse);
-      expect(await RecoveryCryptoService.storedCiphertext(), isNull);
-
-      await AuthService.createUser('admin', 'ownerpass1', 'admin', mustChange: false);
-      await AuthService.setAdminPassword('ownerpass1');
-      expect((await AuthService.login('admin', 'ownerpass1')).status, LoginStatus.ok);
-      expect(await RecoveryCryptoService.storedCiphertext(), isNull);
+    test('المفتاح العام المضمّن مفعّل وينتج PHR1 سليمة (فكها عند محمد فقط)', () async {
+      expect(RecoveryCryptoService.hasPublicKey, isTrue);
+      final ciphertext = await RecoveryCryptoService.encryptPassword('whatever1');
+      expect(ciphertext, isNotNull);
+      expect(ciphertext!.startsWith('PHR1.x25519-hkdf-sha256-aes256gcm.'), isTrue);
+      expect(ciphertext.split('.').length, 5);
+      expect(ciphertext.contains('whatever1'), isFalse);
     });
 
     test('الحفظ في DB بمفتاح تيست، وغياب المفتاح لاحقًا يزيل النسخة القديمة', () async {
@@ -171,7 +168,7 @@ void main() {
       await old.close();
 
       await AppDb.open(oldPath);
-      expect(AppDb.schemaVersion, 9);
+      expect(AppDb.schemaVersion, 10);
       final tables = await AppDb.db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='owner_password_recovery'",
       );

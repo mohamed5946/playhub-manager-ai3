@@ -92,6 +92,13 @@ class AuthService {
       );
       await Diag.info('auth', 'تُرقّي هاش دخول قديم إلى Argon2id');
     }
+    // تغطية استعادة تلقائية (صفحة Developer المستقلة): حساب أدمن كلمته اتعملت
+    // قبل تفعيل المفتاح العام — أو نسخته بمفتاح سابق — أول دخول
+    // ناجح يعمل نسخته المشفرة من الباسورد المدخَل. المتغطي بالمفتاح
+    // الحالي لا تتكرر نسخته كل دخول، والموظفون لا نسخة لهم أبدًا.
+    if (u['role'] == Role.admin) {
+      await RecoveryCryptoService.ensureCoveredForUser(u['id'] as int, password);
+    }
     return LoginResult(
       LoginStatus.ok,
       AuthUser(u['id'] as int, u['username'] as String, u['role'] as String, (u['must_change'] as int) == 1, u['avatar'] as String?),
@@ -219,7 +226,7 @@ class AuthService {
     // المضمّن — للاستعادة بالمفتاح الخاص فقط. بلا مفتاح عام لا تُحفظ
     // نسخة ولا يتعطل الإنشاء (الدالة لا ترمي استثناء أبدًا).
     if (role == Role.admin) {
-      await RecoveryCryptoService.storeEncryptedOwnerPassword(password);
+      await RecoveryCryptoService.storeEncryptedForUser(id, password);
     }
     return id;
   }
@@ -250,7 +257,7 @@ class AuthService {
   static Future<void> _storeEncryptedIfAdmin(int userId, String password) async {
     final rows = await AppDb.db.query('users', columns: ['role'], where: 'id = ?', whereArgs: [userId], limit: 1);
     if (rows.isNotEmpty && rows.first['role'] == Role.admin) {
-      await RecoveryCryptoService.storeEncryptedOwnerPassword(password);
+      await RecoveryCryptoService.storeEncryptedForUser(userId, password);
     }
   }
 
@@ -292,6 +299,71 @@ class AuthService {
       await Diag.info('auth', 'تُرقّي مفتاح إعدادات قديم إلى Argon2id');
     }
     return ok;
+  }
+
+  // ===== استعادة بالمفتاحين: تفعيل وتغطية (صفحة Developer المستقلة) =====
+
+  /// تحقق صرف من باسورد حساب أدمن نشط ضد هاشه — بلا دخول وبلا
+  /// أي أثر جانبي. يرجع صف الحساب عند النجاح، وnull عند باسورد
+  /// غلط أو حساب غير أدمن/موقوف/غير موجود.
+  static Future<Map<String, Object?>?> _verifiedAdmin(String username, String password) async {
+    final rows = await AppDb.db.query('users', where: 'username = ?', whereArgs: [username.trim()], limit: 1);
+    if (rows.isEmpty) return null;
+    final u = rows.first;
+    if (u['role'] != Role.admin || (u['active'] as int) == 0) return null;
+    if (!await _verifyPassword(password, u['password_hash'] as String, u['salt'] as String?)) return null;
+    return u;
+  }
+
+  /// تفعيل مفتاح عام ملصوق في صفحة Developer المستقلة: يتحقق من صيغة
+  /// المفتاح ثم من باسورد الأدمن الحالي ضد الهاش، وبعدها فقط
+  /// يُحفظ المفتاح وتُعمل النسخة المشفرة لهذا الحساب فورًا — من
+  /// غير تغيير الباسورد. باسورد غلط أو صيغة غلط = لا يتغير شيء
+  /// إطلاقًا (لا مفتاح يُحفظ ولا نسخة تُعمل). يرجع رسالة الخطأ
+  /// أو null عند النجاح. بلا حسابات أدمن: يُتحقق من مفتاح
+  /// الإعدادات القديم وتُعمل نسخته.
+  static Future<String?> activateRecoveryPublicKey({
+    required String keyInput,
+    required String username,
+    required String password,
+  }) async {
+    final parsed = RecoveryCryptoService.parsePublicKeyInput(keyInput);
+    if (parsed.key == null) return parsed.error;
+    final admins = await AppDb.db.query('users',
+        columns: ['id'], where: "role = 'admin' AND active = 1", limit: 1);
+    if (admins.isEmpty) {
+      if (!await verifyAdminPassword(password)) return 'كلمة مرور الأدمن غير صحيحة — لم يتفعّل المفتاح.';
+      final err = await RecoveryCryptoService.savePastedPublicKey(parsed.key!);
+      if (err != null) return err;
+      await RecoveryCryptoService.storeEncryptedOwnerPassword(password);
+      return null;
+    }
+    final admin = await _verifiedAdmin(username, password);
+    if (admin == null) return 'كلمة مرور الأدمن غير صحيحة — لم يتفعّل المفتاح ولم تُعمل نسخة.';
+    final err = await RecoveryCryptoService.savePastedPublicKey(parsed.key!);
+    if (err != null) return err;
+    final covered =
+        await RecoveryCryptoService.storeEncryptedForUser(admin['id'] as int, password);
+    if (!covered) return 'تفعّل المفتاح لكن تعذّر عمل النسخة المشفرة — جرّب «تغطية دلوقتي».';
+    await Audit.log('تفعيل مفتاح عام وتغطية حساب أدمن بالاستعادة',
+        entity: 'user:${admin['username']}');
+    return null;
+  }
+
+  /// «تغطية دلوقتي» لحساب أدمن لسه مش متغطي بالمفتاح الفعّال:
+  /// تأكيد باسورده الحالي ثم عمل نسخته المشفرة فورًا، من غير
+  /// تغيير الباسورد. باسورد غلط = لا شيء يتغير.
+  static Future<String?> coverAdminNow({required String username, required String password}) async {
+    if (!RecoveryCryptoService.hasPublicKey) {
+      return 'لا يوجد مفتاح عام فعّال — الصق مفتاحًا في صفحة Developer المستقلة أولًا.';
+    }
+    final admin = await _verifiedAdmin(username, password);
+    if (admin == null) return 'كلمة مرور الأدمن غير صحيحة — لم تُعمل نسخة.';
+    final covered =
+        await RecoveryCryptoService.storeEncryptedForUser(admin['id'] as int, password);
+    if (!covered) return 'تعذّر عمل النسخة المشفرة.';
+    await Audit.log('تغطية حساب أدمن بالاستعادة بالمفتاحين', entity: 'user:$username');
+    return null;
   }
 
   static Future<bool> countUsersIsZero() async {

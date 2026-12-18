@@ -12,7 +12,7 @@ const List<String> kFontFallback = ['Tahoma', 'Arial', 'Noto Sans Arabic'];
 /// (اسم الحزمة/الملف التنفيذي playhub_manager يبقى كما هو — لا يظهر للمستخدم.)
 const String kAppTitle = 'PlayHub Manager';
 
-/// خريطة الألوان الدلالية الموحدة (v1.3.7) — لون واحد لكل معنى في البرنامج كله:
+/// خريطة ألوان Apple الدلالية الموحدة (v1.3.7 — هوية Apple، وضع غامق) — لون واحد لكل معنى في البرنامج كله:
 /// - [primary] هوية البرنامج والتفاعل (اختيار، تركيز، روابط، سلسلة رسم أساسية).
 /// - [success] نجاح/زين (متاح، مطابق، صافي موجب، نزول مصروفات/مرتجعات).
 /// - [danger] خطر/سيئ (عجز، فشل، نزول إيراد، حذف).
@@ -21,24 +21,29 @@ const String kAppTitle = 'PlayHub Manager';
 /// لا يُستخدم لون زخرفي خارج هذه الخريطة في الشارات والحالات والرسوم؛
 /// [violet] يبقى متاحًا كاسم قديم فقط ولا يُستخدم لمعنى جديد.
 class C {
-  static const bg = Color(0xFF04070F);
-  static const bg2 = Color(0xFF070D1F);
-  static const navy = Color(0xFF0B1534);
-  static const surface = Color(0xFF0E1A3A);
-  static const surfaceHi = Color(0xFF14254F);
-  static const line = Color(0x1FFFFFFF); // 12% white
-  static const lineHi = Color(0x33FFFFFF);
-  static const text = Color(0xFFF2F6FF);
-  static const text2 = Color(0xFFA9BAD9);
-  static const text3 = Color(0xFF6F84AD);
+  static const bg = Color(0xFF000000); // Apple systemBackground (dark)
+  static const bg2 = Color(0xFF1C1C1E); // Apple secondarySystemBackground
+  static const navy = Color(0xFF1C1C1E);
+  static const surface = Color(0xFF1C1C1E);
+  static const surfaceHi = Color(0xFF2C2C2E); // Apple tertiarySystemBackground
+  // سطح الكارت الموحد الغامق (طلب محمد 18 ديسمبر): كل الكروت بلون واحد،
+  // واللون الدلالي في الأيقونة/الشارة/النص الصغير فقط لا خلفية الكارت.
+  static const card = Color(0xFF1C1C1E);
+  static const cardTop = Color(0xFF2C2C2E);
+  static const cardBottom = Color(0xFF1C1C1E);
+  static const line = Color(0xA6545458); // Apple separator rgba(84,84,88,0.65)
+  static const lineHi = Color(0xCC545458); // فاصل Apple أفتح
+  static const text = Color(0xFFFFFFFF); // Apple label
+  static const text2 = Color(0x99EBEBF5); // Apple secondaryLabel rgba(235,235,245,0.60)
+  static const text3 = Color(0x4DEBEBF5); // Apple tertiaryLabel rgba(235,235,245,0.30)
 
   // المعاني الدلالية — استخدم هذه الأسماء في أي كود جديد.
-  static const primary = Color(0xFF00D4FF); // هوية/تفاعل
-  static const primaryDeep = Color(0xFF2E7CF6); // تعبئة الأساسي (أزرار/تدرّج)
-  static const primarySoft = Color(0xFF3D8BFF); // أساسي أفتح للرسوم/التوهج
-  static const success = Color(0xFF2EE6A8);
-  static const danger = Color(0xFFFF5C7A);
-  static const warning = Color(0xFFFFB340);
+  static const primary = Color(0xFF0A84FF); // Apple systemBlue (dark) — هوية/تفاعل
+  static const primaryDeep = Color(0xFF0A84FF); // تعبئة الأزرار الأساسية
+  static const primarySoft = Color(0xFF64D2FF); // Apple systemTeal/Cyan للرسوم عند الحاجة
+  static const success = Color(0xFF30D158); // Apple systemGreen (dark)
+  static const danger = Color(0xFFFF453A); // Apple systemRed (dark)
+  static const warning = Color(0xFFFF9F0A); // Apple systemOrange (dark)
   static const neutral = text2;
   static const neutralFaint = text3;
 
@@ -49,7 +54,7 @@ class C {
   static const green = success;
   static const amber = warning;
   static const red = danger;
-  static const violet = Color(0xFF8B7CFF);
+  static const violet = Color(0xFFBF5AF2); // Apple systemPurple (dark)
 
   static const brand = LinearGradient(
     begin: Alignment.topRight,
@@ -200,7 +205,7 @@ ThemeData buildTheme() {
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: const Color(0xF20B1634),
+      color: const Color(0xF21C1C1E),
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(R.m), side: const BorderSide(color: C.lineHi)),
       textStyle: T.body,
@@ -230,7 +235,7 @@ class AuroraBackground extends StatelessWidget {
     return Stack(children: [
       const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0xFF050A18), C.bg]),
+            colors: [Color(0xFF1C1C1E), C.bg]),
       ))),
       if (backgroundImage != null) ...[
         Positioned.fill(child: Image(image: backgroundImage!, fit: BoxFit.cover)),
@@ -276,22 +281,19 @@ class Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = tint ?? Colors.white;
+    // سطح موحد غامق لكل الكروت (18 ديسمبر): لا tint ولا glow يلوّنان
+    // خلفية الكارت؛ المعنى الدلالي يبقى في الأيقونة والشارة والنص.
     final box = Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            fill.withOpacity(tint == null ? G.fillTop : G.tintTop),
-            fill.withOpacity(tint == null ? G.fillBottom : G.tintBottom),
-          ],
+          colors: [C.cardTop, C.cardBottom],
         ),
         border: Border.all(color: G.edge),
-        boxShadow: [
-          const BoxShadow(color: G.shadow, blurRadius: 28, offset: Offset(0, 14)),
-          if (glow != null) BoxShadow(color: glow!.withOpacity(.22), blurRadius: 34, spreadRadius: -6),
+        boxShadow: const [
+          BoxShadow(color: G.shadow, blurRadius: 28, offset: Offset(0, 14)),
         ],
       ),
       child: ClipRRect(

@@ -270,7 +270,7 @@ class NavSectionHeader extends StatelessWidget {
     return Container(
       height: kNavSectionHeight,
       // خلفية مطابقة لجسم القائمة حتى لا تظهر العناصر من تحت العنوان الثابت.
-      color: const Color(0xF2081026),
+      color: const Color(0xF21C1C1E),
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 2),
       child: Row(children: [
         Text(title, style: style),
@@ -331,8 +331,8 @@ class _SidebarState extends ConsumerState<_Sidebar> {
       width: kSidebarWidth,
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-          const Color(0xFF0A1330).withOpacity(.88),
-          const Color(0xFF060B1C).withOpacity(.94),
+          const Color(0xFF2C2C2E).withOpacity(.88),
+          const Color(0xFF1C1C1E).withOpacity(.94),
         ]),
         border: const Border(left: BorderSide(color: G.edge)),
       ),

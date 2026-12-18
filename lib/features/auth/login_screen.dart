@@ -8,6 +8,7 @@ import '../../data/settings.dart';
 import '../../providers.dart';
 import '../../services/auth_service.dart';
 import '../../services/fingerprint_service.dart';
+import '../developer/developer_gate.dart';
 import 'auth_scaffold.dart';
 import 'password_recovery_dialog.dart';
 
@@ -186,6 +187,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               PHButton('نسيت كلمة المرور؟', kind: BtnKind.ghost, onTap: _busy ? null : _forgotPassword),
             ]),
+          // وضع المطوّر مخفي ورا كود دعوة — مكانه هنا عشان لو الأدمن
+          // نسي الباسورد يقدر يوصل لنسخ نص الاستعادة المشفر.
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+            DeveloperModeButton(),
+          ]),
           const SizedBox(height: 12),
           Row(children: const [
             Expanded(child: Divider(color: C.line)),

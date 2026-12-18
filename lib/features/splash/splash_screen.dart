@@ -124,7 +124,7 @@ class _ControllerPainter extends CustomPainter {
           ..shader = const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0x3DFFFFFF), Color(0x142E7CF6), Color(0x0A00D4FF)],
+            colors: [Color(0x3DFFFFFF), Color(0x140A84FF), Color(0x0A64D2FF)],
           ).createShader(Offset.zero & size));
     // لمعة منسابة
     canvas.save();
@@ -150,7 +150,7 @@ class _ControllerPainter extends CustomPainter {
           ..shader = const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xCCFFFFFF), Color(0x3300D4FF), Color(0x99FFFFFF)],
+            colors: [Color(0xCCFFFFFF), Color(0x3364D2FF), Color(0x99FFFFFF)],
           ).createShader(Offset.zero & size));
 
     final ink = Paint()..color = C.text.withOpacity(0.92);
